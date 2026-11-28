@@ -186,7 +186,17 @@ Each has a stated scope and checks of its own. Any other code that isn't Rust ne
 
 ## AI-assisted contributions
 
-Contributions written with a coding agent are held to the same standard as any other. [`AGENTS.md`](AGENTS.md) holds the rules the agent must follow ([`CLAUDE.md`](CLAUDE.md) imports it for Claude Code): verify formats first, report only what was run, never handle credentials, never weaken checks, and keep changes small. The rules in [`.claude/rules/`](.claude/rules/) apply too: Claude Code loads them itself, and any other agent must read every file there before it starts. The skills in [`.claude/skills/`](.claude/skills/) are slash commands, such as `/next-task`, that start only when someone types them. You are responsible for every line you submit, so read it all and run the checks yourself.
+Contributions written with a coding agent are held to the same standard as any other. Every
+agent must verify formats first, report only what it ran, never handle credentials, never
+weaken checks, and keep changes small. Claude Code and Codex follow the same rules in
+[`.claude/rules/`](.claude/rules/).
+
+The agent guide explains when each rule applies and how agents load it. See [`AGENTS.md`](AGENTS.md).
+Claude Code imports it through [`CLAUDE.md`](CLAUDE.md).
+
+The skills in [`.claude/skills/`](.claude/skills/) are Claude Code slash commands, such as
+`/next-task`, that start only when someone types them. You are responsible for every line you
+submit, so read it all and run the checks yourself.
 
 ## Security issues
 
