@@ -176,7 +176,7 @@ jobs:
       # the action word-splits and globs the list in bash (action.sh at v0.8.1), and a pattern
       # that matches nothing reaches zizmor as a missing path, which fails the step.
       - name: Run zizmor (pedantic)
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         with:
           persona: pedantic
           version: 1.32.0
