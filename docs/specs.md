@@ -32,6 +32,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | JSONRPC | JSON-RPC 2.0 | | https://www.jsonrpc.org/specification | UNVERIFIED | M4.2 |
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
 | TOML | TOML | | https://toml.io/en/ | UNVERIFIED | M4.1 |
+| FNV | The FNV non-cryptographic hash: 64-bit FNV-1a, its constants, and its test values | RFC 9923 (February 2026), formerly `draft-eastlake-fnv-35` | https://www.rfc-editor.org/rfc/rfc9923 | Verified 2026-12-04 | M2.5, M2.7 |
 | GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-04 | M1.5, M1.9 |
@@ -343,6 +344,28 @@ Partial, because of the points marked UNVERIFIED.
   them on the branch being viewed. Its table of image paths uses a `..` above the root to reach
   another branch or repository, such as `/../main/assets/images/electrocat.png`, which `links`
   can't check offline and fails. The page also says link text "should be on a single line".
+
+## Hashing
+
+### FNV: RFC 9923
+
+Read on 2026-12-04 from https://www.rfc-editor.org/rfc/rfc9923.txt and its Datatracker page,
+https://datatracker.ietf.org/doc/draft-eastlake-fnv/: RFC 9923, "The FNV Non-Cryptographic Hash
+Algorithm", February 2026, Informational, from the Independent Submission stream; it was
+`draft-eastlake-fnv` up to revision 35. `fnv1a` in `src/install/hash.rs` (M2.5) implements it, and
+the record of installed entries (M2.7) stores its values. Status: Verified.
+
+- **Algorithm (Section 2):** start from the offset basis; for each byte, XOR it into the hash,
+  then multiply by the FNV prime, modulo 2^64. That order is FNV-1a; FNV-1 multiplies first.
+- **64-bit FNV prime (Table 1):** 2^40 + 2^8 + `0xB3`, which is `0x00000100000001B3`.
+- **64-bit offset basis (Table 2):** `0xCBF29CE484222325`.
+- **Test values (Section 8.3, `FNV64svalues`):** each string without a terminating zero byte:
+  `""` gives `0xcbf29ce484222325`, `"a"` gives `0xaf63dc4c8601ec8c`, and `"foobar"` gives
+  `0x85944171f73967e8`. `FNV64bvalues` hashes the same strings with their zero byte:
+  `0xaf63bd4c8601b7df`, `0x089be207b544f1e4`, and `0x34531ca7168b8f38`. The tests in `hash.rs`
+  check all six.
+- **Security (Section 6):** "No assertion of suitability for cryptographic applications is made
+  for the FNV hash algorithms", so Agenticforge uses it only to notice edits.
 
 ## Registries, runners, and channels
 

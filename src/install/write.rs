@@ -1,0 +1,277 @@
+// Copyright 2026 Joseph Anthony Abbott III
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! The writer, which applies one change after the checks passed.
+//!
+//! Each file is written to a new temporary file in its folder, synced to the disk, and renamed
+//! over the target, so a reader sees the old file or the new one, never half of one. Folders are
+//! created one at a time, and each existing one is looked at again first.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+
+use super::check::{Entry, inspect};
+use super::{Action, Change, Error, RelPath};
+
+/// How many temporary names the writer tries for one file before it gives up. A name is taken
+/// only by a run that was stopped before it could clean up, or by another run at the same time.
+pub(crate) const TEMPORARY_NAMES: u32 = 16;
+
+/// Applies `change` to the project at `root`.
+pub(crate) fn write(root: &Path, change: &Change) -> Result<(), Error> {
+    let path = change.path();
+    let folder = make_folders(root, path)?;
+    replace(&folder, path, change.content().as_bytes())
+}
+
+/// Creates each folder of `path` that is missing, from the root down, and returns the last one.
+/// The checks already refused a symbolic link or a file in the way; looking again here leaves
+/// less time for one to appear.
+fn make_folders(root: &Path, path: &RelPath) -> Result<PathBuf, Error> {
+    let mut current = root.to_path_buf();
+    for folder in path.folders() {
+        current = folder.to_path(root);
+        match inspect(&current)
+            .map_err(|source| Error::io(Action::Inspect, folder.as_str(), source))?
+        {
+            Entry::Folder => {}
+            Entry::Missing => fs::create_dir(&current)
+                .map_err(|source| Error::io(Action::CreateFolder, folder.as_str(), source))?,
+            Entry::SymbolicLink => return Err(Error::SymbolicLink(folder)),
+            Entry::File | Entry::Other => return Err(Error::NotAFolder(folder)),
+        }
+    }
+    Ok(current)
+}
+
+/// Writes `content` to a new temporary file in `folder`, then renames it over the file `path`
+/// names. If anything fails, the temporary file is removed and the target is left as it was.
+fn replace(folder: &Path, path: &RelPath, content: &[u8]) -> Result<(), Error> {
+    let (name, mut file) = create_temporary(folder, path)?;
+    let temporary = folder.join(&name);
+    let written = file.write_all(content).and_then(|()| file.sync_all());
+    // Closed before the rename, which Windows may refuse for a file that is still open.
+    drop(file);
+    let result = written
+        .map_err(|source| Error::io(Action::WriteTemporary, &path.sibling(&name), source))
+        .and_then(|()| {
+            fs::rename(&temporary, folder.join(path.file_name()))
+                .map_err(|source| Error::io(Action::Replace, path.as_str(), source))
+        });
+    if result.is_err() {
+        // Ignoring a failed removal is correct: the temporary file holds nothing the user needs,
+        // and the error that got here says more than one about cleaning up.
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+/// Creates the first free temporary name beside the file `path` names, such as
+/// `.rust.md.agenticforge-0.tmp`, and returns the name and the open file.
+///
+/// `create_new` fails when anything already has the name, a symbolic link included, so the file
+/// it opens is always a new one, never something planted there.
+fn create_temporary(folder: &Path, path: &RelPath) -> Result<(String, File), Error> {
+    for attempt in 0..TEMPORARY_NAMES {
+        let name = temporary_name(path.file_name(), attempt);
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(folder.join(&name))
+        {
+            Ok(file) => return Ok((name, file)),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(source) => {
+                return Err(Error::io(
+                    Action::CreateTemporary,
+                    &path.sibling(&name),
+                    source,
+                ));
+            }
+        }
+    }
+    Err(Error::TemporaryNamesTaken(path.clone()))
+}
+
+/// The temporary name for `file_name` on the given attempt.
+pub(crate) fn temporary_name(file_name: &str, attempt: u32) -> String {
+    format!(".{file_name}.agenticforge-{attempt}.tmp")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::temp_project::TempProject;
+
+    fn path(text: &'static str) -> RelPath {
+        RelPath::fixed(text).unwrap()
+    }
+
+    fn create(text: &'static str, content: &str) -> Change {
+        Change::CreateFile {
+            path: path(text),
+            content: content.to_owned(),
+        }
+    }
+
+    #[test]
+    fn writes_a_file_and_its_folders() {
+        let project = TempProject::new();
+        write(project.root(), &create("a/b/c.md", "text\n")).unwrap();
+        assert_eq!(project.tree(), ["a/", "a/b/", "a/b/c.md: text\n"]);
+    }
+
+    #[test]
+    fn replaces_a_file_with_its_new_content() {
+        let project = TempProject::new();
+        project.write("a/b.md", "old\n");
+        write(project.root(), &create("a/b.md", "new\n")).unwrap();
+        assert_eq!(project.tree(), ["a/", "a/b.md: new\n"]);
+    }
+
+    #[test]
+    fn writes_the_bytes_it_is_given() {
+        let project = TempProject::new();
+        write(project.root(), &create("a.md", "one\r\ntwo\n\u{e9}")).unwrap();
+        assert_eq!(
+            fs::read(project.path("a.md")).unwrap(),
+            b"one\r\ntwo\n\xc3\xa9"
+        );
+    }
+
+    #[test]
+    fn refuses_a_symbolic_link_that_appears_where_a_folder_goes() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        project.folder("a");
+        project.link_folder("a/b", outside.root());
+        let error = write(project.root(), &create("a/b/c.md", "text\n")).unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "a/b"),
+            "{error:?}"
+        );
+        assert_eq!(outside.tree(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn refuses_a_file_that_appears_where_a_folder_goes() {
+        let project = TempProject::new();
+        project.write("a", "");
+        let error = write(project.root(), &create("a/b.md", "text\n")).unwrap_err();
+        assert!(
+            matches!(&error, Error::NotAFolder(path) if path.as_str() == "a"),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a: "]);
+    }
+
+    #[test]
+    fn skips_a_temporary_name_that_is_taken() {
+        let project = TempProject::new();
+        project.write(".a.md.agenticforge-0.tmp", "planted\n");
+        write(project.root(), &create("a.md", "text\n")).unwrap();
+        assert_eq!(
+            project.tree(),
+            [".a.md.agenticforge-0.tmp: planted\n", "a.md: text\n"]
+        );
+    }
+
+    #[test]
+    fn never_writes_through_a_symbolic_link_at_a_temporary_name() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("secret.md", "secret\n");
+        let target = outside.path("secret.md");
+        project.link_file(".a.md.agenticforge-0.tmp", &target);
+        // The link's line is compared with itself, because Windows may show an absolute target
+        // in another form than the one it was created with.
+        let mut expected = project.tree();
+        expected.push("a.md: text\n".to_owned());
+        write(project.root(), &create("a.md", "text\n")).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "secret\n");
+        assert_eq!(project.tree(), expected);
+        assert_eq!(
+            inspect(&project.path(".a.md.agenticforge-0.tmp")).unwrap(),
+            Entry::SymbolicLink
+        );
+    }
+
+    #[test]
+    fn gives_up_when_every_temporary_name_is_taken() {
+        let project = TempProject::new();
+        for attempt in 0..TEMPORARY_NAMES {
+            project.write(&temporary_name("a.md", attempt), "");
+        }
+        let before = project.tree();
+        let error = write(project.root(), &create("a.md", "text\n")).unwrap_err();
+        assert!(
+            matches!(&error, Error::TemporaryNamesTaken(path) if path.as_str() == "a.md"),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), before);
+    }
+
+    #[test]
+    fn removes_the_temporary_file_when_the_rename_fails() {
+        let project = TempProject::new();
+        // A folder that isn't empty can't be replaced by a file, so the rename fails.
+        project.write("a.md/kept", "kept\n");
+        let error = replace(project.root(), &path("a.md"), b"text\n").unwrap_err();
+        assert!(
+            matches!(&error, Error::Io { action: Action::Replace, path, .. } if path == "a.md"),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a.md/", "a.md/kept: kept\n"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_folder_it_can_not_create() {
+        let project = TempProject::new();
+        project.folder("a");
+        project.set_mode("a", 0o555);
+        let error = write(project.root(), &create("a/b/c.md", "text\n")).unwrap_err();
+        project.set_mode("a", 0o755);
+        assert!(
+            matches!(
+                &error,
+                Error::Io { action: Action::CreateFolder, path, source }
+                    if path == "a/b" && source.kind() == io::ErrorKind::PermissionDenied
+            ),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a/"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_folder_it_can_not_look_into() {
+        let project = TempProject::new();
+        project.folder("a/b");
+        project.set_mode("a", 0o644);
+        let error = write(project.root(), &create("a/b/c.md", "text\n")).unwrap_err();
+        project.set_mode("a", 0o755);
+        assert!(
+            matches!(
+                &error,
+                Error::Io { action: Action::Inspect, path, source }
+                    if path == "a/b" && source.kind() == io::ErrorKind::PermissionDenied
+            ),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a/", "a/b/"]);
+    }
+}

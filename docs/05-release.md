@@ -7,7 +7,8 @@ them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the 
 keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, and task M1.9
 chose the maintainer's `cargobay-codec` crate to read and write JSON and TOML. In milestone M2,
 task M2.3 gave `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that
-`docs/cli.md` lists. The next task is M1.7 in `docs/roadmap.md`, and M2.5 the next that can be
+`docs/cli.md` lists. The next task is M1.7 in `docs/roadmap.md`. Task M2.5's root-confined writes
+are written and wait on M1.7's CI run for macOS and Windows, and M4.1 is the next task that can be
 done locally.
 
 This document says how Agenticforge will be versioned, built, packaged, and released

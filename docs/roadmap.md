@@ -9,7 +9,8 @@ the links and anchors in the Markdown files, the maintainer's `cargobay-codec` c
 read and write JSON and TOML, and `agenticforge` parses its command line, prints `--help` and
 `--version`, and exits with the codes `docs/cli.md` lists. None of Agenticforge's features is
 built. The next task is M1.7, whose workflow is written and waits on its first run on a pull
-request on GitHub; M2.5 is the next task that can be done locally. (2026-12-04)
+request on GitHub. M2.5's root-confined writes are written and pass on Linux, and wait on that run
+for macOS and Windows; M4.1 is the next task that can be done locally. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -425,18 +426,43 @@ reads `AGENTS.md` or Agent Skills can use them.
     pass); `cargo run --quiet -- list` (expect every Doctrina rule and skill, each with its number)
 
 - [ ] **M2.5 — install: root-confined writes**
+  - Note: on 2026-12-04 `src/install/` was built: `RelPath` in `path.rs`; `Plan`, `Change`, and
+    `Expected` in `plan.rs`; the checks before writing in `check.rs`; the writer in `write.rs`;
+    and `fnv1a` in `hash.rs`, from RFC 9923 (FNV in `docs/specs.md`, new). `Project::check` runs
+    the checks, and `Project::apply` runs them again, then writes. `TempProject` in
+    `src/temp_project.rs`, compiled only for the library's tests, is the temporary-project helper.
+  - Note: `Change` has `CreateFile` and `ReplaceFile` only. `UpdateBlock`, `EditConfig`, and
+    `RemoveFile` join with M2.6, M4.6, and M3.3, which build the block editor, the configuration
+    edit on top of M4.1's `formats`, and `remove`. The spec's `expected: Option<u64>` became the
+    `Expected` enum. The other choices the spec left open are in `docs/subsystems/install.md`: no
+    path part ends with `.`; case is compared with Unicode lowercase and uppercase; the root and
+    the folders above it aren't checked; a plan with two changes to one path, or a file where
+    another change needs a folder, is refused; and temporary files are named
+    `.<name>.agenticforge-<n>.tmp`, with 16 numbers to try, and synced before the rename.
+  - Note: on 2026-12-04 with Rust 1.100.0 on Linux, `cargo test --workspace --locked install`
+    passed (60 tests), and the workspace's 244 tests and the other checks passed, the MSRV check
+    with `+1.100.1`. Clippy also passed for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
+    Disabling each check in turn (symbolic links, case, the hash, overlapping changes, the retry
+    of a taken temporary name, `create_new`, and the removal of a failed temporary file) made at
+    least one test fail. No test covers a failure while writing or syncing the temporary file,
+    which needs a full disk. The Unix-only tests of permissions assume they don't run as root.
+  - ⏳ needs macOS and Windows: the hostile-input tests in CI. On Windows, the tests create
+    symbolic links with `symlink_dir` and `symlink_file`, which need the administrator rights or
+    Developer Mode that the runners have.
   - Depends: M1.3
   - Do: build paths, plans, the checks before writing, and the writer, as
     `docs/subsystems/install.md` describes
     ([ADR-0010](adr/0010-writes-confined-to-the-project-root.md)), with the temporary-project test
     helper (`docs/04-quality.md`).
-  - ⏳ needs macOS and Windows: the hostile-input tests in CI.
   - Accept: every hostile fixture in `install.md`, "Tests", is refused before anything is
     written, on all three operating systems.
   - Verify: `cargo test --workspace --locked install` (expect pass); on GitHub, the CI run passes
     on macOS and Windows
 
 - [ ] **M2.6 — clients: the standard layout for rules and skills, and the `AGENTS.md` block**
+  - Note (from M2.5): add `Change::UpdateBlock` to `src/install/plan.rs` with the block editor,
+    and its check and write to `check.rs` and `write.rs`. Build each path with `RelPath::fixed`,
+    `RelPath::join`, and `RelPath::join_name(name, ".md")`.
   - Depends: M2.2, M2.5
   - Do:
     - Check CC-MEM, CC-SKILL, SKILLS, AGENTSMD, CODEX-SKILLS, CURSOR-SKILLS, GEMINI-SKILLS, and
@@ -454,6 +480,14 @@ reads `AGENTS.md` or Agent Skills can use them.
     replaces that with the list and the prompt, in `docs/cli.md` too. Add exit codes 3 and 4 to
     `Exit` and `Exit::ALL` in `src/cli/exit.rs` and to the table in `docs/cli.md`.
     `tests/cli.rs` exists, with the helpers `agenticforge` and `assert_output`.
+  - Note (from M2.5): `Project::check` returns each refusal before anything is written, which
+    fits exit code 3; `Project::apply` can also fail after writing some files, with `Error::Io`,
+    `Error::TemporaryNamesTaken`, or a symbolic link or file that appeared after the checks. A
+    file that exists but isn't in the record stays a `CreateFile`, which the checks refuse with
+    `Error::Exists`, unless the user agreed, which makes it a `ReplaceFile` with
+    `Expected::Anything`. The record stores `install::fnv1a`.
+    `TempProject` is compiled only for the library's tests, so `tests/cli.rs` can't use it as it
+    is; `tests/common/` needs its own copy or a `#[path]` to `src/temp_project.rs`.
   - Depends: M2.4, M2.6
   - Do: build `add`, the number syntax, the prompt, and the record of installed entries, as
     `docs/subsystems/cli.md` and `install.md`, "The record of installed entries", describe; add the
@@ -502,6 +536,8 @@ and `agenticforge update` brings it into their projects without losing the value
   - Verify: `cargo test --workspace --locked --test cli update` (expect pass)
 
 - [ ] **M3.3 — cli: `remove`**
+  - Note (from M2.5): add `Change::RemoveFile { path, expected: u64 }` to `src/install/plan.rs`,
+    with its check (a regular file with that hash) in `check.rs` and the removal in `write.rs`.
   - Depends: M2.7
   - Do: build `remove` as `docs/subsystems/cli.md` describes.
   - Accept: `remove` deletes only the files the record lists for those entries, refuses a file the
@@ -584,6 +620,8 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked roadmap` (expect pass)
 
 - [ ] **M4.6 — clients: register MCP servers with each client**
+  - Note (from M2.5): add `Change::EditConfig { path, edit: ConfigEdit }` to
+    `src/install/plan.rs`, with M4.1's `formats` doing the edit.
   - Depends: M2.6, M4.1, M4.3
   - Do: check CC-MCP, COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, GEMINI-SETTINGS, and GEMINI-CONTEXT in
     `docs/specs.md`; build the MCP rows of the layout, the way each client passes the project

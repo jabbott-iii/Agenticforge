@@ -10,7 +10,7 @@ checklists. Each names the task that adds it.
 | Layer | Where | What it covers | Task |
 | --- | --- | --- | --- |
 | Unit | `#[cfg(test)] mod tests` beside the code | One function or type, including every error it returns | from M1.3 |
-| Integration | `tests/*.rs` | The library's modules working together, on fixture projects in `tests/fixtures/` | from M2.5 |
+| Integration | `tests/*.rs` | The library's modules working together, on fixture projects in `tests/fixtures/` | from M2.6 |
 | End to end | `tests/cli.rs` | The built binary, run with real arguments in a temporary project: every command, its output, its exit code, and the files it writes | from M2.3; temporary projects from M2.7 |
 | Hostile input | beside the code that reads the input | Symbolic links, `..`, oversized and malformed files, deep nesting, and text that isn't UTF-8 | M2.5, M4.1, M4.2 |
 | Property | beside the parsers | `read(write(x)) == x` and similar laws, on values from a seeded generator | M4.1 |
@@ -28,8 +28,11 @@ Every test tool is written here or comes with the toolchain
   (M2.7).
 - **Generated inputs:** a small seeded pseudo-random generator in `tests/common/`, so a property
   test that fails prints its seed and can be run again exactly (M4.1).
-- **Temporary projects:** a helper that creates a fresh folder under the system's temporary
-  folder for each test and removes it afterward (M2.5).
+- **Temporary projects:** `TempProject` in `src/temp_project.rs`, compiled only for the
+  library's tests, creates a fresh folder under the system's temporary folder for each test and
+  removes it afterward, without following the symbolic links in it (M2.5). The hostile-input tests
+  build their projects with it while they run, because a symbolic link committed to Git becomes a
+  plain file on a Windows checkout.
 - **Coverage:** the `llvm-tools` component of the Rust toolchain, through a `cargo xtask`
   command (M1.10).
 

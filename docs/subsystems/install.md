@@ -4,8 +4,8 @@ Everything Agenticforge does to a user's project: checking that each path stays 
 project root, planning each change, writing files safely, managing its blocks in shared files,
 recording what it installed, and merging updated rules with the values a user filled in. A
 project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-root.md)), and
-this module is the only one that touches it. Nothing here is built yet: tasks M2.5, M2.7, M3.1,
-and M3.3 build it.
+this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
+writer in `src/install/`; tasks M2.6, M2.7, M3.1, and M3.3 build the rest.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -27,22 +27,42 @@ A path is accepted only when:
 - no part, compared without regard to case, matches an existing entry of a different case, since
   macOS and Windows file systems usually ignore case.
 
+Built in M2.5 as `RelPath` in `src/install/path.rs`, which settled these details:
+
+- `RelPath::fixed` and `RelPath::join` take fixed text as `&'static str`, so only text written in
+  the program can reach them. `RelPath::join_name` takes a catalog name, checked against
+  `[a-z0-9-]`, followed by a fixed suffix such as `.md` or `.agent.md`.
+- A fixed part holds only the ASCII letters, digits, `.`, `_`, and `-`. With no `/`, `\`, or `:`,
+  no part can start at a root or name a drive.
+- No part ends with `.`. That rules out `.` and `..`, and also a name such as `rust.`, which
+  Windows would silently shorten to `rust`.
+- The last rule, about case, depends on what exists, so the checks before writing apply it.
+
 ## Plans
 
-Planned in M2.5:
+Built in M2.5 in `src/install/plan.rs`, with the first two kinds of change. Each of the others
+joins with the task that builds what it needs:
 
 ```rust
+#[non_exhaustive]
 pub enum Change {
     CreateFile { path: RelPath, content: String },
-    ReplaceFile { path: RelPath, content: String, expected: Option<u64> }, // FNV-1a of the old file
-    UpdateBlock { path: RelPath, block: String },   // the managed block in AGENTS.md
-    EditConfig { path: RelPath, edit: ConfigEdit }, // an MCP server entry, through formats
-    RemoveFile { path: RelPath, expected: u64 },
+    ReplaceFile { path: RelPath, content: String, expected: Expected },
+    // Planned: UpdateBlock { path: RelPath, block: String }, the managed block in AGENTS.md (M2.6)
+    // Planned: EditConfig { path: RelPath, edit: ConfigEdit }, an MCP server entry (M4.6)
+    // Planned: RemoveFile { path: RelPath, expected: u64 } (M3.3)
+}
+pub enum Expected {
+    Hash(u64), // the FNV-1a hash of what Agenticforge wrote
+    Anything,  // the user agreed to replace the file, at the prompt or with `--force`
 }
 pub struct Plan { pub changes: Vec<Change> }
 ```
 
 `RelPath` is the only path type that can be written; it can only be made by the checks above.
+`Project::check(&plan)` runs the checks below, and `Project::apply(&plan)` runs them again and
+then writes. The design's `expected: Option<u64>` became `Expected`, because `None` hid what it
+meant: replace whatever the file holds.
 
 ## Checks before writing
 
@@ -56,12 +76,50 @@ Right before applying a plan, for every change, from the root down:
    For a rule, the update merge keeps the edit's **Project details**; for anything else, it is a
    conflict.
 
+Built in M2.5 in `src/install/check.rs`, for step 1. The record that steps 2 and 3 read comes
+with M2.7, and the merge with M3.1. Once the record exists, a plan asks for `CreateFile` when a
+file isn't there, for `ReplaceFile` with `Expected::Hash` when the record has it, and for
+`ReplaceFile` with `Expected::Anything` only when the user agreed. The checks, each of which
+refuses the whole plan with its own `Error` variant:
+
+1. No two changes write the same path, or a file where another needs a folder, compared without
+   regard to case (`Overlap`).
+2. For each part of each path, from the root down, no other entry in its folder has the same name
+   in another case (`CaseClash`). The comparison uses Rust's Unicode lowercase and uppercase, so
+   the Kelvin sign, U+212A, clashes with `k`, and the long s, U+017F, with `s`.
+3. The part, read with `std::fs::symlink_metadata`, isn't a symbolic link (`SymbolicLink`); on
+   Windows that includes a junction. Every part but the last is a folder (`NotAFolder`), and the
+   last a regular file (`NotAFile`). A part that is missing ends the walk.
+4. `CreateFile` finds nothing at its path (`Exists`). `ReplaceFile` finds a file (`Missing`), and
+   for `Expected::Hash`, one whose bytes still have that hash (`Changed`). The file is hashed as it
+   is read, so a large one isn't held in memory.
+
+The root itself and the folders above it aren't checked: the user chose to run there, and on
+macOS the system's temporary folder is itself reached through a symbolic link. A folder or file
+that can't be read stops the checks with `Error::Io`, before anything is written.
+
 ## Writing
 
 Each file is written to a new temporary file in the same folder (created with `create_new`, so
 it can't already exist), flushed, and renamed over the target. A reader sees the old file or the
 new one, never half of one. Folders are created part by part, each checked as above. Files are
 written with `\n` line endings, as the catalog holds them.
+
+Built in M2.5 in `src/install/write.rs`, which settled these details:
+
+- The temporary file is `.<name>.agenticforge-<n>.tmp` beside the target, with `<n>` from 0 to 15
+  (`TEMPORARY_NAMES`). `create_new` fails when anything has the name, a symbolic link included, so
+  the writer tries the next number and never opens something planted there. When all 16 names are
+  taken, it stops with `Error::TemporaryNamesTaken`.
+- The temporary file is synced with `File::sync_all` and closed before the rename, so after a
+  crash the target holds the old bytes or the new ones, not an empty file.
+- If writing or renaming fails, the temporary file is removed and the target is left as it was.
+- Each folder that exists is looked at again before the next is created with `std::fs::create_dir`,
+  which narrows the race below.
+- The writer writes the bytes it is given and doesn't convert line endings.
+- A replaced file gets the permissions of a new file, not the old file's.
+- If a write fails partway through a plan, the files already written stay, each whole, and the
+  error names the file that failed.
 
 ## Managed blocks
 
@@ -94,6 +152,8 @@ doctrina d115223…
 
 Each file's hash is a 64-bit FNV-1a of its bytes, used only to tell whether the user changed the
 file; it is not a security check ([`docs/02-dependency-policy.md`](../02-dependency-policy.md)).
+`fnv1a` in `src/install/hash.rs` computes it, as RFC 9923 defines it (FNV in
+[`docs/specs.md`](../specs.md)), built in M2.5.
 
 ## Updating a rule
 
@@ -136,9 +196,9 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 
 | Invariant | Test |
 | --- | --- |
-| 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows |
+| 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs` |
 | 3 | end-to-end tests with an existing user file, with and without `--force` (M2.7) |
 | 4 | unit tests of the block edit on files with text before, after, and between, and with unbalanced markers (M2.6) |
 | 5 | unit tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1) |
-| 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5) |
+| 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
 | 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3) |

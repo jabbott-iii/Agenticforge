@@ -28,7 +28,7 @@ result here.
 | `.tar.gz` and `.zip` archives in `xtask` | The runners' `tar` (Platform) and a stored, uncompressed ZIP written here: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, which are Cargobay's tasks M10.7 and M10.2 ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | Decided, M1.9; planned, M5.2 |
 | Debian packages and the apt repository's index | Evaluate `dpkg-deb` (Platform) against writing the `ar` and `tar` files here; GnuPG (Platform) signs the index | To evaluate, M6.5 |
 | SHA-256 checksums | The runner's `sha256sum` (Platform); never written here, because hashing is cryptography | Decided, [ADR-0012](adr/0012-first-party-release-and-check-tooling.md) |
-| Telling whether a file changed since it was installed | A 64-bit FNV-1a hash written here, used only to detect edits and never for security | Planned, M2.7 |
+| Telling whether a file changed since it was installed | A 64-bit FNV-1a hash written here, from RFC 9923, used only to detect edits and never for security | Written in `src/install/hash.rs`, M2.5; the record that stores the hashes is planned, M2.7 |
 | Terminal detection | `std::io::IsTerminal` (Platform) | Decided, [ADR-0013](adr/0013-no-unsafe-code.md) |
 | Confined file writes | `std::fs` (Platform), with the checks in [ADR-0010](adr/0010-writes-confined-to-the-project-root.md) | Decided |
 | MCP runtime | Write here, in `src/mcp/` | Planned, M4.2 |
