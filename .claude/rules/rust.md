@@ -27,73 +27,53 @@ each value by its bold name. If a value still reads `[FILL IN: …]`, the rule i
 yet. Work out that value from the repository itself, and tell the user which values are missing
 so they can fill them in.
 
-- **Crates:** the repository layout table in `AGENTS.md`. Each crate's crate docs, the `//!` lines
-  at the top of its `src/lib.rs`, say where it fits.
-- **Toolchain:** edition 2024; Rust 1.100.0, pinned in `rust-toolchain.toml`; and the MSRV,
-  `rust-version = "1.96"` in `[workspace.package]` of the root `Cargo.toml`, which CI checks with
-  `cargo +1.96.0 check --workspace --all-targets --locked`.
+- **Crates:** one package, `agenticforge`, at the repository root, built as a library and the
+  `agenticforge` binary, and the unpublished `xtask` (ADR-0009, one published package). Task M1.3
+  creates both. Until task M1.1 removes them, Grimoire's crates still sit in `crates/` and
+  `catalog/`; don't change them. The layout table in `AGENTS.md` lists the planned modules, and
+  the crate docs in `src/lib.rs` will say where each fits.
+- **Toolchain:** edition 2024; Rust 1.100.0, pinned in `rust-toolchain.toml`; and the MSRV, the
+  workspace `rust-version`, which task M1.3 sets for the new package and task M1.7 checks in CI.
 - **Check commands:** `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets --locked -- -D warnings`,
   `cargo test --workspace --locked --no-fail-fast`,
-  `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`, `cargo deny check`, and
-  `cargo shear`. After a change to a model type or to `catalog/`, also the commands that
-  "Everyday commands" in `AGENTS.md` names for that change.
+  `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`, and `cargo xtask deps`
+  (task M1.5). After a change to `catalog/`, also `cargo xtask catalog --check` (task M2.2).
 - **Lint configuration:** the `[workspace.lints]` tables (`rust`, `cargo`, and `clippy`) in the
-  root `Cargo.toml`, plus `clippy.toml`. Every member inherits them with `[lints]` and
-  `workspace = true`, which the denied `missing_lints_inheritance` lint enforces.
-- **Dependency policy:** `deny.toml`, which cargo-deny checks for licenses, advisories, banned
-  crates, and sources, with a reason on every exception. Declare each crate once, in
-  `[workspace.dependencies]`, with a comment that says why it is there when that isn't obvious;
-  the MCP-only and xtask-only groups there are never linked into the `grimoire` CLI. Ask the
-  maintainer before you add a crate, a feature of one, or an exception. `dependencies.md` isn't
-  adopted here.
-- **Unsafe policy:** "forbidden everywhere": `unsafe_code = "forbid"` in
-  `[workspace.lints.rust]` covers every crate, the asset crates included.
-- **Untrusted input:** everything read from the filesystem, standard input, or the network: a
-  user's project, read and written only through the confined root in `agent-grimoire-install`'s
-  `fs.rs` (`MAX_READ_BYTES`, and ADR-0006, which confines every write to the project root);
-  catalog directories, read by `agent-grimoire-catalog`'s `fs.rs` (`MAX_FILE_BYTES` and its depth
-  and entry limits), and the embedded pack, read by its `pack.rs`; MCP requests and access tokens,
-  in `agent-grimoire-mcp` (`HttpLimits` and `limits::Limits`); hook events on standard input, in
-  `catalog/tools/secret-guard` (`hook.rs` and `scan.rs`); and tool calls, in
-  `catalog/mcp-servers/project-docs` (`docs.rs` and `server.rs`). Each limit is a named constant
-  or a configuration struct in the module that reads the input.
-- **Errors:** library crates return typed error enums, such as `FsError` and `ApplyError` in
-  `agent-grimoire-install`, and report what a user can fix as `Diagnostic` values
-  (`agent-grimoire-model`) with stable codes, such as `manifest/kind-table-missing`, each listed
-  in `docs/diagnostics.md`. The CLI maps every outcome to one of the `Exit` codes in
-  `crates/agent-grimoire/src/out.rs`, which `docs/cli.md` lists.
+  root `Cargo.toml`, plus `clippy.toml`, which task M1.3 keeps. Every member inherits them with
+  `[lints]` and `workspace = true`, which the denied `missing_lints_inheritance` lint enforces.
+- **Dependency policy:** `dependencies.md` in this folder.
+- **Unsafe policy:** "forbidden everywhere": `unsafe_code = "forbid"` in `[workspace.lints.rust]`
+  covers every crate (ADR-0013). There is no exception, and adding one needs a new record.
+- **Untrusted input:** everything read from a user's project, the command line, standard input,
+  and a Doctrina checkout: a user's project, read and written only through `src/install/` (task
+  M2.5; ADR-0010, which keeps every write inside the project root); the numbers typed on the
+  command line or at the prompt, parsed in `src/cli/` (tasks M2.3 and M2.7); MCP messages on
+  standard input, in `src/mcp/` (task M4.2); JSON and TOML client configuration, in
+  `src/formats/` (task M4.1); and a Doctrina checkout, read by `cargo xtask sync-doctrina` (task
+  M2.1). Each limit is a named constant in the module that reads the input.
+- **Errors:** each module returns its own error enum, and the CLI maps every outcome to one exit
+  code that `docs/cli.md` lists (task M2.3). A message says what went wrong and what the user can
+  do about it.
 - **Logging:** no logging crate. Library code never prints: clippy's `print_stdout` and
-  `print_stderr` lints apply to the whole workspace. The CLI writes its output, human text or one
-  JSON document with `--json`, through its `Context` (`crates/agent-grimoire/src/out.rs`). `xtask`
-  prints only from its entry points, each under an `#[allow(clippy::print_stderr, reason = "…")]`,
-  and the asset binaries write through `std::io` handles in their `main.rs`. An MCP server's
-  standard output carries the protocol over stdio, so nothing else may write to it.
-- **Languages:** "English only". The CLI's help text is in the clap attributes in
-  `crates/agent-grimoire/src/cli.rs`, and each message is in the code that reports it.
-- **Concurrency:** the CLI, its libraries, and `xtask` are synchronous and single-threaded. Only
-  the MCP code is async: `tokio` with the multi-threaded runtime, in `agent-grimoire-mcp` and the
-  servers in `catalog/mcp-servers/`, which run each tool's blocking work through
-  `limits::Limits` (ADR-0007, MCP server authorization).
-- **Public API:** the Rust APIs of the six published crates are internal to the CLI
-  ("The public API" in `docs/05-release.md`): users rely on the `grimoire` command and its file formats, not on the
-  libraries. A break in a library crate's public API is still marked breaking, because the crates
-  depend on each other with `0.1.0` requirements. No tool catches one: `semver_check` is off in
-  `release-plz.toml`, so review has to.
-- **Published crates:** `agent-grimoire`, the CLI, whose crates.io page is the root `README.md`,
-  and its libraries `agent-grimoire-model`, `-catalog`, `-resolve`, `-install`, and `-adapters`,
-  each with a `README.md` of its own. Their crate docs and READMEs follow ADR-0012 (crate
-  documentation), whose README shape replaces `## Usage` with `## How the CLI uses it` and wins
-  over "Crate READMEs" below; `xtask/src/crate_docs.rs` checks the shapes.
-- **Design docs:** the spec for each part in `docs/subsystems/`, such as `install.md` for the
-  install model and `adapters.md` for the client adapters; `docs/01-architecture.md`, for the
+  `print_stderr` lints apply to the whole workspace. The CLI writes through one output module
+  (task M2.3), and an MCP server's standard output carries only protocol messages (task M4.2).
+- **Languages:** "English only".
+- **Concurrency:** single-threaded and synchronous everywhere, the MCP servers included: a server
+  reads one message from standard input, answers it, and reads the next (ADR-0008).
+- **Public API:** the `agenticforge` command, its entry numbers, the files it writes in a project,
+  and its MCP tools, as "The public API" in `docs/05-release.md` defines. The Rust library API
+  serves the binary and `xtask` only, and its crate docs say so (ADR-0009).
+- **Published crates:** `agenticforge`, from task M5.5. Its crates.io page is the root
+  `README.md`.
+- **Design docs:** the spec for each part in `docs/subsystems/`, such as `install.md` for writes
+  in a project and `clients.md` for where each client reads; `docs/01-architecture.md`, for the
   layers, the control flow, and the threats that cross parts; and the records in `docs/adr/`.
 - **Test layout:** unit tests in a `#[cfg(test)] mod tests` beside the code; integration tests in
-  each crate's `tests/`, including the installer's end-to-end tests in
-  `crates/agent-grimoire/tests/cli.rs`; property tests with proptest, in the files that end in
-  `_props.rs` or `properties.rs`; insta snapshots in `snapshots/` beside the tests that write
-  them; fixture catalogs and projects in `crates/agent-grimoire-testkit`; and each asset crate's
-  tests in its own `tests/`. There are no benchmarks or fuzz targets.
+  `tests/`, including the end-to-end tests of the built binary in `tests/cli.rs` (task M2.7);
+  shared test helpers, such as the first-party snapshot and property-test helpers, in
+  `tests/common/`; and fixture projects in `tests/fixtures/`. There are no fuzz targets, and the
+  one benchmark is `cargo xtask bench` (task M2.8).
 
 ## Working as a pair
 

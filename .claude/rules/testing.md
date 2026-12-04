@@ -23,30 +23,28 @@ yet. Work out that value from the repository itself, and tell the user which val
 so they can fill them in. Until **Coverage floor** is filled in, treat it as "100% of lines and
 branches".
 
-- **Test commands:** `cargo test --workspace --locked --no-fail-fast`, as CI runs it, so one
-  failing test binary can't hide failures in the others.
-- **Coverage command:** "none". Nothing measures coverage yet.
+- **Test commands:** `cargo test --workspace --locked --no-fail-fast`, as CI runs it from task
+  M1.7, so one failing test binary can't hide failures in the others.
+- **Coverage command:** "none" until task M1.10 adds one built on the `llvm-tools` component of
+  the Rust toolchain.
 - **Coverage floor:** not measured yet, because the **Coverage command** is "none". Until one
   exists, cover every line and branch you add or change, and check that by reading the tests.
 - **Coverage exclusions:** "none".
-- **Mutation command:** "none".
-- **Performance budgets:** "none".
-- **Security checks:** no fuzz targets yet. The hostile-input tests sit beside the code that
-  reads the input, the **Untrusted input** modules in `rust.md`: the confinement and
-  symbolic-link tests in `agent-grimoire-install` and `crates/agent-grimoire/tests/cli.rs`, the
-  catalog limits in `agent-grimoire-catalog`, the transport, limit, and token tests in
-  `crates/agent-grimoire-mcp/tests/`, and each asset crate's `tests/`. The Security workflow,
-  `.github/workflows/security.yml`, runs cargo-deny (advisories, licenses, bans, and sources),
-  gitleaks on every commit, zizmor and actionlint on the workflows, ShellCheck on the workflow
-  scripts, the `actions.lock` check, and a Grype scan of the container image, and `codeql.yml`
-  runs CodeQL.
-- **CI:** `.github/workflows/ci.yml` (rustfmt; clippy; the tests on Linux, macOS, and Windows; the
-  MSRV build; the catalog checks; the scaffold templates; Claude Code plugin validation; unused
-  dependencies; and an offline link check), `security.yml`, `codeql.yml`, and the Release dry-run
-  in `release.yml`, whose `release checks` job fails unless every dry-run job passed. They run on
-  every pull request and every push to `main`. The branch ruleset doesn't require the CI,
-  Security, or Release checks yet (a maintainer step in `docs/05-release.md`, "Repository settings"), so treat each
-  one as required anyway.
+- **Mutation command:** "none". Mutation tools are third party; the backlog in `docs/roadmap.md`
+  says what would schedule a first-party one.
+- **Performance budgets:** `agenticforge list` finishes within 20 ms on an Intel Core i7-11800H
+  under Linux (`docs/00-overview.md`). Task M2.8 measures it and adds `cargo xtask bench`, which
+  fails above the limit. Binary size is reported, never limited (ADR-0014).
+- **Security checks:** no fuzz targets, because the fuzzing tools are third party. The
+  hostile-input tests sit beside the code that reads the input, the **Untrusted input** modules
+  in `rust.md`, and the parsers also get seeded property tests from first-party generators (task
+  M4.1). CodeQL and GitHub's secret scanning cover the repository, and `cargo xtask deps` (task
+  M1.5) checks every package, action, and base image against `dependencies.md`.
+- **CI:** `.github/workflows/` still holds Grimoire's workflows, which fail since the documents
+  their code includes were deleted. Task M1.1 removes their third-party steps, and task M1.7
+  rewrites `ci.yml`: rustfmt, clippy, the tests on Linux, macOS, and Windows, the MSRV build,
+  `cargo xtask deps`, and the link check, on every pull request and every push to `main`. The
+  branch ruleset requires none of them yet, so treat each one as required anyway.
 
 ## A failing test means the code is wrong
 

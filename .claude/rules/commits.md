@@ -13,43 +13,41 @@ so they can fill them in. Until **Git access** is filled in, treat it as "read-o
 
 - **Git access:** "commit on request", as "Leave git and publishing to the maintainer" in
   `AGENTS.md` also says.
-- **Done checks:** the "Before finishing" steps in `rust.md`, `testing.md`, and `writing.md`, and
-  in `roadmap-and-docs.md` when a planning document changed. After a change to a model type or to
-  `catalog/`, also the commands that "Everyday commands" in `AGENTS.md` names for that change,
-  including `cargo xtask validate --base origin/main`.
-- **Never commit:** `target/`; the `dist/`, `work/`, and `image/` folders that the
-  `cargo xtask release` commands write; the `*.snap.new` and `*.pending-snap` files that insta
-  writes; and `.claude/worktrees/`.
-- **Push effect:** a push to `main` runs the CI, Security, CodeQL, and Release workflows, and
-  starts release-plz, which opens or updates the release pull request (the branch ruleset refuses
-  its commit today). Release is a dry-run unless the repository variable `GRIMOIRE_RELEASES` is
-  `enabled`, `vX.Y.Z` isn't tagged yet, and `CHANGELOG.md` has a section for X.Y.Z. Then the push
-  tags and publishes the release to every channel, which can't be undone (`docs/subsystems/release.md`, "How a release flows").
+- **Done checks:** the "Before finishing" steps in `rust.md`, `testing.md`, `writing.md`, and
+  `dependencies.md`, and in `roadmap-and-docs.md` when a planning document changed. After a change
+  to `catalog/`, also the catalog commands that "Everyday commands" in `AGENTS.md` names, once
+  tasks M2.1 and M2.2 build them.
+- **Never commit:** `target/`; the `dist/` and `work/` folders that the `cargo xtask release`
+  commands write (task M5.2); `.env` files; Claude Code's personal files,
+  `.claude/settings.local.json` and `CLAUDE.local.md`; and `.claude/worktrees/`.
+- **Push effect:** until task M1.1 replaces them, a push to `main` runs the workflows Grimoire left
+  (CI, Security, CodeQL, Release, and release-plz). They fail at the build, because the documents
+  that the code includes were deleted, and the Release workflow publishes nothing unless the
+  repository variable `GRIMOIRE_RELEASES` is `enabled`. From task M5.4 on, a push of a version tag
+  publishes a release to every channel, which can't be undone (`docs/05-release.md`).
 - **Scopes:** most commits here have none, and a change that spans several areas leaves it out.
-  When a change stays in one area, name it: `cli` for `crates/agent-grimoire`; `model`,
-  `resolve`, `install`, `adapters`, `mcp`, or `testkit` for the `agent-grimoire-` crate of that
-  name; `catalog` for the assets and bundles in `catalog/` and for `agent-grimoire-catalog`, as in
-  `feat(catalog): add the plain-language-docs rule`; `xtask`; `release` for the release pipeline
-  (`xtask/src/release/`, `packaging/`, the `Dockerfile`, and the release workflows); `deps` for
-  dependency updates, as in Dependabot's `build(deps): …`; and `claude` for `.claude/`.
-- **Changes that travel together:** a model type and the regenerated `schemas/`; a change under
-  `catalog/` and the regenerated `crates/agent-grimoire-catalog/catalog.pack`, `.claude-plugin/`,
-  and `plugins/claude-code/`, plus each changed asset's version bump and `CHANGELOG.md` entry; a
-  command, flag, exit code, or diagnostic code and its entry in `docs/cli.md` or
-  `docs/diagnostics.md`; a crate's public API or behavior and its crate docs and `README.md`;
-  code written against an external format and that format's entry in `docs/specs.md`; a change
-  to planning, applying, or removal and its test in `crates/agent-grimoire/tests/cli.rs`; a
-  manifest and `Cargo.lock`; and a changed action pin and `.github/workflows/actions.lock`.
-- **Task IDs:** `M<milestone>.<task>` from `docs/roadmap.md`, such as `M8.2`. Name the task in
-  the body or a trailer (`Refs: M8.2`) when a commit does one; most commits do none.
-- **Breaking changes:** a break in the public API that "The public API" in `docs/05-release.md` defines (the
-  `grimoire` commands, options, and environment variables, the exit codes, the `--json`
-  envelope, the diagnostic codes, and the formats of `grimoire.toml`, `grimoire.lock`,
-  `asset.toml`, and bundles); a break in a library crate's public Rust API; an MSRV bump while
-  Grimoire is 0.x; and the other changes "Grimoire's version" in that file lists. Mark each with `!` after
-  the type or a `BREAKING CHANGE:` footer, because release-plz reads the mark to choose the next
-  version, and no tool catches an unmarked break. Name the record in `docs/adr/` that decided it,
-  when there is one.
+  When a change stays in one area, name it: `cli`, `catalog`, `install`, `clients`, `formats`,
+  `mcp`, or `agents` for the module of that name in `src/` and its tests (`catalog` also covers
+  `catalog/`, and `agents` and `mcp` also cover the modules in `catalog/agents/` and
+  `catalog/mcp-servers/`); `xtask`; `release` for the release pipeline (`xtask`'s release
+  commands, `Dockerfile`, and the release workflows); `deps` for dependency and action updates,
+  as in Dependabot's `build(deps): …`; and `claude` for `.claude/` and `.agents/`.
+- **Changes that travel together:** a change under `catalog/` and the regenerated catalog index
+  (task M2.2); a Doctrina sync and the commit it records (task M2.1); a command, flag, or exit code
+  and its entry in `docs/cli.md`; the package's behavior and its crate docs and the root
+  `README.md`; code written against an external format and that format's entry in
+  `docs/specs.md`; a change to how files are planned, written, updated, or removed and its test in
+  `tests/cli.rs` (task M2.7); a manifest and `Cargo.lock`; and a changed action pin and the record
+  that `cargo xtask deps` checks it against (task M1.5).
+- **Task IDs:** `M<milestone>.<task>` from `docs/roadmap.md`, such as `M2.4`. Name the task in the
+  body or a trailer (`Refs: M2.4`) when a commit does one.
+- **Breaking changes:** a break in the public API that "The public API" in `docs/05-release.md`
+  defines: the `agenticforge` commands, flags, and exit codes; the entry numbers (ADR-0005); the
+  files and locations it writes in a project (ADR-0004); and the MCP servers' tool names and
+  arguments. An MSRV bump while Agenticforge is 0.x is breaking too. Mark each with `!` after the
+  type or a `BREAKING CHANGE:` footer, because `cargo xtask release prepare` (task M5.6) reads the
+  mark to choose the next version, and no tool catches an unmarked break. Name the record in
+  `docs/adr/` that decided it, when there is one.
 
 ## Handing off commit messages
 

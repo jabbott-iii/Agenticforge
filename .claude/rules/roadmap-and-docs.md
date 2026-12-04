@@ -27,46 +27,44 @@ yet. Work out that value from the repository itself, and tell the user which val
 so they can fill them in.
 
 - **Docs folder:** `docs/`, with the roadmap in `docs/roadmap.md`.
-- **Core documents:** all six, `docs/00-overview.md` to `docs/05-release.md` (ADR-0013, the
-  adoption of this document set). The user reference sits beside them and is outside this rule:
-  `docs/cli.md`, `docs/diagnostics.md`, `docs/configuration.md`, and `docs/container.md`.
-  `04-quality.md` names `testing.md` for how tests are written.
-- **Specs:** `docs/subsystems/`, one file for each part of the system, and each crate's crate
-  docs (ADR-0012, crate documentation). `docs/specs.md` is something else: the register of
-  external specifications, such as client file formats, MCP, and Agent Skills, each with the
-  version, URL, and date it was checked, which `AGENTS.md` requires.
-- **Task IDs:** `M<milestone>.<task>`, such as `M4.2`. Milestones M1 to M7 are the former Phases 1
-  to 7, so "Phase 4" in an older record or in `docs/specs.md` means milestone M4. The areas are
-  `repo`, `ci`, `docs`, and the scopes in `commits.md`: `model`, `catalog`, `resolve`, `install`,
-  `adapters`, `cli`, `mcp`, `testkit`, `xtask`, and `release`.
+- **Core documents:** all six, `docs/00-overview.md` to `docs/05-release.md` (ADR-0015, the
+  adoption of this document set). `02-dependency-policy.md` names `dependencies.md` as the
+  policy, and `04-quality.md` names `testing.md` for how tests are written. The user reference
+  sits beside them and is outside this rule: `docs/cli.md`, which task M2.3 adds.
+- **Specs:** `docs/subsystems/`, one file for each part of the system, and the crate docs of the
+  `agenticforge` package, the `//!` lines at the top of `src/lib.rs` (task M1.3). `docs/specs.md`
+  is something else: the register of external specifications, such as the client file formats,
+  MCP, Agent Skills, and each release channel's package format, each with the version, URL, and
+  date it was checked, which `AGENTS.md` requires.
+- **Task IDs:** `M<milestone>.<task>`, such as `M2.4`. The areas are `repo`, `ci`, `docs`, `deps`,
+  and the scopes in `commits.md`: `catalog`, `cli`, `install`, `clients`, `formats`, `mcp`,
+  `agents`, `xtask`, `release`, and `claude`.
 - **Environments:** Linux, then macOS and Windows. Local work and agent sessions run on Linux;
-  macOS and Windows run only in CI after a push (`macos-15` and `windows-2025` in `ci.yml`); and
-  the workflows, the ruleset, and the Release dry-run need GitHub itself.
+  macOS and Windows run only in CI after a push, once task M1.7 adds them; and the workflows,
+  the releases, and the channels need GitHub itself.
 - **Definition of done:** the task's `Accept` results hold, its `Verify` commands ran and passed,
   the **Done checks** in `commits.md` pass, and the maintainer approved and committed the change.
   The report gives the exact commands run and their results, the checks not run, and a proposed
   Conventional Commits message with no attribution lines. The checks are "Everyday commands" in
   `AGENTS.md`; no single command runs them all.
-- **Decision log:** `docs/adr/NNNN-<title>.md`, one file per record, cited as `ADR-NNNN`. Records
-  have `- **Status:**` and `- **Date:**` lines and `## Context`, `## Decision`, and
-  `## Consequences` sections, often with `## Options` or `## Alternatives considered`, instead of
-  the single-file template in "Decision records". Follow the existing records' shape.
-- **Feature list:** "none". The "What Grimoire does and does not do" section of `README.md` says
-  what users get.
+- **Decision log:** `docs/adr/NNNN-<title>.md`, one file per record, cited as `ADR-NNNN`. Each
+  record opens with `# ADR-NNNN — <title>` and `- **Status:**` and `- **Date:**` lines, then has
+  `## Context`, `## Decision`, `## Consequences`, `## Alternatives considered`, and
+  `## Revisit when` sections, instead of the single-file template in "Decision records".
+  Numbering restarted at ADR-0001 on 2026-12-03, when Agenticforge replaced Grimoire. Grimoire's
+  own records are in Git history before commit `700d685`; never cite them by number.
+- **Feature list:** "none". The "What Agenticforge does" section of `README.md` says what users
+  get.
 - **Status locations:** the `**Status:**` line at the top of `docs/roadmap.md` and its task ticks;
-  the `before-first-release` notes in `README.md`, `CODE_OF_CONDUCT.md`, and `SECURITY.md`; the
-  `**Status:**` line at the top of `docs/05-release.md`; and the `## Status` section of
-  each library crate's `README.md`.
-- **Checked documents:** `docs/cli.md`, checked against the command tree and the exit codes by
-  `crates/agent-grimoire/src/docs_check.rs`; `docs/diagnostics.md`, by
-  `crates/agent-grimoire/tests/diagnostics_doc.rs`; the root `README.md`'s links, which must be
-  absolute, by `xtask/src/readme_links.rs`; and the crate docs and crate READMEs, by
-  `xtask/src/crate_docs.rs`. `cargo test --workspace --locked` runs all four.
-  `cargo xtask release plan` checks the `before-first-release` markers, and lychee checks every
-  Markdown link in CI.
+  the `**Status:**` line at the top of `docs/05-release.md`; and the `## Status` section of
+  `README.md`, which is also the crates.io page of the `agenticforge` package.
+- **Checked documents:** none yet. Task M1.6 adds the check that the root `README.md` uses only
+  absolute links and that every relative Markdown link resolves, and task M2.3 adds the check of
+  `docs/cli.md` against the command tree and the exit codes. `cargo test --workspace --locked`
+  will run both.
 - **Agent guide:** `AGENTS.md`, which `CLAUDE.md` imports.
-- **Update map:** "Documentation" in `AGENTS.md`, and "Changing the CLI or the libraries" in
-  `CONTRIBUTING.md`.
+- **Update map:** "Documentation" in `AGENTS.md`. `CONTRIBUTING.md` joins it once task M1.8
+  rewrites it for Agenticforge.
 - **Diagrams:** "none".
 - **Gate evidence:** "none". Each milestone in `docs/roadmap.md` closes with free-form exit
   criteria.

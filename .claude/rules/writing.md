@@ -17,40 +17,41 @@ each value by its bold name. If a value still reads `[FILL IN: …]`, the rule i
 yet. Work out that value from the repository itself, and tell the user which values are missing
 so they can fill them in.
 
-- **Where text lives:** `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`,
-  and `CODE_OF_CONDUCT.md`; everything in `docs/`; each crate's `README.md`, crate docs, doc
-  comments, and code comments, in `crates/`, `xtask/`, and the asset crates; the CLI's help text,
-  diagnostic messages, and other output; the assets in `catalog/`, whose rules, skills, and agents
-  are instructions that AI agents read, and whose READMEs and CHANGELOGs are for people; the
-  templates in `packaging/` and `xtask/templates/`; the issue forms and the pull request template
-  in `.github/`; comments in workflows and configuration files; the rules and skills in
-  `.claude/`; commit messages; and pull request descriptions. Change the generated files in
-  `schemas/`, `.claude-plugin/`, and `plugins/claude-code/` only through their sources.
-- **Project name:** Grimoire, with a capital "G". The command is `grimoire`, the packages are
-  `agent-grimoire` and the `agent-grimoire-*` crates, and the repository is
-  `jabbott-iii/Grimoire`, whose capital "G" never changes, because trusted publishers and signing
-  identities match it exactly.
-- **Names to spell exactly:** Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub Copilot,
-  Model Context Protocol (MCP), Agent Skills, Conventional Commits, Markdown, TOML, JSONC, rmcp,
-  cap-std, clap, insta, cargo-insta, proptest, schemars, cargo-deny, cargo-shear, release-plz,
-  Dependabot, CodeQL, gitleaks, zizmor, actionlint, ShellCheck, lychee, Grype, cosign, crane,
-  buildx, distroless, Homebrew, Scoop, winget, PyPI, docs.rs, CycloneDX, and SemVer.
-- **Specialty:** how AI coding clients load agent configuration (rules, skills, subagents, hooks,
-  and MCP servers, each in the files that a client reads), and the supply-chain security of
-  installing and releasing it: writes confined to the project root, pinned dependencies, signed
-  release files, attestations, and software bills of materials (SBOMs).
+- **Where text lives:** `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, and
+  `CODE_OF_CONDUCT.md`; everything in `docs/`; the crate docs, doc comments, and code comments
+  in `src/` and `xtask/`; the CLI's help text, messages, and other output; the modules in
+  `catalog/agents/` and `catalog/mcp-servers/`, whose agent prompts are instructions that AI
+  agents read and whose READMEs are for people; the issue forms and the pull request template in
+  `.github/`; comments in workflows and configuration files; the rules and skills in `.claude/`
+  and `.agents/`; commit messages; and pull request descriptions. `catalog/doctrina/` (task
+  M2.1) is a copy of Doctrina that `cargo xtask sync-doctrina` writes: change its text in
+  Doctrina, never here.
+- **Project name:** Agenticforge, with a capital "A" and the rest in lowercase. The command and
+  the package are `agenticforge`, and the repository is `jabbott-iii/Agenticforge`, whose
+  spelling never changes, because trusted publishers and attestations match it exactly.
+- **Names to spell exactly:** Doctrina, Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub
+  Copilot, Model Context Protocol (MCP), Agent Skills, `AGENTS.md`, Conventional Commits,
+  Markdown, JSON, JSONC, TOML, YAML, Homebrew, Scoop, winget, apt, Debian, Docker, GitHub
+  Container Registry (GHCR), crates.io, docs.rs, Dependabot, CodeQL, GnuPG, and SemVer.
+- **Specialty:** how AI coding agents load their configuration (rules, skills, subagents, and MCP
+  servers, each in the files that a client reads), and the supply-chain security of a tool built
+  with no third-party code: writes confined to the project root, dependencies from one
+  publisher, pinned CI actions, and attested release files.
 - **Code block tags:** `bash`, `sh`, `text`, `toml`, `rust`, `json`, `jsonc`, `yaml`,
-  `markdown`, and `powershell`.
+  `markdown`, `powershell`, and `dockerfile`.
 - **Sources of truth:** the code and its tests; the real output of the commands you run;
-  `docs/specs.md`, and the primary sources it cites, for every external format, re-read before you
-  rely on one, as `AGENTS.md` requires; the records in `docs/adr/`; and `docs/roadmap.md`, for what is
-  built and what the maintainer decided.
+  `docs/specs.md`, and the primary sources it cites, for every external format, re-read before
+  you rely on one, as `AGENTS.md` requires; Doctrina, at the commit that `catalog/doctrina/`
+  records (task M2.1), for the rules and skills; the records in `docs/adr/`; and
+  `docs/roadmap.md`, for what is built and what the maintainer decided.
 - **Preview command:** `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` for
-  doc comments and crate docs. Markdown files have none, so preview them as rendered Markdown.
+  doc comments and crate docs, once task M1.3 builds the package. Markdown files have none, so
+  preview them as rendered Markdown.
 - **Commit rule:** `commits.md` in this folder.
 - **Existing British spellings:** "report".
-- **Formal documents:** "none". The license files, `LICENSE-MIT` and `LICENSE-APACHE`, are
-  standard texts that are never edited.
+- **Formal documents:** "none". The license files are standard texts that are never edited:
+  `LICENSE-APACHE` and `LICENSE-MIT` today, and the single `LICENSE` that task M1.4 leaves
+  (ADR-0003).
 
 ## English: spelling and word choice
 
