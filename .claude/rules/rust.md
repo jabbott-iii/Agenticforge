@@ -32,7 +32,7 @@ so they can fill them in.
   where each fits.
 - **Toolchain:** edition 2024; Rust 1.100.0, pinned in `rust-toolchain.toml`; and the MSRV,
   1.100, the workspace `rust-version` in the root `Cargo.toml` (the maintainer's choice on
-  2026-12-03), which task M1.7 checks in CI.
+  2026-12-03), which the MSRV job in `.github/workflows/ci.yml` checks (task M1.7).
 - **Check commands:** `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets --locked -- -D warnings`,
   `cargo test --workspace --locked --no-fail-fast`,

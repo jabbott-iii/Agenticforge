@@ -54,12 +54,22 @@ Every test tool is written here or comes with the toolchain
 
 ## Continuous integration
 
-Task M1.7 writes `.github/workflows/ci.yml`. It runs every check above on every pull request and
-every push to `main`: the tests on Linux, macOS, and Windows, and the other checks on Linux. Every
-action is pinned to a full commit hash and comes from the organizations that
-`dependencies.md`'s **Platform** names. The release dry run (task M5.3) builds all six targets on
-every pull request too. Until task M1.7, the only workflow is `codeql.yml`, CodeQL's scan of the
-workflows.
+`.github/workflows/ci.yml` (task M1.7) runs the checks above that exist so far on every pull
+request to `main` and every push to `main`: the tests on `ubuntu-24.04`, `macos-15`, and
+`windows-2025`, and formatting, lints, the API docs, the MSRV, `cargo xtask deps`, and
+`cargo xtask links` on `ubuntu-24.04`. Each check is a job of its own, so one failure doesn't hide
+another, and each job installs the toolchain that `rust-toolchain.toml` pins with rustup, which
+every runner image includes. The MSRV job reads the version from the workspace `rust-version`, so
+the two can't disagree. Each task that adds a check above also adds its job to `ci.yml`, and the
+release dry run (task M5.3) builds all six targets on every pull request too.
+
+Every action is pinned to a full commit hash and comes from the organizations that
+`dependencies.md`'s **Platform** names; `ci.yml` uses only `actions/checkout`. Each workflow gives
+`GITHUB_TOKEN` no permissions at the top level and read access to the repository contents in each
+job, which the analysis in `codeql.yml` extends with permission to upload its results.
+`codeql.yml` scans the workflows and the Rust code on the same events and weekly. Dependabot
+proposes updates to the actions, the crates, and the pinned toolchain each week
+(`.github/dependabot.yml`), and each of its pull requests runs CI like any other.
 
 ## Review checklists
 

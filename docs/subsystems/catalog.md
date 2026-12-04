@@ -36,8 +36,8 @@ catalog/doctrina/
 - It reports each entry added, removed, or changed, and each removal that looks like a rename (an
   added entry whose text is mostly the removed one's).
 - `--check` compares `catalog/doctrina/` with a checkout of the commit in `SOURCE`, and fails on
-  any difference. CI checks out Doctrina at that commit for it (task M1.7 adds the job, M2.1 the
-  command).
+  any difference. CI checks out Doctrina at that commit for it (task M2.1 adds the command and its
+  job in `ci.yml`).
 
 ## Entries and numbers
 

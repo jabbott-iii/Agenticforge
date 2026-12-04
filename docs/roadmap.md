@@ -5,7 +5,9 @@ the rules and skills this repository follows match Doctrina, the `agenticforge` 
 `xtask` build and pass the format, lint, test, and API docs checks, both are licensed under the
 Apache License 2.0 only, `cargo xtask deps` checks the packages, the workflows' actions, and the
 base images against the dependency policy, and `cargo xtask links` checks the links and anchors in
-the Markdown files. None of Agenticforge's features is built. The next task is M1.7. (2026-12-04)
+the Markdown files. None of Agenticforge's features is built. The next task is M1.7, whose
+workflow is written and waits on its first run on GitHub; M1.9 is the next task that can be done
+locally. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -236,6 +238,34 @@ the checks that keep it that way.
     checkout, which `actions/checkout` gives. Write each `uses:` on one line as
     `uses: <owner>/<repo>@<commit hash> # <version>`; `deps` refuses other forms. A reusable
     workflow in this repository is called as `./.github/workflows/<file>`, without `@`.
+  - Note: on 2026-12-04 `ci.yml` was written with one job for each check: `rustfmt`, `clippy`,
+    `test (<os>)` on each of the three runners, `MSRV`, `API docs`, `deps`, and `links`. Each job
+    installs the toolchain that `rust-toolchain.toml` pins with `rustup toolchain install`, and
+    the MSRV job reads the version from the workspace `rust-version` with `sed`, then runs
+    `cargo +1.100 check --workspace --all-targets --locked`. The only action is
+    `actions/checkout` v7.0.1, its latest release, pinned to `3d3c42e5aac5…`, the commit its tag
+    points to, as in `codeql.yml`. `GITHUB_TOKEN` gets no permissions at the top level and
+    `contents: read` in each job. A new push to a pull request cancels the older run; runs on
+    `main` are never canceled.
+  - Note: `codeql.yml` now also analyzes `rust`, with `build-mode: none`, the only mode CodeQL
+    offers for Rust, after installing the pinned toolchain. On 2026-12-04 the maintainer chose to
+    have Dependabot watch the `cargo` and `rust-toolchain` ecosystems too, weekly with a 7-day
+    cooldown and `build(deps): …` messages (`.github/dependabot.yml`).
+  - Note: RUNNERS (Partial) and GHA-USES (Verified) were read again on 2026-12-04, GHA-SEC still
+    holds, and CODEQL, DEPENDABOT, and RUSTUP are new in `docs/specs.md`. The `ubuntu-24.04`,
+    `macos-15`, and `windows-2025` images all list rustup 1.29.3. `docs/subsystems/catalog.md`
+    said this task adds the CI job for `sync-doctrina --check`; M2.1 adds it with the command,
+    as its `Do` line says, and the spec now agrees.
+  - Note: on 2026-12-04 with Rust 1.100.0 on Linux, every command the jobs run passed locally:
+    `cargo fmt --all --check`, clippy, `cargo test --workspace --locked --no-fail-fast` (116
+    tests), the API docs, `cargo xtask deps` ("checked packages: 2, actions: 10, base images:
+    0"), and `cargo xtask links`. The MSRV job's script ran with `+1.100.1`, the release that the
+    `1.100` channel gives on the runners, because the `1.100` toolchain isn't installed here.
+    clippy also passed for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`; the tests haven't
+    run on macOS or Windows yet.
+  - ⏳ needs GitHub: the first CI run on a pull request, in which every job of `ci.yml` and
+    `codeql.yml` passes, and the maintainer's ruleset change (`docs/05-release.md`, "Maintainer
+    steps").
   - Depends: M1.5, M1.6
   - Do:
     - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:
@@ -243,8 +273,6 @@ the checks that keep it that way.
       of the minimum supported Rust version (MSRV), `cargo xtask deps`, `cargo xtask links`, and
       the API docs, on every pull request and every push to `main` (`docs/04-quality.md`).
     - Pin every action to a full commit hash, and give `GITHUB_TOKEN` read-only permissions.
-  - ⏳ needs GitHub: the first CI run on a pull request, and the maintainer's ruleset change
-    (`docs/05-release.md`, "Maintainer steps").
   - Accept: CI passes on a pull request on all three operating systems.
   - Verify: `cargo xtask deps` (expect exit 0); on GitHub, the pull request's CI run passes in
     every job (read the run's summary in the **Actions** tab)

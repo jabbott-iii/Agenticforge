@@ -101,7 +101,7 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `catalog/agents/<name>/`, `catalog/mcp-servers/<name>/` | The agent and MCP server modules ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md)) | Planned, M4.3 |
 | `tests/` | Integration and end-to-end tests, shared helpers in `tests/common/`, and fixture projects in `tests/fixtures/` | Planned, M2.5 and M2.7 |
 | `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5) and `links` (M1.6); the other commands are planned, M1.10 to M5.6 |
-| `.github/workflows/` | CI, the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | Planned, M1.7, M3.4, and M5.3 |
+| `.github/workflows/` | CI (`ci.yml`), CodeQL's scan (`codeql.yml`), the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | `ci.yml` (M1.7) and `codeql.yml` present; the sync and release workflows planned, M3.4 and M5.3 |
 | `Dockerfile` | The container image, `FROM scratch` ([ADR-0011](docs/adr/0011-targets-and-channels.md)) | Planned, M6.1 |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | `README.md` written; the others rewritten in M1.8 |
 

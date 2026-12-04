@@ -37,12 +37,15 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-03 | M1.5, M1.9 |
 | CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
 | LLVM-COV | Rust's instrumentation-based coverage and the `llvm-tools` component | | https://doc.rust-lang.org/rustc/instrument-coverage.html | UNVERIFIED | M1.10 |
-| RUNNERS | GitHub-hosted runners | docs fetched 2026-11-16 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Carried over, Partial, 2026-11-17 | M1.7, M5.3 |
+| RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
-| GHA-USES | GitHub Actions workflow syntax: workflow files and `uses` | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Partial, 2026-12-04 | M1.5, M1.7 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, and the keys `ci.yml` uses | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 | M1.5, M1.7, M3.4, M5.3 |
+| CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
+| DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04 | M1.7, M1.9 |
+| RUSTUP | rustup: the toolchain file, `+<toolchain>`, and `rustup toolchain install` | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21) | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-04 | M1.7, M1.10 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
-| OCI-GHCR | OCI images, multi-platform builds with buildx, and GHCR | | https://github.com/opencontainers/image-spec | UNVERIFIED; Docker on the runners carried over in RUNNERS | M6.1 |
+| OCI-GHCR | OCI images, multi-platform builds with buildx, and GHCR | | https://github.com/opencontainers/image-spec | UNVERIFIED; Docker's version on the runners is in RUNNERS | M6.1 |
 | DOCKERFILE | The Dockerfile reference: `FROM`, comments, parser directives, and line continuation | docs fetched 2026-12-04 | https://docs.docker.com/reference/dockerfile/ | Partial, 2026-12-04 | M1.5, M6.1 |
 | BREW | Homebrew taps and formulae | brew 7.0.14 | https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap | Carried over, 2026-11-17 | M6.2 |
 | SCOOP | Scoop manifests and buckets | Scoop 0.6.0 | https://github.com/ScoopInstaller/Scoop/wiki | Carried over, 2026-11-17 | M6.3 |
@@ -385,11 +388,44 @@ minutes.
 
 ### RUNNERS: GitHub-hosted runners
 
-Carried over, checked 2026-11-17, Partial. Labels: `ubuntu-24.04` and `ubuntu-24.04-arm` for Linux;
-`macos-15-intel` and `macos-26-intel` for x86-64 macOS; `windows-2025` and `windows-11-arm` for
-Windows. `winget` isn't on `windows-11-arm`, and on `windows-2025` it is undocumented. The Linux
-images shipped Docker 28.0.4 and Buildx 0.39.0, whose default `docker` driver can't build
-multi-platform images or attestations.
+Read on 2026-12-04 from the runners reference, which shows no version or date, and from the
+README of each image in `actions/runner-images` that the reference links to. Status: Partial: the
+fact about Docker's default driver is carried over from 2026-11-17 and wasn't checked again.
+`ci.yml` (M1.7) relies on it, and M5.3 checks it again.
+
+- **Labels for public repositories:** Linux x64 `ubuntu-24.04` (also `ubuntu-latest`), and
+  `ubuntu-22.04` and `ubuntu-26.04`; Linux arm64 `ubuntu-24.04-arm`; Windows x64 `windows-2025`
+  (also `windows-latest` and `windows-2025-vs2026`), whose README is
+  `Windows2025-VS2026-Readme.md`; Windows arm64 `windows-11-arm`; macOS Intel `macos-15-intel`
+  and `macos-26-intel`; macOS arm64 (M1) `macos-15`, and `macos-26` (also `macos-latest`). The
+  standard runners are "free and unlimited on public repositories".
+- **Rust on the images:** the `ubuntu-24.04` image 20261129.29.1, the `macos-15` image
+  20261130.0572.1, and the `windows-2025` image 20261123.321.1 each list Rustup 1.29.3, with Rust
+  and Cargo 1.100.1 on Linux and macOS and 1.100.0 on Windows. Each lists Git 2.56.1.
+- **Default shell of a `run` step:** `bash -e {0}` on Linux and macOS when no `shell` is given,
+  and `pwsh` on Windows (GHA-USES).
+- **Other tools:** the `ubuntu-24.04` image lists Docker Client and Server 28.0.4 and
+  Docker-Buildx 0.39.1. Neither the `windows-2025` nor the `windows-11-arm` image README lists
+  winget. Carried over from 2026-11-17: Buildx's default `docker` driver can't build
+  multi-platform images or attestations (UNVERIFIED on 2026-12-04).
+
+### RUSTUP: the toolchain file and `rustup toolchain install`
+
+Read on 2026-12-04 from the Overrides chapter of the rustup book, at the commit in the register,
+from the help of rustup 1.29.3, the version on the runner images, and from rustup's
+`CHANGELOG.md`. Status: Verified. `ci.yml` and `codeql.yml` (M1.7) rely on it.
+
+- rustup picks the toolchain from, in order: a `+<toolchain>` shorthand as the first argument of
+  `cargo` or `rustc` (as in `cargo +beta test`), the `RUSTUP_TOOLCHAIN` variable, a directory
+  override, the `rust-toolchain.toml` file, and the default toolchain.
+- `rust-toolchain.toml` has a mandatory `[toolchain]` table, with `channel` or `path`, and
+  `components`, `targets`, and `profile`. `channel` takes `<major.minor>` or `<major.minor.patch>`, among other
+  forms. The listed components are "additive with the current profile", and `profile` is
+  `minimal`, `default`, or `complete`.
+- `rustup toolchain install [TOOLCHAIN]...` installs "the given toolchains, or by default the
+  active toolchain", with `--profile <minimal|default|complete>`.
+- Since rustup 1.28.1, "Automatic install is enabled by default", so running `cargo` also installs
+  a missing pinned toolchain; `RUSTUP_AUTO_INSTALL=0` turns that off.
 
 ### DOCKERFILE: the Dockerfile reference
 
@@ -439,14 +475,27 @@ Verified for the facts below. Carried over from 2026-11-17 and not confirmed on 
   the file (UNVERIFIED). Agenticforge doesn't use it (`docs/subsystems/xtask.md`, "Where the
   action pins are recorded").
 
-### GHA-USES: workflow files and `uses`
+### GHA-USES: workflow syntax
 
-Read on 2026-12-04 from the workflow syntax reference, which shows no version or date. Status:
-Partial: the `jobs.<job_id>.uses` section was read only as a summary, so its facts below are
-marked.
+Read on 2026-12-04 from the workflow syntax reference, which shows no version or date, as the
+Markdown that docs.github.com serves for the page, so every fact below was read verbatim. Status:
+Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
 
 - Workflow files are in `.github/workflows` and "must have either a `.yml` or `.yaml` file
   extension".
+- `on.push.branches` and `on.pull_request.branches` limit a workflow to pushes to, and pull
+  requests that target, the branches named.
+- `permissions` goes at the top level, for every job, or in a job. Each permission is `read`,
+  `write`, or `none`; once any is given, "all of those that are not specified are set to
+  `none`", and `permissions: {}` disables them all.
+- `concurrency` takes a `group` built from the `github`, `inputs`, and `vars` contexts, and
+  `cancel-in-progress: true` also cancels the run already going in that group. The page's own
+  example falls back to `github.run_id`, "guaranteed to be both unique and defined for the run",
+  for events that have no pull request.
+- `jobs.<job_id>.timeout-minutes` defaults to 360. `jobs.<job_id>.strategy.fail-fast` defaults
+  to `true`, which cancels the rest of a matrix when one of its jobs fails.
+- A `run` step's default shell is `bash -e {0}` on Linux and macOS and `pwsh` on Windows. An
+  explicit `shell: bash` runs `bash --noprofile --norc -eo pipefail {0}` instead.
 - A step's `uses` takes `{owner}/{repo}@{ref}`, `{owner}/{repo}/{path}@{ref}`, `./path/to/dir`
   (an action in the same repository, resolved against the workspace), `$/path/to/action` (the
   same repository at the running commit; it "must not include an `@{ref}` suffix" and isn't
@@ -454,8 +503,49 @@ marked.
   `docker://{host}/{image}:{tag}` for a container image. `{ref}` may be a branch, a tag, or a
   commit, and a commit is "the safest for stability and security".
 - A job's `uses` calls a reusable workflow: `{owner}/{repo}/.github/workflows/{filename}@{ref}`,
-  `./.github/workflows/{filename}`, or `$/.github/workflows/{filename}` (from the summary;
-  UNVERIFIED). Whether a `./` reference may carry `@{ref}` is UNVERIFIED, so `deps` refuses one.
+  `./.github/workflows/{filename}`, or `$/.github/workflows/{filename}`, the recommended form for
+  the same repository. A `./` or `$/` reference names a workflow "from the same commit as the
+  caller workflow". The page lists the `./` form without `@{ref}` but forbids a suffix in words
+  only for `$/`, so `deps` refuses a `./` reference with one.
+
+### CODEQL: CodeQL code scanning
+
+Read on 2026-12-04 from three pages that show no version or date: the build options for compiled
+languages (the register's URL), the workflow configuration options
+(https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options),
+and CodeQL's supported languages
+(https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/). Status:
+Verified. `codeql.yml` (M1.7) relies on it.
+
+- The language identifiers include `actions` for GitHub Actions workflows and `rust` for Rust.
+- "CodeQL supports build mode `none` for Rust code", and the page lists no other mode for Rust.
+  It uses `rust-analyzer` to compile and run build scripts and macro code, "but does not invoke a
+  full build", and needs a `Cargo.toml` or `rust-project.json` file.
+- "Rust analysis requires `rustup` and `cargo` to be installed." CodeQL supports Rust editions
+  2021 and 2024, and "Features from nightly toolchains are not supported."
+
+### DEPENDABOT: `dependabot.yml`
+
+Read on 2026-12-04 from the options reference, which shows no version or date, and from
+`rust_toolchain/lib/dependabot/rust_toolchain/file_fetcher.rb` in `dependabot/dependabot-core` at
+`71668c6fec` (2025-07-03), for the files the Rust toolchain ecosystem reads. Status: Verified.
+`.github/dependabot.yml` (M1.7) relies on it, and M1.9 checks it again.
+
+- `package-ecosystem` takes, among others, `github-actions`, `cargo` (Cargo v1), and
+  `rust-toolchain`. The `rust-toolchain` ecosystem reads `rust-toolchain.toml` or
+  `rust-toolchain`, and "updates the pinned channel or date-stamped nightly ... to the latest
+  available".
+- `directory` is relative to the repository root; for GitHub Actions it is `/`, and Dependabot
+  reads `/.github/workflows`.
+- `schedule.interval` is required; `weekly` runs on Monday unless `day` says otherwise, and `time`
+  is `hh:mm`.
+- `cooldown` applies only to version updates, never to security updates. Without it, Dependabot
+  waits 3 days. `default-days` works for every ecosystem that supports `cooldown`, which includes
+  Cargo, GitHub Actions, and Rust toolchain; each of the three also takes the SemVer-level
+  settings.
+- `commit-message.prefix` begins every commit message and pull request title, and Dependabot adds
+  a colon after a prefix that ends in a letter, a digit, `)`, or `]`. `include: "scope"`, its only
+  value, adds `deps` or `deps-dev` after the prefix.
 
 ### ATTEST: artifact attestations
 

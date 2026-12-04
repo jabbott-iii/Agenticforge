@@ -40,10 +40,11 @@ branches".
   in `rust.md`, and the parsers also get seeded property tests from first-party generators (task
   M4.1). CodeQL and GitHub's secret scanning cover the repository, and `cargo xtask deps` (task
   M1.5) checks every package, action, and base image against `dependencies.md`.
-- **CI:** `.github/workflows/` holds only `codeql.yml`, CodeQL's scan of the workflows. Task M1.7
-  writes `ci.yml`: rustfmt, clippy, the tests on Linux, macOS, and Windows, the MSRV build,
-  `cargo xtask deps`, and the link check, on every pull request and every push to `main`. The
-  branch ruleset requires none of them yet, so treat each one as required anyway.
+- **CI:** `.github/workflows/ci.yml` (task M1.7) runs rustfmt, clippy, the tests on Linux,
+  macOS, and Windows, the API docs, the MSRV check, `cargo xtask deps`, and `cargo xtask links`,
+  each as a job of its own, on every pull request and every push to `main`; `codeql.yml` scans
+  the workflows and the Rust code. The branch ruleset requires none of them yet, so treat each one
+  as required anyway.
 
 ## A failing test means the code is wrong
 

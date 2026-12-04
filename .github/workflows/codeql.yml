@@ -43,17 +43,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The workflows are the only code in the repository until task M1.3 adds the
-        # Rust package; task M1.7 adds `rust` here. The workflows are analyzed without
-        # a build (`build-mode: none`).
+        # The workflows and the Rust code. Both are analyzed without a build
+        # (`build-mode: none`), the only mode CodeQL offers for Rust.
         include:
           - language: actions
+            build-mode: none
+          - language: rust
             build-mode: none
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # CodeQL's Rust analysis needs rustup and cargo, which the runner image has. Installing
+      # the toolchain that rust-toolchain.toml pins first means the analysis reads the code with
+      # the same toolchain as the build.
+      - name: Install the pinned Rust toolchain
+        if: matrix.language == 'rust'
+        run: rustup toolchain install
       - name: Initialize CodeQL
         uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:

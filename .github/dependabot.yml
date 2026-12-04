@@ -13,9 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Syntax checked against docs.github.com for Grimoire on 2026-11-16, and `commit-message` on
-# 2026-11-24; Agenticforge's register (docs/specs.md) has no entry for it yet.
-# The workflows' actions are the only dependencies until task M1.3 adds the Rust package.
+# Syntax checked against docs.github.com on 2026-12-04 (docs/specs.md, DEPENDABOT).
+# Dependabot watches the workflows' actions, the Cargo workspace, and the pinned Rust toolchain,
+# the maintainer's choice on 2026-12-04 (task M1.7). Every update it proposes runs CI, where
+# `cargo xtask deps` fails one that brings in a third-party package or action.
 # Version updates wait a cooldown of 7 days; security updates are never delayed.
 version: 2
 updates:
@@ -25,7 +26,6 @@ updates:
       interval: "weekly"
       day: "monday"
       time: "06:00"
-    # The github-actions ecosystem supports default-days only.
     cooldown:
       default-days: 7
     groups:
@@ -37,4 +37,35 @@ updates:
     # messages read `ci(deps): …`.
     commit-message:
       prefix: "ci"
+      include: "scope"
+
+  # The root Cargo.toml and xtask/Cargo.toml. The workspace has no dependencies until task M1.9
+  # adopts one of the maintainer's crates.
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+    cooldown:
+      default-days: 7
+    # Dependency bumps change manifests and Cargo.lock, which .claude/rules/commits.md types as
+    # `build`, so their messages read `build(deps): …`.
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  # The toolchain that rust-toolchain.toml pins. A bump leaves the MSRV, the workspace
+  # `rust-version`, as it is; the MSRV job in ci.yml checks that version on its own.
+  - package-ecosystem: "rust-toolchain"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+    cooldown:
+      default-days: 7
+    # Toolchain bumps are `build` too, as .claude/rules/commits.md types them.
+    commit-message:
+      prefix: "build"
       include: "scope"

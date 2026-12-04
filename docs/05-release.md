@@ -112,7 +112,10 @@ These need the maintainer's accounts, and no workflow can do them:
   environments if the repository has them. Only Grimoire's release workflow used them, and task
   M1.1 removed it.
 - Turn on secret scanning, push protection, and private vulnerability reporting, and require the
-  CI checks in the branch ruleset once task M1.7 adds them.
+  CI checks in the branch ruleset once they have run on GitHub (task M1.7). The checks are
+  `rustfmt`, `clippy`, `test (ubuntu-24.04)`, `test (macos-15)`, `test (windows-2025)`, `MSRV`,
+  `API docs`, `deps`, and `links` from `ci.yml`, and `Analyze (actions)` and `Analyze (rust)` from
+  `codeql.yml`.
 - Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
   has no pending publisher (`docs/specs.md`, CRATES-TP).
 - Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release

@@ -15,8 +15,8 @@ Agenticforge runs on Linux, macOS, and Windows, on both x86-64 and ARM64
 | `x86_64-pc-windows-msvc` | Windows, x86-64 | `windows-2025` | Built with the Microsoft C++ build tools on the runner |
 | `aarch64-pc-windows-msvc` | Windows, ARM64 | `windows-11-arm` | |
 
-The runner labels come from Grimoire's register, checked on 2026-11-16 and 2026-11-17
-(`docs/specs.md`, RUNNERS). Task M5.3 checks them again.
+Each runner label was checked against GitHub's list of hosted runners on 2026-12-04
+(`docs/specs.md`, RUNNERS). Task M5.3 checks them again before the release builds use them.
 
 ## Order of development
 

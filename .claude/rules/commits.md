@@ -20,9 +20,9 @@ so they can fill them in. Until **Git access** is filled in, treat it as "read-o
 - **Never commit:** `target/`; the `dist/` and `work/` folders that the `cargo xtask release`
   commands write (task M5.2); `.env` files; Claude Code's personal files,
   `.claude/settings.local.json` and `CLAUDE.local.md`; and `.claude/worktrees/`.
-- **Push effect:** a push to `main` runs only CodeQL's scan of the workflows, which publishes
-  nothing. From task M5.4 on, a push of a version tag publishes a release to every channel, which
-  can't be undone (`docs/05-release.md`).
+- **Push effect:** a push to `main` runs CI (`ci.yml`) and CodeQL's scan (`codeql.yml`), which
+  publish nothing. From task M5.4 on, a push of a version tag publishes a release to every
+  channel, which can't be undone (`docs/05-release.md`).
 - **Scopes:** most commits here have none, and a change that spans several areas leaves it out.
   When a change stays in one area, name it: `cli`, `catalog`, `install`, `clients`, `formats`,
   `mcp`, or `agents` for the module of that name in `src/` and its tests (`catalog` also covers

@@ -56,5 +56,8 @@ adds, and how its owner's release plans fit Agenticforge's.
 
 ## Updates
 
-Dependabot proposes updates to the workflows' actions. Every update follows "Updates" in
-`dependencies.md`: run the tree commands before and after, and compare.
+Dependabot proposes updates to the workflows' actions, the crates, and the toolchain that
+`rust-toolchain.toml` pins, once a week (`.github/dependabot.yml`; the maintainer's choice on
+2026-12-04). Every update follows "Updates" in `dependencies.md`: run the tree commands before and
+after, and compare. CI runs `cargo xtask deps` on each of Dependabot's pull requests, so an update
+that brings in a third-party package or action fails.
