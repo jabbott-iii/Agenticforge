@@ -1,16 +1,17 @@
 # Roadmap
 
-**Status:** milestones M1 and M2 under way. M1.1 to M1.6, M1.9, and M2.3 are ticked: Grimoire's
-code and files are gone, the rules and skills this repository follows match Doctrina, the
-`agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
-both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
+**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.6, M1.9, M2.3, and M4.1 are ticked:
+Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina, the
+`agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks, both
+are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
 workflows' actions, and the base images against the dependency policy, `cargo xtask links` checks
 the links and anchors in the Markdown files, the maintainer's `cargobay-codec` crate is chosen to
-read and write JSON and TOML, and `agenticforge` parses its command line, prints `--help` and
-`--version`, and exits with the codes `docs/cli.md` lists. None of Agenticforge's features is
-built. The next task is M1.7, whose workflow is written and waits on its first run on a pull
-request on GitHub. M2.5's root-confined writes are written and pass on Linux, and wait on that run
-for macOS and Windows; M4.1 is the next task that can be done locally. (2026-12-04)
+read and write JSON and TOML, `agenticforge` parses its command line, prints `--help` and
+`--version`, and exits with the codes `docs/cli.md` lists, and the library reads and writes JSON and
+edits a TOML file's tables through that crate, within its own limits. None of Agenticforge's
+features is built. The next task is M1.7, whose workflow is written and waits on its first run on a
+pull request on GitHub. M2.5's root-confined writes are written and pass on Linux, and wait on that
+run for macOS and Windows; M4.2 is the next task that can be done locally. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -566,7 +567,33 @@ request, a build, and `agenticforge update`, and every value the project filled 
 **Goal:** Agenticforge installs agents and MCP servers that it carries as modules, registers them
 with each client a project uses, and runs the servers from its own binary.
 
-- [ ] **M4.1 — formats: JSON and TOML readers and writers**
+- [x] **M4.1 — formats: JSON and TOML readers and writers**
+  - Note: done on 2026-12-04. `cargobay-codec` 0.1.0 is the package's one dependency, wrapped in
+    `src/formats/` with 1 MiB of text, 64 levels of nesting, and 1 MiB strings; its owners on
+    crates.io were checked again (one, `jabbott-iii`). The tree commands list `agenticforge`,
+    `cargobay-codec` 0.1.0, and `xtask` after the change, and only `agenticforge` and `xtask`
+    before it.
+  - Note: the JSON wrapper refuses a byte order mark, as `xtask`'s reader did, because RFC 8259
+    says not to add one and a rewrite would drop it. The TOML wrapper keeps one, because the codec
+    keeps it and nothing is written before it. Codex `rust-v0.174.0` reads TOML 1.1 through
+    `toml` 0.9.11, as far as the crates show (CODEX-CONFIG, Partial); the codec writes TOML 1.0,
+    which a 1.1 parser reads.
+  - Note: `xtask` now depends on the `agenticforge` library and reads `cargo metadata` with
+    `formats::json::parse`. `xtask/src/json.rs` and its 20 tests are gone; the cases they covered
+    (whitespace, numbers, escapes, unpaired surrogates, control characters, truncated input,
+    trailing text, repeated keys, the depth limit, and columns after multibyte characters) are
+    tests in `src/formats/json.rs`. The one `xtask` test that quoted the old reader's message now
+    quotes the new one. The depth limit went from 128 to 64.
+  - Note: the property tests' generator is `TestRng` in `src/test_rng.rs`, SplitMix64 written
+    from Vigna's public-domain `splitmix64.c`, beside the unit tests that use it, as `TempProject`
+    is, rather than in `tests/common/`. The property tests run seeds 0 to 511 (JSON) and 0 to 255
+    (TOML). Breaking each check in turn (the byte order mark and repeated-key refusals, the
+    comment lines kept, the floor under them, the `Scattered` check, CR LF, the byte order mark
+    in a region, and the blank lines) failed at least one named test; skipping the comparison
+    after a removal failed none, because no known input reaches it.
+  - Note: the unit tests read `tests/fixtures/formats/` with `include_str!`, which the package's
+    `include` leaves out, so the published package's unit tests don't compile on their own (see
+    M5.5).
   - Note (from M1.5): `xtask/src/json.rs` reads JSON for `cargo xtask deps`. Once this task
     builds the package's reader, switch `xtask` to it, so the repository keeps one.
   - Note (from M1.9): wrap `cargobay-codec` 0.1 as `docs/subsystems/formats.md` describes
@@ -584,6 +611,9 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked formats` (expect pass)
 
 - [ ] **M4.2 — mcp: the stdio runtime**
+  - Note (from M4.1): `formats::json` has only a pretty writer, which writes several lines and
+    ends with a line break. An MCP message over stdio is one line, so this task adds a compact
+    writer, from the codec's, to `src/formats/json.rs`.
   - Depends: M2.3, M4.1
   - Do: check MCP-SPEC and JSONRPC in `docs/specs.md`, and which versions the five clients send;
     build the loop, the versions, the tool registry, and `agenticforge mcp <name>`, as
@@ -622,6 +652,11 @@ with each client a project uses, and runs the servers from its own binary.
 - [ ] **M4.6 — clients: register MCP servers with each client**
   - Note (from M2.5): add `Change::EditConfig { path, edit: ConfigEdit }` to
     `src/install/plan.rs`, with M4.1's `formats` doing the edit.
+  - Note (from M4.1): a TOML edit is `toml::Document::add_table`, `remove_table`, or
+    `replace_table` on a path such as `["mcp_servers", "docs"]`; each refuses what it can't do
+    safely, with its own error variant. A JSON edit reads the file with `json::parse`, changes
+    the `Value::Object`, and writes it with `json::to_string_pretty`, which normalizes the
+    whitespace and may change how a number is spelled.
   - Depends: M2.6, M4.1, M4.3
   - Do: check CC-MCP, COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, GEMINI-SETTINGS, and GEMINI-CONTEXT in
     `docs/specs.md`; build the MCP rows of the layout, the way each client passes the project
@@ -708,6 +743,10 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     `repository`, `readme`, `keywords`, and `categories`), and `cargo package` warns about it.
     `src/lib.rs` has no `ReadmeDoctests` item either. `.claude/rules/rust.md` asks for both in a
     published crate.
+  - Note (from M4.1): the unit tests in `src/formats/` read their fixtures from
+    `tests/fixtures/formats/` with `include_str!`, and the `include` list in `Cargo.toml` leaves
+    `tests/` out, so `cargo test` doesn't compile from the published package. Decide whether the
+    package carries those fixtures or the tests stay a repository-only check.
   - Depends: M5.3
   - Do: check CRATES-TP in `docs/specs.md`; add `cargo package` to the dry run and the publish job
     to the release mode; check the crate's size against crates.io's limit.

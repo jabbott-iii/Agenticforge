@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "issues": {
+      "command": "issues-server",
+      "args": [
+        "stdio"
+      ],
+      "env": {
+        "ISSUES_TOKEN": "${ISSUES_TOKEN}"
+      }
+    },
+    "docs": {
+      "type": "stdio",
+      "command": "docs-server",
+      "args": [
+        "--root",
+        "${CLAUDE_PROJECT_DIR:-.}",
+        "--title",
+        "Café 文档"
+      ]
+    }
+  }
+}

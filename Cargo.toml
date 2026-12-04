@@ -61,5 +61,10 @@ license.workspace = true
 # (ADR-0009). Cargo adds Cargo.toml and Cargo.lock itself.
 include = ["/src/**", "/README.md", "/LICENSE"]
 
+# `cargobay-codec` reads and writes JSON and TOML (ADR-0016). Only `src/formats/` names it. Its one
+# owner on crates.io is the maintainer, so `cargo xtask deps` accepts it (FIRST_PARTY_CRATES).
+[dependencies]
+cargobay-codec = "0.1.0"
+
 [lints]
 workspace = true

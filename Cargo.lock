@@ -5,7 +5,19 @@ version = 4
 [[package]]
 name = "agenticforge"
 version = "0.1.0"
+dependencies = [
+ "cargobay-codec",
+]
+
+[[package]]
+name = "cargobay-codec"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "403f8d1355c2038eb41827092bab88dc255787fa458b7d51d2caaaa128df8a2c"
 
 [[package]]
 name = "xtask"
 version = "0.0.0"
+dependencies = [
+ "agenticforge",
+]

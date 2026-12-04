@@ -85,10 +85,9 @@ read instead of passing it:
   (`{uses: …}`), with its value on the next line, with escapes, or with an anchor, alias, or tag.
 - **Dockerfiles:** a `FROM` line that continues onto the next line, with `\` or the `` ` `` of an
   `escape` directive, is unreadable, and so is any other form than the ones in step 3.
-- **JSON:** `cargo metadata` prints JSON, which `xtask/src/json.rs` reads, as RFC 8259 defines
-  it, with at most 128 levels of nesting. It came before `deps` could check a crate. M1.9 adopted
-  `cargobay-codec` for JSON, and M4.1 builds the package's reader around it and switches `xtask`
-  to that reader.
+- **JSON:** `cargo metadata` prints JSON, which the package's reader in `src/formats/json.rs`
+  reads, as RFC 8259 defines it, with at most 64 levels of nesting and 1 MiB of text. `xtask`
+  depends on the `agenticforge` library for it, so the repository has one JSON reader (M4.1).
 
 It can't tell:
 
@@ -177,6 +176,6 @@ in Doctrina matched the 2,626 anchors that GitHub rendered for them, file by fil
 
 | Invariant | Test |
 | --- | --- |
-| 1 | unit tests beside the code in `xtask/src/deps/` and `xtask/src/json.rs`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5) |
+| 1 | unit tests beside the code in `xtask/src/deps/`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5); the JSON reader's tests are in `src/formats/json.rs` (M4.1) |
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
 | 3 | each command's tests run its `--check` mode on a clean and a changed fixture (M2.1, M2.2) |

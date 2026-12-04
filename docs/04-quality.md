@@ -26,8 +26,9 @@ Every test tool is written here or comes with the toolchain
   `tests/snapshots/`. When the output changes, the test fails and writes the new output beside the
   old one; a person reads the difference before replacing the file, as `testing.md` requires
   (M2.7).
-- **Generated inputs:** a small seeded pseudo-random generator in `tests/common/`, so a property
-  test that fails prints its seed and can be run again exactly (M4.1).
+- **Generated inputs:** `TestRng` in `src/test_rng.rs`, a SplitMix64 generator compiled only for
+  the library's tests, which hold the property tests. A property test runs a fixed range of seeds
+  and names the seed in its failure message, so a failure can be run again exactly (M4.1).
 - **Temporary projects:** `TempProject` in `src/temp_project.rs`, compiled only for the
   library's tests, creates a fresh folder under the system's temporary folder for each test and
   removes it afterward, without following the symbolic links in it (M2.5). The hostile-input tests

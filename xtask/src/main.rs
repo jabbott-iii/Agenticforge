@@ -22,7 +22,6 @@
 //! `cargo xtask coverage` can't appear to pass before it exists.
 
 mod deps;
-mod json;
 mod links;
 mod repo;
 

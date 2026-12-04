@@ -18,8 +18,9 @@ added `cargo xtask links`, the check of the links in the Markdown files. Task M1
 maintainer's `cargobay-codec` crate to read and write JSON and TOML. Task M2.3 gave
 `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that the
 [command reference](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/cli.md) lists; it
-has no other commands yet. The next task, M1.7, will run the checks in CI on Linux, macOS, and
-Windows. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+has no other commands yet. Task M4.1 built the JSON and TOML readers and writers, around that
+crate, that later commands use to edit each client's configuration. The next task, M1.7, will run
+the checks in CI on Linux, macOS, and Windows. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does

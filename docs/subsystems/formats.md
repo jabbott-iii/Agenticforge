@@ -6,8 +6,8 @@ sections of a Markdown rule. JSON and TOML come from `cargobay-codec`, a crate f
 maintainer's account that this module wraps
 ([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md), `cargobay-codec` reads and writes
 JSON and TOML); the front matter and the Markdown sections are written here
-([ADR-0002](../adr/0002-no-third-party-code.md), no third-party code). Nothing here is built yet:
-tasks M2.1, M3.1, and M4.1 build it.
+([ADR-0002](../adr/0002-no-third-party-code.md), no third-party code). Task M4.1 built the JSON
+and TOML parts, in `src/formats/`; tasks M2.1 and M3.1 build the other two.
 
 ## Why a wrapper, and subsets written for this tool
 
@@ -23,39 +23,77 @@ never rewritten.
 
 ## JSON
 
-Planned in M4.1, as a wrapper around `cargobay-codec`'s `json` module.
+Built in M4.1 as described here, in `src/formats/json.rs`, as a wrapper around `cargobay-codec`'s
+`json` module. `parse` reads a file's bytes into a `Value`, and `to_string_pretty` writes one.
+`xtask` reads the output of `cargo metadata` with the same `parse`.
 
 - **Reading:** the whole of RFC 8259 JSON, the codec's `Dialect::Json`. Object keys keep their
-  order. The codec keeps a repeated key, and the wrapper refuses the file. The codec stores each
-  number as a 64-bit integer, or as the nearest `f64` when it has a fraction or an exponent or
-  doesn't fit 64 bits. The codec skips a leading byte order mark; M4.1 settles whether the
-  wrapper refuses one, as `xtask`'s reader does.
+  order. The codec keeps a repeated key, and the wrapper refuses the file, naming the first
+  repeated key in the order of the text. The codec stores each number as a 64-bit integer, or as
+  the nearest `f64` when it has a fraction or an exponent or doesn't fit 64 bits; a number whose
+  `f64` would be infinite, such as `1e400`, is malformed. The wrapper refuses a leading byte order
+  mark, which the codec would skip: RFC 8259 says not to add one, and rewriting the file would
+  drop it.
 - **Writing:** the codec's pretty writer, with two-space indentation and `\n` line endings. It
   ends without a line break, so the wrapper adds one. Editing a client's file rewrites it from the
   parsed tree, which normalizes its whitespace and may change how a number is spelled: a float
-  keeps its value (`1e3` is written `1000.0`), but an integer outside both 64-bit ranges becomes
-  the nearest `f64` and loses digits. The plan says so.
-- **Comments:** a file with comments, such as JSONC, is refused for editing, because rewriting it
-  would drop them. Which client files allow comments is to check in M4.6.
-- **Limits:** files up to 1 MiB, nesting up to 64 levels, and strings up to 1 MiB, each a named
-  constant passed to the codec in its `Limits`; over a limit is an error, not a crash.
+  keeps its value (`1e3` is written `1000.0`, and `-0` is written `-0.0`), but an integer outside
+  both 64-bit ranges becomes the nearest `f64` and loses digits. The plan says so. M4.1 built only
+  the pretty writer; MCP messages need a compact one, on one line (M4.2).
+- **Comments:** a file with comments, such as JSONC, is refused, with the position of the first
+  comment, because rewriting it would drop them. Which client files allow comments is to check in
+  M4.6.
+- **Limits:** files up to 1 MiB, nesting up to 64 levels, and strings up to 1 MiB, the constants
+  `MAX_INPUT_BYTES`, `MAX_DEPTH`, and `MAX_STRING_BYTES` in `src/formats/mod.rs`, passed to the
+  codec in its `Limits`, never `Limits::DEFAULT`. The text of one number is limited to 1,024
+  bytes, the codec's default. Over a limit is an error, not a crash. The codec keeps its parse
+  stack on the heap, so 1 MiB of `[` is refused without overflowing the thread's stack.
+- **Errors:** `json::Error` has one variant for each outcome: `ByteOrderMark`, `TooLarge`,
+  `NotUtf8`, `Comment`, `TooDeep`, `Malformed`, and `RepeatedKey`. Positions are a line and a
+  column, both from 1, with the column counted in characters, not bytes.
 
 ## TOML
 
-Planned in M4.1, as a wrapper around `cargobay-codec`'s `toml` module. Agenticforge edits only
-`.codex/config.toml`:
+Built in M4.1 as described here, in `src/formats/toml.rs`, as a wrapper around `cargobay-codec`'s
+`toml` module. Agenticforge edits only `.codex/config.toml`, through `toml::Document`: `parse`,
+`get`, `add_table`, `remove_table`, and `replace_table`.
 
 - **Reading:** the codec parses all of TOML 1.1 into a tree whose keys and values carry the byte
   span of their text, and a table defined by a header spans its header. The tree says whether
-  `[mcp_servers.<name>]` exists and reads back the tables Agenticforge wrote. Which TOML version
-  Codex reads is to check in M4.1.
-- **Writing:** a new table is added through the codec's `Document`, which changes only the bytes
-  it adds, writes them as TOML 1.0, and parses the result to check the edit. The codec can't
-  remove a table, so the wrapper removes or replaces a table Agenticforge wrote by replacing the
-  text from its header to the next header outside it, or to the end of the file. The rest of the
+  `[mcp_servers.<name>]` exists and reads back the tables Agenticforge wrote. Codex reads TOML 1.1
+  too, as far as the crates it uses show ([`specs.md`](../specs.md#codex-config-configtoml-and-mcp),
+  CODEX-CONFIG). A leading byte order mark is skipped and kept: TOML 1.1 doesn't mention one, and
+  nothing is ever written before it.
+- **Adding:** a new table goes through the codec's `Document`, which changes only the bytes it
+  adds, writes them as TOML 1.0, and parses the result to check the edit. It places the header
+  after the last table under the same parent, or at the end of the file, with a blank line
+  before it, and writes a table value among the entries inline. The wrapper refuses a table that
+  exists, an empty list of entries, an entry given twice, and a table that would get no header of
+  its own because a table above it is inline or made by dotted keys.
+- **Removing and replacing:** the codec can't remove a table, so the wrapper replaces the text of
+  the table's region, which it finds from the spans:
+  - The region starts at the line of the table's header, after any byte order mark.
+  - It ends at the next header outside the table, in the order of the text, less the comment
+    lines directly above that header, which belong to the next table. Only lines after the table's last key
+    or value count as those comment lines, so a line inside a multi-line string never does.
+  - With no header after it, the region runs to the end of the file, and a removal also takes the
+    blank lines directly above the header.
+  - A replacement keeps the blank lines at the end of the region, and writes the new table as
+    `add_table` would, with the file's line break: CR LF when its first line break is one.
+  - A table with a header outside its region, such as `[a.b]` written after `[c]` for the table
+    `a`, is refused, and so are a table without a header and a missing table.
+
+  After the splice, the wrapper parses the new text and compares it with the old: everything
+  outside the table must hold the same data, and the table must hold exactly the new entries, or
+  nothing. A table above it that existed only to hold it may come or go with it. The rest of the
   file is never touched, comments included.
-- **Limits:** files up to 1 MiB, passed to the codec as `max_input_bytes`. The codec's docs say a
-  TOML tree takes at most about 49 bytes of memory for each byte of text.
+- **Limits:** the same constants as JSON, for every read and every edit: 1 MiB of text, 64 levels
+  of nesting, and 1 MiB strings. The codec's docs say a TOML tree takes at most about 49 bytes of
+  memory for each byte of text, so a hostile file stays under about 50 MiB.
+- **Errors:** `toml::Error` has one variant for each outcome: `TooLarge`, `NotUtf8`, `TooDeep`,
+  and `Malformed` when reading; `Exists`, `Missing`, `NoHeader`, `NoEntries`, `Scattered`, and
+  `Refused` when editing; and `Tangled` when an edit's check fails, which no known input causes.
+  The document is unchanged after an error.
 
 ## YAML front matter
 
@@ -82,9 +120,13 @@ section ([`install.md`](install.md), "Updating a rule").
 
 ## Tests
 
+The tests are unit tests beside the code, in `src/formats/json.rs` and `src/formats/toml.rs`.
+The property tests draw values from `TestRng` in `src/test_rng.rs`, a seeded generator, and name
+the seed when they fail.
+
 | Invariant | Test |
 | --- | --- |
-| 1 | a property test with seeded generated values (M4.1) |
-| 2 | unit tests on real configuration files in `tests/fixtures/`, with other servers, settings, and comments (M4.1, M4.6) |
-| 3 | hostile-input tests: truncated, deeply nested, oversized, invalid UTF-8, and duplicate keys (M4.1) |
+| 1 | `reading_what_was_written_gives_the_same_value` and `writing_what_was_read_gives_the_same_text`, over 512 seeds each (M4.1) |
+| 2 | JSON: `adding_a_server_to_a_real_file_leaves_the_others_as_they_were`, on `tests/fixtures/formats/mcp.json`. TOML: a test for each case of adding, removing, and replacing, most on `tests/fixtures/formats/codex-config.toml`, with other servers, settings, comments, and a multi-line string that looks like headers and comments; and `adding_removing_and_replacing_change_only_the_table`, over 256 seeds and six base texts (M4.1, M4.6) |
+| 3 | hostile-input tests in both files, each with its exact error: truncated, nested one level past the limit, one byte past the size limit, and invalid UTF-8; for JSON also a byte order mark, comments, repeated keys, 1 MiB of `[`, and numbers and escapes outside the grammar; for TOML also a key or a table defined twice, a lone carriage return, and an integer outside 64 bits (M4.1) |
 | 4 | `cargo xtask sync-doctrina --check`, which parses every file (M2.1) |

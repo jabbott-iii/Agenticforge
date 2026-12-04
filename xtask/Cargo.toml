@@ -22,5 +22,10 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+# The `agenticforge` library, for the JSON reader in its `formats` module, so the repository keeps
+# one (task M4.1).
+[dependencies]
+agenticforge = { path = ".." }
+
 [lints]
 workspace = true

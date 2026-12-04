@@ -38,7 +38,8 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::Command;
 
-use crate::json;
+use agenticforge::formats::json;
+
 use crate::repo::{self, CommandError, Location};
 
 /// Something that `.claude/rules/dependencies.md` doesn't allow, or that `deps` can't read and so
@@ -244,7 +245,7 @@ fn check_repository(root: &Path) -> Result<Report, Error> {
             "--manifest-path",
         ])
         .arg(root.join("Cargo.toml"));
-    let metadata = json::parse(&repo::output("cargo metadata", &mut metadata)?)?;
+    let metadata = json::parse(repo::output("cargo metadata", &mut metadata)?.as_bytes())?;
     packages::check(&metadata, packages::FIRST_PARTY_CRATES, &mut report)?;
 
     let files = repo::list_files(root)?;
@@ -493,14 +494,14 @@ mod tests {
 
     #[test]
     fn fails_with_the_error_and_its_causes_when_a_check_cannot_run() {
-        let error = Error::Json(json::parse("[").unwrap_err());
+        let error = Error::Json(json::parse(b"[").unwrap_err());
         assert_eq!(
             finish_on(Err(error)),
             (
                 1,
                 String::new(),
-                "cargo xtask deps: couldn't read the output of `cargo metadata`: the JSON ends \
-                 early, at byte 1\n"
+                "cargo xtask deps: couldn't read the output of `cargo metadata`: the JSON is \
+                 malformed at line 1, column 2: the text ends where a value or `]` was expected\n"
                     .to_owned()
             )
         );

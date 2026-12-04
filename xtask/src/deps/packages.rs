@@ -19,8 +19,9 @@
 //! lists normal, build, and dev dependencies alike, so a dependency that only Windows or only the
 //! tests use is checked too.
 
+use agenticforge::formats::json::Value;
+
 use super::{Error, Problem, Report};
-use crate::json::Value;
 
 /// The crates from crates.io that `deps` accepts besides the workspace members.
 ///
@@ -91,7 +92,7 @@ pub(super) fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json;
+    use agenticforge::formats::json;
 
     const MEMBER: &str = "path+file:///repo#agenticforge@0.1.0";
 
@@ -106,10 +107,13 @@ mod tests {
                 )
             })
             .collect();
-        json::parse(&format!(
-            r#"{{"packages": [{}], "workspace_members": ["{MEMBER}"], "version": 1}}"#,
-            packages.join(", ")
-        ))
+        json::parse(
+            format!(
+                r#"{{"packages": [{}], "workspace_members": ["{MEMBER}"], "version": 1}}"#,
+                packages.join(", ")
+            )
+            .as_bytes(),
+        )
         .unwrap()
     }
 
@@ -231,7 +235,7 @@ mod tests {
         // Trimmed from `cargo metadata --format-version 1` for this workspace with Cargo 1.100.0.
         let text = r#"{"packages":[{"name":"agenticforge","version":"0.1.0","id":"path+file:///repo#agenticforge@0.1.0","license":"Apache-2.0","license_file":null,"description":null,"source":null,"dependencies":[],"targets":[{"kind":["lib"],"crate_types":["lib"],"name":"agenticforge","src_path":"/repo/src/lib.rs","edition":"2024","doc":true,"doctest":true,"test":true}],"features":{},"manifest_path":"/repo/Cargo.toml","metadata":null,"publish":null,"authors":[],"categories":[],"keywords":[],"readme":"README.md","repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"},{"name":"xtask","version":"0.0.0","id":"path+file:///repo/xtask#0.0.0","license":"Apache-2.0","license_file":null,"description":null,"source":null,"dependencies":[],"targets":[],"features":{},"manifest_path":"/repo/xtask/Cargo.toml","metadata":null,"publish":[],"authors":[],"categories":[],"keywords":[],"readme":null,"repository":null,"homepage":null,"documentation":null,"edition":"2024","links":null,"default_run":null,"rust_version":"1.100"}],"workspace_members":["path+file:///repo/xtask#0.0.0","path+file:///repo#agenticforge@0.1.0"],"workspace_default_members":["path+file:///repo/xtask#0.0.0","path+file:///repo#agenticforge@0.1.0"],"resolve":{"nodes":[],"root":"path+file:///repo#agenticforge@0.1.0"},"target_directory":"/repo/target","build_directory":"/repo/target","version":1,"workspace_root":"/repo","metadata":null}"#;
         assert_eq!(
-            run(&json::parse(text).unwrap(), FIRST_PARTY_CRATES).unwrap(),
+            run(&json::parse(text.as_bytes()).unwrap(), FIRST_PARTY_CRATES).unwrap(),
             Report {
                 packages: 2,
                 ..Report::default()
@@ -271,7 +275,7 @@ mod tests {
             ),
         ];
         for (text, field) in cases {
-            let error = run(&json::parse(text).unwrap(), &[]).unwrap_err();
+            let error = run(&json::parse(text.as_bytes()).unwrap(), &[]).unwrap_err();
             assert!(
                 matches!(error, Error::MetadataShape(f) if f == field),
                 "{text}: {error:?}"

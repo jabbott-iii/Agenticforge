@@ -24,14 +24,14 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327 | https://code.claude.com/docs/en/ | Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
 | SKILLS | Agent Skills specification | unversioned; spec file at `217be54873` (2026-08-04) | https://agentskills.io/specification | Carried over, 2026-11-16 | M2.6 |
 | AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10) | https://agents.md | Carried over, 2026-11-16 | M2.6 |
-| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13) | https://github.com/openai/codex | Carried over, 2026-11-16 | M2.6, M4.6, M4.7 |
+| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04) | https://github.com/openai/codex | Carried over, 2026-11-16; TOML version Partial, 2026-12-04 | M2.6, M4.6, M4.7 |
 | CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor | IDE 3.27 and CLI v2026.10.22 | https://cursor.com/docs/ | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
 | GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10) | https://github.com/google-gemini/gemini-cli | Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
 | COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0 | https://docs.github.com/en/copilot | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
 | MCP-SPEC | Model Context Protocol | 2026-07-28 (final) and 2025-11-25 | https://modelcontextprotocol.io/specification | Carried over, 2026-11-16 | M4.2 |
 | JSONRPC | JSON-RPC 2.0 | | https://www.jsonrpc.org/specification | UNVERIFIED | M4.2 |
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
-| TOML | TOML | | https://toml.io/en/ | UNVERIFIED | M4.1 |
+| TOML | TOML | v1.1.0 (2025-12-18) | https://toml.io/en/v1.1.0 | Verified 2026-12-04 | M4.1, M4.6 |
 | FNV | The FNV non-cryptographic hash: 64-bit FNV-1a, its constants, and its test values | RFC 9923 (February 2026), formerly `draft-eastlake-fnv-35` | https://www.rfc-editor.org/rfc/rfc9923 | Verified 2026-12-04 | M2.5, M2.7 |
 | GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
@@ -42,7 +42,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
 | GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, and the keys `ci.yml` uses | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 | M1.5, M1.7, M3.4, M5.3 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
-| DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04 | M1.7, M4.1 |
+| DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
 | RUSTUP | rustup: the toolchain file, `+<toolchain>`, and `rustup toolchain install` | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21) | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-04 | M1.7, M1.10 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
@@ -146,6 +146,17 @@ Read for `rust-v0.169.0` on 2026-11-16.
 - Project configuration is `.codex/config.toml`, for trusted projects only.
 - A stdio server is a `[mcp_servers.<id>]` table with `command` (required), `args`, `env`,
   `env_vars`, and `cwd`.
+- **TOML version** (read on 2026-12-04 for `rust-v0.174.0`, released December 4, from
+  `codex-rs/Cargo.toml`, `codex-rs/Cargo.lock`, the first part of
+  `codex-rs/core/src/config/mod.rs`, and the changelogs of the `toml` crates in
+  `toml-rs/toml`; Partial): the workspace asks for `toml = "0.9.5"` and `toml_edit = "0.24.0"`,
+  which the lock file resolves to `toml` 0.9.11+spec-1.1.0 and `toml_edit` 0.24.0+spec-1.1.0.
+  Both changelogs give TOML 1.1 parsing to those lines on 2025-12-18 (`toml` 0.9.10 and
+  `toml_edit` 0.24.0). `config/mod.rs` reads the configuration as a `toml::Value` and edits it
+  with `toml_edit::DocumentMut`. Not found: the call that turns the file's text into that value,
+  which is likely in the `codex_config` crate, not read. So Codex reads TOML 1.1 as far as the
+  crates it uses show. The lock also holds `toml_edit` 0.23.10+spec-1.0.0, which another crate
+  brings in.
 
 ### CODEX-SKILLS: skills
 
@@ -246,8 +257,8 @@ Read on 2026-11-16 from https://modelcontextprotocol.io/specification and its re
 ### JSON: RFC 8259
 
 Read on 2026-12-04 from https://www.rfc-editor.org/rfc/rfc8259: RFC 8259, December 2017, an
-Internet Standard (STD 90). `xtask/src/json.rs` (M1.5) reads it; M4.1 relies on it too. Status:
-Verified.
+Internet Standard (STD 90). `src/formats/json.rs` (M4.1) reads it, for the package and for
+`xtask`, which had its own reader until M4.1 replaced it. Status: Verified.
 
 - **Grammar:** `JSON-text = ws value ws`, and any value may stand at the top level. `ws` is only
   space, tab, line feed, and carriage return (`%x20`, `%x09`, `%x0A`, `%x0D`).
@@ -266,9 +277,38 @@ Verified.
 - **Parsers:** must accept every text the grammar allows, may accept extensions, and may limit
   the size of a text, the depth of nesting, the range of numbers, and the length of strings.
 
-`xtask`'s reader accepts the grammar and nothing more. It rejects what the RFC leaves
-unpredictable, a repeated name and an unpaired surrogate, and a byte order mark, which the RFC
-lets a parser ignore. Its depth limit is 128.
+The reader in `src/formats/json.rs` accepts the grammar and nothing more. It rejects what the RFC
+leaves unpredictable, a repeated name and an unpaired surrogate, and a byte order mark, which the
+RFC lets a parser ignore. Its limits are 1 MiB of text, 64 levels of nesting, and 1,024 bytes for
+the text of one number.
+
+## TOML
+
+### TOML: TOML v1.1.0
+
+Read on 2026-12-04 from https://toml.io/en/v1.1.0, "Published on 12/18/2025", and the
+`CHANGELOG.md` of `toml-lang/toml`, whose newest release is "1.1.0 / 2025-12-18". toml.io lists
+v1.1.0 as the current version. `src/formats/toml.rs` (M4.1) relies on it. Status: Verified.
+
+- **Encoding:** "A TOML file must be a valid UTF-8 encoded Unicode document." The v1.1.0 page
+  says nothing about a byte order mark. The changelog's unreleased section, which is in no
+  release yet, adds that parsers must never write one and may read one, though that is
+  discouraged.
+- **Newlines:** "Newline means LF (U+000A) or CRLF (U+000D U+000A)."
+- **Repeats:** "Defining a key multiple times is invalid", and a table can't be defined more than
+  once either.
+- **Integers:** at least the 64-bit signed range is recommended, a parser may support any size,
+  and an integer it can't represent must be an error.
+- **Files:** the extension `.toml` and the media type `application/toml`.
+- **What v1.1.0 adds to v1.0.0:** line breaks and trailing commas in inline tables; the `\xHH`
+  escape for code points up to 255 and the `\e` escape; optional seconds in times; and
+  clarifications: comments never change the tables a parser produces, dotted keys define tables,
+  line breaks in multi-line literal strings are normalized, and a parser may support any integer
+  or float size.
+
+`cargobay-codec` 0.1.0 parses TOML 1.1 and writes new text as TOML 1.0, which a TOML 1.1 parser
+also reads (ADR-0016). The wrapper in `src/formats/toml.rs` keeps a byte order mark it reads, and
+never writes text before it.
 
 ## Markdown
 
@@ -561,8 +601,9 @@ Verified. `codeql.yml` (M1.7) relies on it.
 Read on 2026-12-04 from the options reference, which shows no version or date, and from
 `rust_toolchain/lib/dependabot/rust_toolchain/file_fetcher.rb` in `dependabot/dependabot-core` at
 `71668c6fec` (2025-07-03), for the files the Rust toolchain ecosystem reads. Status: Verified.
-`.github/dependabot.yml` (M1.7) relies on it, and M4.1, which adds the workspace's first crate
-dependency, checks it again.
+`.github/dependabot.yml` (M1.7) relies on it. M4.1, which adds the workspace's first crate
+dependency, checked the Cargo facts again on 2026-12-04, in the options reference and the
+supported-ecosystems page; Cargo's part is Partial.
 
 - `package-ecosystem` takes, among others, `github-actions`, `cargo` (Cargo v1), and
   `rust-toolchain`. The `rust-toolchain` ecosystem reads `rust-toolchain.toml` or
@@ -579,6 +620,13 @@ dependency, checks it again.
 - `commit-message.prefix` begins every commit message and pull request title, and Dependabot adds
   a colon after a prefix that ends in a letter, a digit, `)`, or `]`. `include: "scope"`, its only
   value, adds `deps` or `deps-dev` after the prefix.
+- **Cargo** (checked again 2026-12-04): the supported-ecosystems table lists Cargo as `cargo`,
+  version v1. `versioning-strategy` supports `cargo`; its default is `increase` for apps and
+  `widen` for libraries. The `cooldown` table marks Cargo as supported for `default-days` and the
+  SemVer-level settings. The `indirect` dependency type lists `cargo`, and private registries take
+  the `cargo-registry` type. Not found on the two pages: which manifest and lock files Dependabot
+  reads for Cargo, how it treats a workspace under `directory: "/"`, and whether crates.io is the
+  default registry.
 
 ### ATTEST: artifact attestations
 

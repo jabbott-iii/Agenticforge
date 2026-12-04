@@ -1,0 +1,34 @@
+# A Codex project configuration for the tests of `src/formats/toml.rs`. They
+# change only tables under `mcp_servers`, and check that everything else comes
+# through untouched. The settings outside `mcp_servers` are placeholders, not
+# documented Codex settings.
+
+model = "placeholder"   # a comment after a value
+retries = 0x10
+
+[mcp_servers.issues]
+command = "issues-server"
+args = ["stdio"]
+env = { LOG_LEVEL = "warn" }
+
+[mcp_servers.docs]
+command = "agenticforge"
+args = [
+  "mcp",
+  "docs", # one argument a line
+]
+
+[mcp_servers.docs.env]
+DOCS_ROOT = "."
+# A comment at the end of a table's section goes with it.
+
+# The search server keeps notes that look like headers and comments.
+[mcp_servers.search]
+command = 'C:\Tools\search.exe'
+notes = """
+[not.a.header]
+# not a comment
+"""
+
+[profiles.fast]
+model = "placeholder-fast"
