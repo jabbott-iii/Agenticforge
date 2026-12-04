@@ -69,7 +69,8 @@ so they can fill them in.
   in a project and `clients.md` for where each client reads; `docs/01-architecture.md`, for the
   layers, the control flow, and the threats that cross parts; and the records in `docs/adr/`.
 - **Test layout:** unit tests in a `#[cfg(test)] mod tests` beside the code; integration tests in
-  `tests/`, including the end-to-end tests of the built binary in `tests/cli.rs` (task M2.7);
+  `tests/`, including the end-to-end tests of the built binary in `tests/cli.rs` (from task
+  M2.3) and the check of `docs/cli.md` in `tests/cli_doc.rs` (task M2.3);
   shared test helpers, such as the first-party snapshot and property-test helpers, in
   `tests/common/`; and fixture projects in `tests/fixtures/`. There are no fuzz targets, and the
   one benchmark is `cargo xtask bench` (task M2.8).

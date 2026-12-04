@@ -1,14 +1,15 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 to M1.6 and M1.9 are ticked: Grimoire's code and files
-are gone, the rules and skills this repository follows match Doctrina, the `agenticforge` package
-and `xtask` build and pass the format, lint, test, and API docs checks, both are licensed under
-the Apache License 2.0 only, `cargo xtask deps` checks the packages, the workflows' actions, and
-the base images against the dependency policy, `cargo xtask links` checks the links and anchors
-in the Markdown files, and the maintainer's `cargobay-codec` crate is chosen to read and write
-JSON and TOML. None of Agenticforge's features is built. The next task is M1.7, whose workflow is
-written and waits on its first run on a pull request on GitHub; M2.3 is the next task that can be
-done locally. (2026-12-04)
+**Status:** milestones M1 and M2 under way. M1.1 to M1.6, M1.9, and M2.3 are ticked: Grimoire's
+code and files are gone, the rules and skills this repository follows match Doctrina, the
+`agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
+both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
+workflows' actions, and the base images against the dependency policy, `cargo xtask links` checks
+the links and anchors in the Markdown files, the maintainer's `cargobay-codec` crate is chosen to
+read and write JSON and TOML, and `agenticforge` parses its command line, prints `--help` and
+`--version`, and exits with the codes `docs/cli.md` lists. None of Agenticforge's features is
+built. The next task is M1.7, whose workflow is written and waits on its first run on a pull
+request on GitHub; M2.5 is the next task that can be done locally. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -376,7 +377,29 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Verify: `cargo xtask catalog --check` (expect exit 0); `cargo test --workspace --locked catalog`
     (expect pass)
 
-- [ ] **M2.3 — cli: arguments, help, exit codes, and `docs/cli.md`**
+- [x] **M2.3 — cli: arguments, help, exit codes, and `docs/cli.md`**
+  - Note: on 2026-12-04 `src/cli/` was built. `COMMANDS` in `args.rs` is the one list of the
+    commands and their flags, which the parser, `--help`, and `tests/cli_doc.rs` all read; `Exit`
+    in `exit.rs` holds codes 0, 1, and 2; and `Output` in `output.rs` holds the writers that
+    `main` hands over. `docs/cli.md` lists the codes the binary returns so far; codes 3 and 4
+    keep their planned meanings and join with the plans in M2.7.
+  - Note: the choices the spec left open, recorded in `docs/subsystems/cli.md`, "Arguments and
+    the command tree": with no arguments, `agenticforge` prints the help until M2.7; there are
+    no short flags such as `-h`; `--help` and `--version` must each be the only argument; and an
+    error shows the argument it is about the way Rust's `{:?}` shows a string, so control and
+    invisible characters are escaped. A standard output that can't be written, such as
+    `/dev/full`, exits with code 1.
+  - Note: `tests/cli.rs` now holds the first end-to-end tests of the built binary: `--help`, no
+    arguments, `--version`, an unknown flag, an argument after `--help`, an argument that isn't
+    UTF-8, and, on Linux only, a standard output on `/dev/full`. `tests/cli_doc.rs` compares
+    `docs/cli.md` with `COMMANDS` and `Exit::ALL`, and checks that it catches a renamed, missing,
+    or reordered flag, an extra command, and an extra or missing exit code.
+  - Note: on 2026-12-04 with Rust 1.100.0 on Linux, `cargo test --workspace --locked cli_doc`
+    passed (11 tests), and `cargo run --quiet -- --no-such-flag; echo $?` printed
+    `error: unknown flag "--no-such-flag"`, the advice line, and `2`. The workspace's 178 tests
+    and the other checks passed too. Clippy passed for `x86_64-pc-windows-msvc` and
+    `aarch64-apple-darwin`, but the tests haven't run on macOS or Windows; the Windows-only test
+    of an argument that isn't UTF-16 first runs in CI.
   - Depends: M1.3
   - Do: build the argument parser, the output type, `--help`, `--version`, and the exit codes, as
     `docs/subsystems/cli.md` describes; write `docs/cli.md` and the test that compares it with
@@ -387,6 +410,11 @@ reads `AGENTS.md` or Agent Skills can use them.
     `cargo run --quiet -- --no-such-flag; echo $?` (expect an error naming the flag, then `2`)
 
 - [ ] **M2.4 — cli: `list` and `show`**
+  - Note (from M2.3): add `list` and `show` to `COMMANDS` in `src/cli/args.rs`, each with a
+    `` ## `agenticforge list` `` section and a `Flag` table in `docs/cli.md`, which
+    `tests/cli_doc.rs` reads. The parser treats every argument that isn't a flag of the root as an
+    unknown command, and a `Flag` has no value yet, so `--kind <kind>` needs both extended.
+    `--version` is `version()` in `src/cli/mod.rs`.
   - Depends: M2.2, M2.3
   - Do: build `list`, with `--kind`, and `show`, and add the Doctrina commit to `--version`, as
     `docs/subsystems/cli.md` describes.
@@ -422,6 +450,10 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Verify: `cargo test --workspace --locked clients` (expect pass)
 
 - [ ] **M2.7 — cli: `add` and the number prompt**
+  - Note (from M2.3): with no arguments, `parse` in `src/cli/args.rs` asks for the help; this task
+    replaces that with the list and the prompt, in `docs/cli.md` too. Add exit codes 3 and 4 to
+    `Exit` and `Exit::ALL` in `src/cli/exit.rs` and to the table in `docs/cli.md`.
+    `tests/cli.rs` exists, with the helpers `agenticforge` and `assert_output`.
   - Depends: M2.4, M2.6
   - Do: build `add`, the number syntax, the prompt, and the record of installed entries, as
     `docs/subsystems/cli.md` and `install.md`, "The record of installed entries", describe; add the

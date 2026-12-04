@@ -3,9 +3,9 @@
 The `agenticforge` command: its arguments, its prompt, its commands, its output, and its exit
 codes. It is the public face of everything else, and the only part that prints to the terminal.
 It has no full-screen interface and no colors ([ADR-0013](../adr/0013-no-unsafe-code.md)), and its
-argument parser is written here ([ADR-0002](../adr/0002-no-third-party-code.md)). Nothing here is
-built yet: tasks M2.3, M2.4, M2.7, M3.2, M3.3, and M4.2 build it, and `docs/cli.md` (task M2.3)
-will be the user reference.
+argument parser is written here ([ADR-0002](../adr/0002-no-third-party-code.md)). Task M2.3 built
+the parser, the output, `--help`, `--version`, and the first exit codes in `src/cli/`; tasks M2.4,
+M2.7, M3.2, M3.3, and M4.2 add the commands. [`docs/cli.md`](../cli.md) is the user reference.
 
 ## Why line prompts and a small parser
 
@@ -17,7 +17,8 @@ navigation, no search as you type, and help text written by hand.
 
 ## Commands
 
-Planned. `docs/cli.md` will be the reference once task M2.3 creates it.
+This table is the whole design, with the task that builds each row. [`docs/cli.md`](../cli.md)
+lists only what is built.
 
 | Command | What it does | Task |
 | --- | --- | --- |
@@ -35,6 +36,40 @@ client's bridges even when its folder doesn't exist yet ([`clients.md`](clients.
 applies the plan without asking. `--force` also replaces or removes the files the plan lists as
 conflicts, which are otherwise changed only if the user agrees at the prompt
 ([`install.md`](install.md), "Checks before writing").
+
+## Arguments and the command tree
+
+Built in M2.3 as described here. `COMMANDS` in `src/cli/args.rs` is the one list of the commands
+and their flags. The parser accepts only what it lists, `--help` prints it, and the test in
+`tests/cli_doc.rs` compares it with `docs/cli.md`, so the three can't disagree.
+
+```rust
+pub struct Command {
+    pub name: &'static str,        // "agenticforge", later "agenticforge list"
+    pub usage: &'static str,       // the usage line `--help` prints
+    pub flags: &'static [Flag],
+}
+
+pub struct Flag {
+    pub name: &'static str,        // "--help"
+    pub summary: &'static str,     // what `--help` says it does
+    pub(crate) request: Request,   // what the parser returns for it
+}
+
+pub const COMMANDS: &[Command];    // `agenticforge` itself first
+```
+
+M2.3 settled what the design left open:
+
+- An argument that starts with `-` is a flag, and every flag has the long form only, so `-h`, a
+  lone `-`, and `--help=all` are unknown flags. An argument that isn't a flag names a command.
+- `--help` and `--version` must each be the only argument; anything after one is an error.
+- With no arguments, `agenticforge` prints the help until M2.7 gives it the list and the prompt.
+- The parser reports the first problem it finds and stops.
+- An error shows the argument it is about the way Rust's `{:?}` shows a string: in double quotes,
+  with control and invisible characters escaped, so a hostile argument can't move the cursor,
+  recolor the terminal, or reverse the text. Bytes that aren't valid UTF-8, or UTF-16 on Windows,
+  show as U+FFFD, the replacement character.
 
 ## Numbers
 
@@ -64,10 +99,17 @@ without `--yes`.
   `add entry`, and for each MCP server the exact command a client will run, as MCP's security
   guidance asks of installers.
 - Library code never prints; the CLI writes through one output type, so tests can capture it.
+  Built in M2.3: `Output` in `src/cli/output.rs` holds the writers for standard output and
+  standard error, which `main` takes from the process and tests replace with byte vectors. It
+  flushes each result, so a write that fails is reported with exit code 1 instead of being lost
+  when the process exits. An error is two lines: `error: ` with the error and each of its sources,
+  joined with `: `, then the advice.
 
 ## Exit codes
 
-Planned; task M2.3 fixes them and `docs/cli.md` lists them.
+Task M2.3 fixed these numbers, in the `Exit` enum in `src/cli/exit.rs`. `docs/cli.md` lists the
+ones the binary returns so far: 0, 1, and 2. Codes 3 and 4 join the enum and the reference with
+the plans in M2.7.
 
 | Code | Meaning |
 | --- | --- |
@@ -89,7 +131,8 @@ Planned; task M2.3 fixes them and `docs/cli.md` lists them.
 
 | Invariant | Test |
 | --- | --- |
-| 1 | a test that compares the command tree and the exit codes with `docs/cli.md` (M2.3) |
+| 1 | `tests/cli_doc.rs` compares `COMMANDS` and `Exit::ALL` with `docs/cli.md`, and checks that it catches a renamed, missing, or reordered flag, an extra command, and an extra or missing exit code (M2.3) |
 | 2 to 4 | end-to-end tests in `tests/cli.rs` with the built binary, standard input from a pipe (M2.7) |
+| 4, for the command line | unit tests in `src/cli/args.rs` for each form of argument and each error, including an empty argument, one that isn't UTF-8, and one with control characters; end-to-end tests in `tests/cli.rs` of `--help`, `--version`, an unknown flag, and a standard output that fails (M2.3) |
 | number parsing | unit tests for every form, every error, and the 1,000-number limit (M2.7) |
 | 5 | the MCP conversation tests in `tests/mcp.rs` (M4.2) |

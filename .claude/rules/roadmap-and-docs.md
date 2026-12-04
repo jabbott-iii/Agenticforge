@@ -61,8 +61,9 @@ so they can fill them in.
 - **Checked documents:** every Markdown file in the repository, which `cargo xtask links` (task
   M1.6) checks: each relative link and anchor resolves, and the root `README.md` uses only
   absolute links. The test `every_link_in_this_repository_resolves` runs the same check, so
-  `cargo test --workspace --locked` fails on a broken link too. Task M2.3 adds the check of
-  `docs/cli.md` against the command tree and the exit codes.
+  `cargo test --workspace --locked` fails on a broken link too. The tests in
+  `tests/cli_doc.rs` (task M2.3) also check `docs/cli.md` against the command tree and the exit
+  codes, so `cargo test --workspace --locked` fails when they disagree.
 - **Agent guide:** `AGENTS.md`, which `CLAUDE.md` imports.
 - **Update map:** "Documentation" in `AGENTS.md`. `CONTRIBUTING.md` joins it once task M1.8
   rewrites it for Agenticforge.

@@ -30,29 +30,46 @@
 //!
 //! # The parts
 //!
-//! The library has no modules yet. The table lists the planned ones, each with the roadmap task
-//! that adds it. A module may use only the modules in its "May use" column, as "[Layers]" in the
-//! architecture explains.
+//! The table lists the library's modules, each with the roadmap task that adds it. Only [`cli`]
+//! exists so far; the others are planned. A module may use only the modules in its "May use"
+//! column, as "[Layers]" in the architecture explains.
 //!
-//! | Module | What it will do | May use | Task |
+//! | Module | What it does, or will do | May use | Task |
 //! | --- | --- | --- | --- |
 //! | `formats` | Read and write JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), the YAML front matter subset, and the sections of a Markdown rule | no other module | M1.9, M4.1 |
 //! | `catalog` | Hold the entry types, the entry numbers, and the generated index of the embedded catalog | `formats` | M2.2, M4.3 |
 //! | `mcp` | Run an MCP server over standard input and output: JSON-RPC messages, the protocol versions, and the tool registry | `formats` | M4.2 |
 //! | `install` | Read and write files inside the project root only, apply plans, and keep the managed blocks and the record of installed entries | `formats` | M2.5, M3.1 |
 //! | `clients` | Plan where each kind of entry goes for each client | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
-//! | `cli` | Parse the arguments and the prompt, run the commands, and give each outcome its exit code | every module above | M2.3 |
+//! | [`cli`] | Parses the arguments, writes the output, and gives each outcome its exit code; it will also read the prompt and run the commands | every module above | M2.3 |
 //!
 //! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` will be
 //! compiled in through `modules.rs`, which `cargo xtask catalog` generates (M4.3). They may use
 //! `catalog`, `mcp`, and `formats`.
 //!
+//! # Example
+//!
+//! The binary is this `main`: it hands [`cli::run`] the arguments, standard output, and standard
+//! error, and exits with the code it returns.
+//!
+//! ```no_run
+//! use std::process::ExitCode;
+//!
+//! use agenticforge::cli::{self, Output};
+//!
+//! fn main() -> ExitCode {
+//!     let mut output = Output::new(std::io::stdout().lock(), std::io::stderr().lock());
+//!     cli::run(std::env::args_os().skip(1), &mut output).into()
+//! }
+//! ```
+//!
 //! # What always holds
 //!
 //! - No code in the crate is `unsafe`: `unsafe_code = "forbid"` covers every crate in the
 //!   workspace ([ADR-0013], no unsafe code).
-//! - The library never prints. Clippy's `print_stdout` and `print_stderr` lints cover the whole
-//!   workspace, and only the binary writes output.
+//! - The library never prints on its own. Clippy's `print_stdout` and `print_stderr` lints cover
+//!   the whole workspace, and [`cli::Output`] writes only to the standard output and standard
+//!   error that the binary hands it.
 //!
 //! [Doctrina]: https://github.com/jabbott-iii/Doctrina
 //! [roadmap]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md
@@ -61,3 +78,5 @@
 //! [Layers]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/01-architecture.md#layers
 //! [ADR-0013]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0013-no-unsafe-code.md
 //! [ADR-0016]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0016-cargobay-codec-for-json-and-toml.md
+
+pub mod cli;

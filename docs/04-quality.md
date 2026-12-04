@@ -11,7 +11,7 @@ checklists. Each names the task that adds it.
 | --- | --- | --- | --- |
 | Unit | `#[cfg(test)] mod tests` beside the code | One function or type, including every error it returns | from M1.3 |
 | Integration | `tests/*.rs` | The library's modules working together, on fixture projects in `tests/fixtures/` | from M2.5 |
-| End to end | `tests/cli.rs` | The built binary, run with real arguments in a temporary project: every command, its output, its exit code, and the files it writes | M2.7 |
+| End to end | `tests/cli.rs` | The built binary, run with real arguments in a temporary project: every command, its output, its exit code, and the files it writes | from M2.3; temporary projects from M2.7 |
 | Hostile input | beside the code that reads the input | Symbolic links, `..`, oversized and malformed files, deep nesting, and text that isn't UTF-8 | M2.5, M4.1, M4.2 |
 | Property | beside the parsers | `read(write(x)) == x` and similar laws, on values from a seeded generator | M4.1 |
 | MCP conversation | `tests/mcp.rs` | A server started as `agenticforge mcp <name>`, driven by scripted messages for each protocol version | M4.2 |
@@ -46,7 +46,7 @@ Every test tool is written here or comes with the toolchain
 | Links in Markdown | `cargo xtask links` | M1.6 |
 | Catalog index is current | `cargo xtask catalog --check` | M2.2 |
 | Doctrina copy matches its commit | `cargo xtask sync-doctrina --check` | M2.1 |
-| `docs/cli.md` matches the commands | a test in `cargo test` | M2.3 |
+| `docs/cli.md` matches the commands | `tests/cli_doc.rs`, in `cargo test` | M2.3 |
 | Coverage | `cargo xtask coverage` | M1.10 |
 | `list` budget | `cargo xtask bench` | M2.8 |
 | Code scanning | CodeQL, on GitHub | M1.7 |

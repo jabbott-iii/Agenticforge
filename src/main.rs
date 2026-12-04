@@ -15,7 +15,14 @@
 
 //! The `agenticforge` command.
 //!
-//! It has no commands yet. Task M2.3 makes `main` run the command line through the library's
-//! `cli` module and exit with the code that module returns.
+//! Everything it does is in the library's `cli` module: `main` hands it the arguments, standard
+//! output, and standard error, and exits with the code it returns.
 
-fn main() {}
+use std::process::ExitCode;
+
+use agenticforge::cli::{self, Output};
+
+fn main() -> ExitCode {
+    let mut output = Output::new(std::io::stdout().lock(), std::io::stderr().lock());
+    cli::run(std::env::args_os().skip(1), &mut output).into()
+}

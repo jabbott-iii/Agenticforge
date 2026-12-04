@@ -31,7 +31,7 @@ it, and `docs/roadmap.md` holds the status.
 Each module may use only the modules in its row. The compiler doesn't enforce this inside one
 package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 
-| Module (planned) | What it does | May use | Task |
+| Module | What it does | May use | Task |
 | --- | --- | --- | --- |
 | `src/formats/` | JSON and TOML readers and writers, the YAML front matter subset, and the sections of a Markdown rule | no module; it wraps the `cargobay-codec` crate ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | M1.9, M4.1 |
 | `src/catalog/` | Entry types, numbers, and the generated index of embedded content | `formats` | M2.2, M4.3 |
