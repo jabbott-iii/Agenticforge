@@ -13,8 +13,8 @@ M1.1 removed the code of Grimoire, the project this repository held before
 ([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
 Task M1.2 brought the rules and skills this repository follows in line with Doctrina. Task M1.3
 created the `agenticforge` package, which builds but has no commands yet, and task M1.4 licensed
-it under the Apache License 2.0 only. The next task, M1.5, will add `cargo xtask deps`, the
-check that keeps third-party code out.
+it under the Apache License 2.0 only. Task M1.5 added `cargo xtask deps`, the check that keeps
+third-party code out. The next task, M1.6, will add `cargo xtask links`, the link check.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md) lists every
 task and what is done.
 

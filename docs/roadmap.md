@@ -1,10 +1,11 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 to M1.4 are ticked: Grimoire's code and files are gone,
+**Status:** milestone M1 under way. M1.1 to M1.5 are ticked: Grimoire's code and files are gone,
 the rules and skills this repository follows match Doctrina, the `agenticforge` package and
-`xtask` build and pass the format, lint, test, and API docs checks, with no commands yet, and
-both are licensed under the Apache License 2.0 only. None of Agenticforge's features is built.
-The next task is M1.5. (2026-12-03)
+`xtask` build and pass the format, lint, test, and API docs checks, both are licensed under the
+Apache License 2.0 only, and `cargo xtask deps` checks the packages, the workflows' actions, and
+the base images against the dependency policy. None of Agenticforge's features is built. The next
+task is M1.6. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -164,10 +165,30 @@ the checks that keep it that way.
     (expect `Apache-2.0`, or `license.workspace = true`); `/apply-apache-license check` (expect
     nothing missing)
 
-- [ ] **M1.5 — xtask: `cargo xtask deps`, the dependency check**
+- [x] **M1.5 — xtask: `cargo xtask deps`, the dependency check**
   - Note (from M1.3): `xtask/src/main.rs` rejects every command with exit code 2, and
     `docs/subsystems/xtask.md` says an unknown command keeps doing so. `deps` brings the first
     real command and the argument handling.
+  - Note: on 2026-12-04 the maintainer chose to record the action pins in the `uses:` lines
+    themselves, a commit hash and a `# <version>` comment that Dependabot updates, over GitHub's
+    workflow lockfile, `.github/workflows/actions.lock`. The lockfile needs the `gh actions-lock`
+    extension, which isn't on the Platform list, and GitHub doesn't document Dependabot support
+    for it. "Where the action pins are recorded" in `docs/subsystems/xtask.md` has the reasons,
+    and the backlog has the trigger for adopting it. `commits.md` no longer lists a separate pin
+    record among the changes that travel together.
+  - Note: `cargo metadata` prints JSON, and no JSON crate can join the first-party list before
+    M1.9, which itself needs `deps`. So `xtask/src/json.rs` reads RFC 8259 JSON, with a depth
+    limit of 128. The spec has the crates.io `source` match, the `uses:` forms `deps` reads, and
+    what it can't tell.
+    CARGO-METADATA, JSON, and GHA-SEC in `docs/specs.md` are verified; GHA-USES and DOCKERFILE
+    are new and partial.
+  - Note: on 2026-12-04 with Rust 1.100.0 on Linux, `cargo xtask deps` printed "passed; checked
+    packages: 2, actions: 3, base images: 0" and exited 0, and `cargo test -p xtask --locked deps`
+    passed 38 tests. With a temporary `Dockerfile`, workflow, and `.gitmodules` in the working
+    tree, it named all four problems and exited 1; in a scratch copy with `adler2` as a dev
+    dependency, from the local Cargo cache, it named the crate and exited 1. Of 16 hand-made
+    mutations of the checks, 15 failed a test; the other changed a redundant length check, which
+    was then removed.
   - Depends: M1.3
   - Do: build `deps` as `docs/subsystems/xtask.md`, "`deps`", describes, after checking
     CARGO-METADATA and GHA-SEC in `docs/specs.md`. Decide where action pins are recorded and
@@ -191,6 +212,10 @@ the checks that keep it that way.
     Grimoire's did.
   - Note (from M1.3): the MSRV is 1.100, the workspace `rust-version` in the root `Cargo.toml`,
     so the MSRV job runs `cargo +1.100 check --workspace --all-targets --locked`.
+  - Note (from M1.5): `cargo xtask deps` lists files with `git ls-files`, so its job needs a Git
+    checkout, which `actions/checkout` gives. Write each `uses:` on one line as
+    `uses: <owner>/<repo>@<commit hash> # <version>`; `deps` refuses other forms. A reusable
+    workflow in this repository is called as `./.github/workflows/<file>`, without `@`.
   - Depends: M1.5, M1.6
   - Do:
     - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:
@@ -217,6 +242,9 @@ the checks that keep it that way.
     (expect no output); `cargo xtask links` (expect exit 0)
 
 - [ ] **M1.9 — deps: evaluate the maintainer's format crates**
+  - Note (from M1.5): add each adopted crate's name to `FIRST_PARTY_CRATES` in
+    `xtask/src/deps/packages.rs`. A listed name passes only when the package comes from
+    crates.io, so a Git or path copy of it still fails.
   - Depends: M1.5
   - Decide first: for each crate, whether Agenticforge uses it or writes the code here. The user
     decides, from this task's findings.
@@ -401,6 +429,8 @@ request, a build, and `agenticforge update`, and every value the project filled 
 with each client a project uses, and runs the servers from its own binary.
 
 - [ ] **M4.1 — formats: JSON and TOML readers and writers**
+  - Note (from M1.5): `xtask/src/json.rs` reads JSON for `cargo xtask deps`. Once this task
+    builds the package's reader, switch `xtask` to it, so the repository keeps one.
   - Depends: M1.9
   - Do: check JSON and TOML in `docs/specs.md`, then build them as `docs/subsystems/formats.md`
     describes, or wrap the crates M1.9 adopted; add the seeded generator for property tests.
@@ -554,6 +584,10 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
 apt, on every platform each channel serves.
 
 - [ ] **M6.1 — release: the Docker image on the GitHub Container Registry**
+  - Note (from M1.5): `cargo xtask deps` checks only the `FROM` lines. A `# syntax=` directive,
+    `COPY --from=<image>`, `RUN --mount=from=<image>`, and `ADD <url>` also fetch content, and it
+    doesn't catch them: keep them out of the `Dockerfile`, or extend `deps` first. Check
+    DOCKERFILE in `docs/specs.md` again, too.
   - Depends: M5.4
   - Do: check OCI-GHCR and ATTEST in `docs/specs.md`, then write the `Dockerfile` and the image
     job, as `docs/subsystems/release.md`, "Channels", describes.
@@ -643,3 +677,4 @@ serves, and adds a rule, a skill, an agent, and an MCP server to a project with 
 | A first-party audit of workflow expressions and permissions, beyond the pins `deps` checks | A workflow gains a `run:` step that expands an event field a user controls, such as a pull request title, or before the v0.1.0 tag (M6.7) |
 | Removing a client from a project's record | A user asks to stop writing a client's bridges |
 | MCP entries that start the servers through `docker run` | A user installs Agenticforge only as the container image and wants clients to use its servers |
+| GitHub's workflow lockfile, `.github/workflows/actions.lock`, which the runner enforces and which rejects a commit that exists only in a fork; today the pins are only in the `uses:` lines (M1.5) | GitHub documents that Dependabot updates the lockfile, and the maintainer approves the `gh actions-lock` extension as a tool |

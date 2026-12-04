@@ -43,7 +43,8 @@ party, and until **Approved exceptions** is filled in, treat it as "none".
   M1.3 writes; the `uses:` lines in `.github/workflows/`; the `FROM` lines in `Dockerfile`, which
   task M6.1 writes; and `.gitmodules`, which doesn't exist.
 - **Tree commands:** `cargo tree --workspace --edges normal,build,dev --target all --prefix none`,
-  and `cargo xtask deps` once task M1.5 builds it.
+  and `cargo xtask deps`, which also checks the workflows' actions and the base images (task
+  M1.5).
 - **Approved exceptions:** `docs/02-dependency-policy.md`, which lists none (ADR-0002).
 
 ## What counts as a dependency

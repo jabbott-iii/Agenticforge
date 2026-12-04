@@ -100,7 +100,7 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `catalog/numbers.txt` | The number register: one number per entry, never reused ([ADR-0005](docs/adr/0005-stable-entry-numbers.md)) | Planned, M2.2 |
 | `catalog/agents/<name>/`, `catalog/mcp-servers/<name>/` | The agent and MCP server modules ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md)) | Planned, M4.3 |
 | `tests/` | Integration and end-to-end tests, shared helpers in `tests/common/`, and fixture projects in `tests/fixtures/` | Planned, M2.5 and M2.7 |
-| `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with no commands yet; the commands are planned, M1.5 to M5.6 |
+| `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5); the other commands are planned, M1.6 to M5.6 |
 | `.github/workflows/` | CI, the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | Planned, M1.7, M3.4, and M5.3 |
 | `Dockerfile` | The container image, `FROM scratch` ([ADR-0011](docs/adr/0011-targets-and-channels.md)) | Planned, M6.1 |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | `README.md` written; the others rewritten in M1.8 |

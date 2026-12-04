@@ -16,9 +16,13 @@
 //! The repository's development tool, run as `cargo xtask <command>` through the alias in
 //! `.cargo/config.toml`.
 //!
-//! It has no commands yet. Task M1.5 adds the first, `deps`, and `docs/subsystems/xtask.md` lists
-//! the rest, each with the task that adds it. Until then, every invocation fails with a usage
-//! error, so that a check such as `cargo xtask deps` can't appear to pass before it exists.
+//! Its one command so far is `deps`, the dependency check in [`deps`].
+//! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
+//! other command line is a usage error, so that a planned check such as `cargo xtask links` can't
+//! appear to pass before it exists.
+
+mod deps;
+mod json;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -28,13 +32,26 @@ use std::process::ExitCode;
 const USAGE_ERROR: u8 = 2;
 
 fn main() -> ExitCode {
-    let code = run(std::env::args_os().skip(1), &mut std::io::stderr().lock());
+    let code = run(
+        std::env::args_os().skip(1),
+        &mut std::io::stdout().lock(),
+        &mut std::io::stderr().lock(),
+    );
     ExitCode::from(code)
 }
 
-/// Runs the command that `args` names, writes any message to `stderr`, and returns the exit code.
-fn run(mut args: impl Iterator<Item = OsString>, stderr: &mut impl Write) -> u8 {
+/// Runs the command that `args` names, writes its output to `stdout` and `stderr`, and returns
+/// the exit code.
+fn run(
+    mut args: impl Iterator<Item = OsString>,
+    stdout: &mut impl Write,
+    stderr: &mut impl Write,
+) -> u8 {
     let problem = match args.next() {
+        Some(command) if command == "deps" => match args.next() {
+            None => return deps::run(stdout, stderr),
+            Some(extra) => format!("unexpected argument `{}` after `deps`", extra.display()),
+        },
         Some(command) => format!("unknown command `{}`", command.display()),
         None => "no command given".to_owned(),
     };
@@ -43,7 +60,9 @@ fn run(mut args: impl Iterator<Item = OsString>, stderr: &mut impl Write) -> u8 
         stderr,
         "cargo xtask: {problem}\n\
          usage: cargo xtask <command>\n\
-         no commands are built yet; docs/subsystems/xtask.md lists the planned ones"
+         commands:\n\
+         \x20 deps  check the packages, actions, and base images against dependencies.md\n\
+         docs/subsystems/xtask.md lists the planned commands"
     );
     USAGE_ERROR
 }
@@ -52,10 +71,12 @@ fn run(mut args: impl Iterator<Item = OsString>, stderr: &mut impl Write) -> u8 
 mod tests {
     use super::*;
 
-    /// Runs `run` on `args` and returns its exit code and what it wrote to standard error.
+    /// Runs `run` on `args` and returns its exit code and what it wrote to standard error. None of
+    /// these command lines runs a command, so nothing goes to standard output.
     fn run_on(args: Vec<OsString>) -> (u8, String) {
-        let mut stderr = Vec::new();
-        let code = run(args.into_iter(), &mut stderr);
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let code = run(args.into_iter(), &mut stdout, &mut stderr);
+        assert_eq!(stdout, Vec::<u8>::new());
         (code, String::from_utf8(stderr).unwrap())
     }
 
@@ -63,7 +84,9 @@ mod tests {
         format!(
             "cargo xtask: {problem}\n\
              usage: cargo xtask <command>\n\
-             no commands are built yet; docs/subsystems/xtask.md lists the planned ones\n"
+             commands:\n\
+             \x20 deps  check the packages, actions, and base images against dependencies.md\n\
+             docs/subsystems/xtask.md lists the planned commands\n"
         )
     }
 
@@ -75,8 +98,16 @@ mod tests {
     #[test]
     fn rejects_a_planned_command_as_unknown() {
         assert_eq!(
+            run_on(vec!["links".into(), "--check".into()]),
+            (2, message("unknown command `links`"))
+        );
+    }
+
+    #[test]
+    fn rejects_an_argument_after_deps() {
+        assert_eq!(
             run_on(vec!["deps".into(), "--check".into()]),
-            (2, message("unknown command `deps`"))
+            (2, message("unexpected argument `--check` after `deps`"))
         );
     }
 

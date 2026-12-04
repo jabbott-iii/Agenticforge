@@ -21,6 +21,7 @@ result here.
 | --- | --- | --- |
 | Command-line arguments | Write here, in `src/cli/` | Planned, M2.3 |
 | JSON reading and writing, for client configuration and MCP messages | Evaluate `lunaferra-json` 0.1.0 and `cargobay-codec` 0.1.0; otherwise write in `src/formats/` | To evaluate, M1.9 |
+| JSON reading in `xtask`, for the output of `cargo metadata` | Write here, in `xtask/src/json.rs`: M1.9 can't add a crate before `cargo xtask deps` exists to check it. M4.1's reader replaces it | Decided, M1.5 |
 | TOML reading and writing, for `.codex/config.toml` | Evaluate `lunaferra-toml` 0.1.0 and `cargobay-codec` 0.1.0; otherwise write in `src/formats/` | To evaluate, M1.9 |
 | YAML front matter in Doctrina's files | Write here: only the subset Doctrina uses (scalars and lists of strings), read by `xtask` | Planned, M2.1 |
 | The sections of a Markdown rule | Write here: split a rule at its `## Project details` heading | Planned, M3.1 |

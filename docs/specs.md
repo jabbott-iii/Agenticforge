@@ -2,7 +2,7 @@
 
 This file lists every external format, protocol, registry, and service that Agenticforge relies
 on. Each entry gives the primary source, the version or revision read, and the date it was
-checked. Agenticforge implements none of them yet: each entry names the task that will rely on it.
+checked. Each entry names the tasks that rely on it, which check it again first.
 
 **Rules for this file**
 
@@ -30,16 +30,18 @@ checked. Agenticforge implements none of them yet: each entry names the task tha
 | COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0 | https://docs.github.com/en/copilot | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
 | MCP-SPEC | Model Context Protocol | 2026-07-28 (final) and 2025-11-25 | https://modelcontextprotocol.io/specification | Carried over, 2026-11-16 | M4.2 |
 | JSONRPC | JSON-RPC 2.0 | | https://www.jsonrpc.org/specification | UNVERIFIED | M4.2 |
-| JSON | RFC 8259, the JSON format | | https://www.rfc-editor.org/rfc/rfc8259 | UNVERIFIED | M4.1 |
+| JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
 | TOML | TOML | | https://toml.io/en/ | UNVERIFIED | M4.1 |
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-03 | M1.5, M1.9 |
-| CARGO-METADATA | `cargo metadata` output | | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | UNVERIFIED | M1.5 |
+| CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
 | LLVM-COV | Rust's instrumentation-based coverage and the `llvm-tools` component | | https://doc.rust-lang.org/rustc/instrument-coverage.html | UNVERIFIED | M1.10 |
 | RUNNERS | GitHub-hosted runners | docs fetched 2026-11-16 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Carried over, Partial, 2026-11-17 | M1.7, M5.3 |
-| GHA-SEC | GitHub Actions hardening and pinning | docs fetched 2026-11-16 | https://docs.github.com/en/actions/reference/security/secure-use | Carried over, 2026-11-17 | M1.5, M1.7 |
+| GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files and `uses` | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Partial, 2026-12-04 | M1.5, M1.7 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
 | OCI-GHCR | OCI images, multi-platform builds with buildx, and GHCR | | https://github.com/opencontainers/image-spec | UNVERIFIED; Docker on the runners carried over in RUNNERS | M6.1 |
+| DOCKERFILE | The Dockerfile reference: `FROM`, comments, parser directives, and line continuation | docs fetched 2026-12-04 | https://docs.docker.com/reference/dockerfile/ | Partial, 2026-12-04 | M1.5, M6.1 |
 | BREW | Homebrew taps and formulae | brew 7.0.14 | https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap | Carried over, 2026-11-17 | M6.2 |
 | SCOOP | Scoop manifests and buckets | Scoop 0.6.0 | https://github.com/ScoopInstaller/Scoop/wiki | Carried over, 2026-11-17 | M6.3 |
 | WINGET | winget-pkgs manifests | schema 1.28 | https://github.com/microsoft/winget-pkgs | Carried over, Partial, 2026-11-17 | M6.4 |
@@ -233,6 +235,35 @@ Read on 2026-11-16 from https://modelcontextprotocol.io/specification and its re
   from `[A-Za-z0-9_.-]`. Annotations such as `readOnlyHint` are hints only.
 - Installers must show "the exact command that will be executed, without truncation".
 
+## JSON
+
+### JSON: RFC 8259
+
+Read on 2026-12-04 from https://www.rfc-editor.org/rfc/rfc8259: RFC 8259, December 2017, an
+Internet Standard (STD 90). `xtask/src/json.rs` (M1.5) reads it; M4.1 relies on it too. Status:
+Verified.
+
+- **Grammar:** `JSON-text = ws value ws`, and any value may stand at the top level. `ws` is only
+  space, tab, line feed, and carriage return (`%x20`, `%x09`, `%x0A`, `%x0D`).
+- **Literals:** `false`, `null`, and `true`, which "MUST be lowercase".
+- **Objects:** names "SHOULD be unique"; when they aren't, the behavior of the receiving software
+  "is unpredictable", and implementations differ: many keep the last pair, others fail.
+- **Numbers:** `[ minus ] int [ frac ] [ exp ]`, where `int` is `0` or a digit 1–9 followed by
+  digits; "Leading zeros are not allowed", there is no leading `+`, and Infinity and NaN aren't
+  permitted.
+- **Strings:** the quotation mark, the reverse solidus, and U+0000 to U+001F must be escaped. The
+  escapes are `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\u` with four hexadecimal
+  digits in either case; a character outside the Basic Multilingual Plane is written as a UTF-16
+  surrogate pair. The grammar allows an unpaired surrogate, whose behavior is "unpredictable".
+- **Encoding:** JSON exchanged between systems "MUST be encoded using UTF-8"; a byte order mark
+  must not be added, and a parser "MAY ignore" one.
+- **Parsers:** must accept every text the grammar allows, may accept extensions, and may limit
+  the size of a text, the depth of nesting, the range of numbers, and the length of strings.
+
+`xtask`'s reader accepts the grammar and nothing more. It rejects what the RFC leaves
+unpredictable, a repeated name and an unpaired surrogate, and a byte order mark, which the RFC
+lets a parser ignore. Its depth limit is 128.
+
 ## Registries, runners, and channels
 
 Each entry says whether it was verified for Agenticforge or carried over.
@@ -243,6 +274,31 @@ Verified on 2026-12-03 by calling `GET https://crates.io/api/v1/crates/<name>/ow
 returned a `users` list with each owner's `login`, for `lunaferra-json`, `lunaferra-toml`,
 `cargobay-codec`, `cargobay-markdown`, `cargobay-regex`, and `cargobay-rpc`: each listed only
 `jabbott-iii`.
+
+### CARGO-METADATA: `cargo metadata` output
+
+Read on 2026-12-04 from the Cargo Book page, which names no Cargo version, and checked against
+the output of Cargo 1.100.0, the pinned toolchain. `cargo xtask deps` (M1.5) relies on it.
+Status: Verified.
+
+- `--format-version 1` is "the only possible value". The format "is subject to change", but within
+  a format version compatibility is kept, and "New fields will be added when needed".
+- Top-level keys: `packages`, `workspace_members`, `workspace_default_members`, `resolve`,
+  `target_directory`, `build_directory` (unstable), `version` (1), `workspace_root`, and
+  `metadata`. `workspace_members` lists package ids.
+- Each package has `name`, `version`, `id`, `source`, `dependencies`, `targets`, `features`,
+  `manifest_path`, and other fields from its manifest. `source` is `null` "for path dependencies
+  and workspace members"; otherwise it starts with `registry+`, `sparse+`, or `git+`, and the
+  page says the text after the `+` "is not explicitly defined, and may change between versions of
+  Cargo". The `id` follows the Package ID Specification; the page doesn't call it opaque.
+- Cargo 1.100.0 gave a crates.io package the `source`
+  `registry+https://github.com/rust-lang/crates.io-index` and the `id`
+  `registry+https://github.com/rust-lang/crates.io-index#<name>@<version>`, while it read
+  crates.io through its sparse index (checked offline with a crate in the local cache), and gave
+  this workspace's members `null` and ids such as `path+file:///…#agenticforge@0.1.0`.
+- `packages` includes "all feature-enabled dependencies unless --no-deps is used", and without
+  `--filter-platform` "the resolve includes all targets". `--locked` fails if `Cargo.lock` is
+  missing or would change.
 
 ### CRATES-TP: crates.io trusted publishing
 
@@ -258,11 +314,71 @@ Windows. `winget` isn't on `windows-11-arm`, and on `windows-2025` it is undocum
 images shipped Docker 28.0.4 and Buildx 0.39.0, whose default `docker` driver can't build
 multi-platform images or attestations.
 
+### DOCKERFILE: the Dockerfile reference
+
+Read on 2026-12-04 from https://docs.docker.com/reference/dockerfile/, which shows no version or
+date. Status: Partial: the fetch returned about a third of the page verbatim and summarized the
+rest, so the facts from the summary are marked. `cargo xtask deps` (M1.5) relies on it, and M6.1
+checks it again.
+
+- "The instruction is not case-sensitive", though instructions are written in uppercase by
+  convention.
+- `FROM [--platform=<platform>] <image>[:<tag>|@<digest>] [AS <name>]`; without a tag or digest
+  the builder assumes `latest`. `ARG` is the only instruction allowed before `FROM`, and an `ARG`
+  before the first `FROM` can set its image, as in `FROM base:${CODE_VERSION}`.
+- Lines that begin with `#` are comments, unless they are valid parser directives; comment lines
+  are removed even inside a continued instruction, and comments don't continue onto the next
+  line. A `#` elsewhere in a line is an argument.
+- The escape character, `\` by default or `` ` `` with the `# escape=` directive, at the end of a
+  line continues the instruction onto the next one. Parser directives (`syntax`, `escape`, and
+  `check`) must come first in the file.
+- `scratch` appears in the page's examples (`FROM scratch`); the part read doesn't define it
+  (UNVERIFIED).
+
+
 ### GHA-SEC: GitHub Actions hardening
 
-Carried over, checked 2026-11-17. Pin actions to a full-length commit hash; give `GITHUB_TOKEN` read-only
-permissions by default and more per job; `pull_request_target` is blocked by default in public
-repositories from 2026-12-02.
+Read on 2026-12-04 from the secure-use reference, which shows no version or date, and from
+https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles. Status:
+Verified for the facts below. Carried over from 2026-11-17 and not confirmed on 2026-12-04: that
+`pull_request_target` is blocked by default in public repositories from 2026-12-02 (UNVERIFIED).
+
+- **Pinning:** the page recommends a workflow lockfile, which "supersedes SHA pinning for
+  repositories that adopt it", and otherwise to "Pin references to actions to a commit SHA". When
+  choosing a hash, "verify it is from the action's repository and not a repository fork". A tag
+  "can be moved or deleted", so pin to one "only if you trust the creator".
+- **Token:** set the default `GITHUB_TOKEN` permission to read access for repository contents,
+  and raise it per job as needed.
+- **`pull_request_target` and `workflow_run`:** combined with a checkout of untrusted code, they
+  "expose the repository to security compromises"; avoid `pull_request_target` unless needed, and
+  never check out a pull request's code in such a workflow.
+- **Workflow lockfiles:** `.github/workflows/actions.lock`, YAML with `version`, `workflows` (each
+  onboarded workflow and its dependencies), and `dependencies` (each reference with `ref`,
+  `commit`, `owner_id`, and `repo_id`). It is "generated by `gh actions-lock`, a GitHub CLI
+  extension", and should never be edited by hand. For an onboarded workflow, the runner requires
+  every action dependency to be in the lockfile, and rejects a commit that exists only in a fork
+  or is no longer reachable from the recorded branch or tag. It doesn't pin reusable workflows.
+  The page doesn't say whether the feature is generally available or whether Dependabot updates
+  the file (UNVERIFIED). Agenticforge doesn't use it (`docs/subsystems/xtask.md`, "Where the
+  action pins are recorded").
+
+### GHA-USES: workflow files and `uses`
+
+Read on 2026-12-04 from the workflow syntax reference, which shows no version or date. Status:
+Partial: the `jobs.<job_id>.uses` section was read only as a summary, so its facts below are
+marked.
+
+- Workflow files are in `.github/workflows` and "must have either a `.yml` or `.yaml` file
+  extension".
+- A step's `uses` takes `{owner}/{repo}@{ref}`, `{owner}/{repo}/{path}@{ref}`, `./path/to/dir`
+  (an action in the same repository, resolved against the workspace), `$/path/to/action` (the
+  same repository at the running commit; it "must not include an `@{ref}` suffix" and isn't
+  available on GitHub Enterprise Server), and `docker://{image}:{tag}` or
+  `docker://{host}/{image}:{tag}` for a container image. `{ref}` may be a branch, a tag, or a
+  commit, and a commit is "the safest for stability and security".
+- A job's `uses` calls a reusable workflow: `{owner}/{repo}/.github/workflows/{filename}@{ref}`,
+  `./.github/workflows/{filename}`, or `$/.github/workflows/{filename}` (from the summary;
+  UNVERIFIED). Whether a `./` reference may carry `@{ref}` is UNVERIFIED, so `deps` refuses one.
 
 ### ATTEST: artifact attestations
 
