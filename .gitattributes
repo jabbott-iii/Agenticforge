@@ -1,6 +1,7 @@
-# Normalise text to LF in the repository and working tree on every OS. Generated
-# schemas, snapshots and catalog content are compared byte-for-byte in CI, so
-# CRLF conversion on Windows checkouts would break those checks.
+# Normalize text to LF in the repository and working tree on every OS. Generated
+# files (the Doctrina copy and the catalog index, tasks M2.1 and M2.2) and test
+# snapshots (task M2.7) will be compared byte for byte, so converting their line
+# endings to CRLF on Windows checkouts would break those checks.
 * text=auto eol=lf
 
 *.png binary
@@ -8,5 +9,3 @@
 *.gif binary
 *.ico binary
 *.webp binary
-# The packed catalog embedded in the binary (cargo xtask pack-catalog). Never convert or diff it.
-*.pack binary
