@@ -35,9 +35,12 @@ Planned in M5.2. For each target, on its own runner ([`docs/03-platforms.md`](..
 2. A smoke test of the binary: `agenticforge --version` and `agenticforge list`, and on Linux a
    short `agenticforge mcp doctrina` conversation once M4.4 exists.
 3. An archive, `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows, holding the binary,
-   `LICENSE`, Doctrina's license as `LICENSE-DOCTRINA`, and `README.md`. How the archive is
-   compressed follows task M1.9's decision on `cargobay-codec`; otherwise the runner's `tar`
-   writes it, as `docs/02-dependency-policy.md` records.
+   `LICENSE`, Doctrina's license as `LICENSE-DOCTRINA`, and `README.md`. The runner's `tar`
+   writes the `.tar.gz`, and `xtask` writes the `.zip` stored, without compression, as
+   `docs/02-dependency-policy.md` records: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP. The
+   archive also carries the attribution notices of `cargobay-codec`'s `NOTICE` file, which the
+   binary compiles in ([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md)); M5.2
+   settles how.
 4. The binary's size, written to the job summary with the change from the last release
    ([ADR-0014](../adr/0014-binary-size-tracked.md)).
 

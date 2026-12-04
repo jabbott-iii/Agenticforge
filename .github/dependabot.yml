@@ -39,8 +39,8 @@ updates:
       prefix: "ci"
       include: "scope"
 
-  # The root Cargo.toml and xtask/Cargo.toml. The workspace has no dependencies until task M1.9
-  # adopts one of the maintainer's crates.
+  # The root Cargo.toml and xtask/Cargo.toml. The workspace has no dependencies until task M4.1
+  # adds `cargobay-codec`, the maintainer's crate that task M1.9 adopted (ADR-0016).
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:

@@ -26,9 +26,9 @@ use crate::json::Value;
 ///
 /// A crate belongs here only when every owner that crates.io lists is one of the **Allowed
 /// publishers** in `.claude/rules/dependencies.md`, and the build-or-buy register in
-/// `docs/02-dependency-policy.md` gives the date its owners were checked. The list is empty
-/// until task M1.9 decides on the maintainer's format crates.
-pub(super) const FIRST_PARTY_CRATES: &[&str] = &[];
+/// `docs/02-dependency-policy.md` gives the date its owners were checked. Task M1.9 adopted
+/// `cargobay-codec` (ADR-0016, `cargobay-codec` reads and writes JSON and TOML).
+pub(super) const FIRST_PARTY_CRATES: &[&str] = &["cargobay-codec"];
 
 /// The `source` that `cargo metadata` gives a package from crates.io. Cargo writes this value
 /// even when it reads crates.io through its sparse index.
@@ -146,6 +146,22 @@ mod tests {
         ]);
         assert_eq!(
             run(&metadata, &["lunaferra-json"]).unwrap(),
+            Report {
+                packages: 2,
+                ..Report::default()
+            }
+        );
+    }
+
+    #[test]
+    fn accepts_cargobay_codec_from_crates_io_on_the_real_list() {
+        let (id, source) = crates_io("cargobay-codec", "0.1.0");
+        let metadata = metadata(&[
+            (MEMBER, "agenticforge", "0.1.0", "null"),
+            (&id, "cargobay-codec", "0.1.0", &source),
+        ]);
+        assert_eq!(
+            run(&metadata, FIRST_PARTY_CRATES).unwrap(),
             Report {
                 packages: 2,
                 ..Report::default()

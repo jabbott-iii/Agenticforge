@@ -1,13 +1,14 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 to M1.6 are ticked: Grimoire's code and files are gone,
-the rules and skills this repository follows match Doctrina, the `agenticforge` package and
-`xtask` build and pass the format, lint, test, and API docs checks, both are licensed under the
-Apache License 2.0 only, `cargo xtask deps` checks the packages, the workflows' actions, and the
-base images against the dependency policy, and `cargo xtask links` checks the links and anchors in
-the Markdown files. None of Agenticforge's features is built. The next task is M1.7, whose
-workflow is written and waits on its first run on GitHub; M1.9 is the next task that can be done
-locally. (2026-12-04)
+**Status:** milestone M1 under way. M1.1 to M1.6 and M1.9 are ticked: Grimoire's code and files
+are gone, the rules and skills this repository follows match Doctrina, the `agenticforge` package
+and `xtask` build and pass the format, lint, test, and API docs checks, both are licensed under
+the Apache License 2.0 only, `cargo xtask deps` checks the packages, the workflows' actions, and
+the base images against the dependency policy, `cargo xtask links` checks the links and anchors
+in the Markdown files, and the maintainer's `cargobay-codec` crate is chosen to read and write
+JSON and TOML. None of Agenticforge's features is built. The next task is M1.7, whose workflow is
+written and waits on its first run on a pull request on GitHub; M2.3 is the next task that can be
+done locally. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -291,10 +292,24 @@ the checks that keep it that way.
   - Verify: `git grep -il grimoire -- CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md .github/`
     (expect no output); `cargo xtask links` (expect exit 0)
 
-- [ ] **M1.9 — deps: evaluate the maintainer's format crates**
+- [x] **M1.9 — deps: evaluate the maintainer's format crates**
   - Note (from M1.5): add each adopted crate's name to `FIRST_PARTY_CRATES` in
     `xtask/src/deps/packages.rs`. A listed name passes only when the package comes from
     crates.io, so a Git or path copy of it still fails.
+  - Note: on 2026-12-04 the three crates were checked against crates.io's API, the published
+    source on docs.rs, and their repositories. `lunaferra-json` and `lunaferra-toml` 0.1.0 hold
+    no code; each version only reserves its name. `cargobay-codec` 0.1.0 is first party: its one
+    owner is `jabbott-iii`, it was built from commit `08e0d8f` of `jabbott-iii/Cargobay`, where
+    the tag `v0.1.0` points, and it has no dependencies. It is Apache-2.0 with a `NOTICE` file,
+    declares no MSRV, and offers JSON, JSONC, TOML 1.1, and QOI, but no DEFLATE or ZIP.
+    ADR-0016 (`cargobay-codec` reads and writes JSON and TOML) has the details.
+  - Note: on 2026-12-04 the user chose `cargobay-codec` for JSON and for TOML. It is on
+    `FIRST_PARTY_CRATES`, and M4.1 adds it to `Cargo.toml` with the code that uses it. The
+    archive row of the register falls back to the runners' `tar` and a stored ZIP written here
+    (M5.2). `docs/subsystems/formats.md` now describes the wrapper.
+  - Note: on 2026-12-04 with Rust 1.100.0 on Linux, `cargo xtask deps` printed "passed; checked
+    packages: 2, actions: 10, base images: 0" and exited 0, and the tree command listed only
+    `agenticforge` and `xtask`.
   - Depends: M1.5
   - Decide first: for each crate, whether Agenticforge uses it or writes the code here. The user
     decides, from this task's findings.
@@ -486,6 +501,14 @@ with each client a project uses, and runs the servers from its own binary.
 - [ ] **M4.1 — formats: JSON and TOML readers and writers**
   - Note (from M1.5): `xtask/src/json.rs` reads JSON for `cargo xtask deps`. Once this task
     builds the package's reader, switch `xtask` to it, so the repository keeps one.
+  - Note (from M1.9): wrap `cargobay-codec` 0.1 as `docs/subsystems/formats.md` describes
+    (ADR-0016), and add it to `Cargo.toml` in the same change, running the tree commands before
+    and after. Pass Agenticforge's own limits, never `Limits::DEFAULT`, which accepts 64 MiB.
+    The codec keeps repeated JSON keys, skips a leading byte order mark, and writes pretty JSON
+    without a final line break; its `Document` can't remove a TOML table, so the wrapper splices
+    from the table's header span. Settle whether the wrapper refuses a byte order mark, and check
+    which TOML version Codex reads. Check DEPENDABOT in `docs/specs.md` again, which M1.9 left
+    for this task because the crate first enters `Cargo.toml` here.
   - Depends: M1.9
   - Do: check JSON and TOML in `docs/specs.md`, then build them as `docs/subsystems/formats.md`
     describes, or wrap the crates M1.9 adopted; add the seeded generator for property tests.
@@ -577,6 +600,11 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
   - Verify: `cargo test -p xtask --locked release_plan` (expect pass)
 
 - [ ] **M5.2 — xtask: `cargo xtask release build` and the archives**
+  - Note (from M1.9): `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, so the archives use the
+    runners' `tar` and a stored ZIP written here. The binary compiles in `cargobay-codec`, whose
+    `NOTICE` file reads "Cargobay" and "Copyright 2026 Joseph Anthony Abbott III"; section 4(d)
+    of the Apache License 2.0 asks that a distributed Derivative Work carry those notices, so
+    decide how the archives carry them (ADR-0016).
   - Depends: M1.9, M5.1
   - Do: set the `dist` profile (`docs/05-release.md`), and build the build, smoke test, archive,
     and size report as `docs/subsystems/release.md`, "Build", describes.

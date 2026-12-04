@@ -41,7 +41,8 @@ with code 2 when the command line has anything after `deps`.
    on it has a row in the register in `docs/02-dependency-policy.md`, with the date its owners
    were checked on crates.io. A listed name counts only when the package comes from crates.io,
    whose `source` is `registry+https://github.com/rust-lang/crates.io-index`, so a Git, path, or
-   other registry package with the same name still fails. The list is empty until M1.9.
+   other registry package with the same name still fails. The list holds `cargobay-codec`, which
+   M1.9 adopted ([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md)).
 2. Reads every `uses:` line in the workflows, the `.yml` and `.yaml` files directly in
    `.github/workflows/`, and fails unless it names a local workflow or an action of the `actions`
    or `github` organizations, or `rust-lang/crates-io-auth-action`, pinned to a full
@@ -85,8 +86,9 @@ read instead of passing it:
 - **Dockerfiles:** a `FROM` line that continues onto the next line, with `\` or the `` ` `` of an
   `escape` directive, is unreadable, and so is any other form than the ones in step 3.
 - **JSON:** `cargo metadata` prints JSON, which `xtask/src/json.rs` reads, as RFC 8259 defines
-  it, with at most 128 levels of nesting. A crate can't do this yet: M1.9 evaluates the
-  maintainer's crates, and needs `deps` first. M4.1 builds the reader that the package uses.
+  it, with at most 128 levels of nesting. It came before `deps` could check a crate. M1.9 adopted
+  `cargobay-codec` for JSON, and M4.1 builds the package's reader around it and switches `xtask`
+  to that reader.
 
 It can't tell:
 

@@ -34,14 +34,14 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | TOML | TOML | | https://toml.io/en/ | UNVERIFIED | M4.1 |
 | GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
-| CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-03 | M1.5, M1.9 |
+| CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-04 | M1.5, M1.9 |
 | CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
 | LLVM-COV | Rust's instrumentation-based coverage and the `llvm-tools` component | | https://doc.rust-lang.org/rustc/instrument-coverage.html | UNVERIFIED | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
 | GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, and the keys `ci.yml` uses | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 | M1.5, M1.7, M3.4, M5.3 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
-| DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04 | M1.7, M1.9 |
+| DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04 | M1.7, M4.1 |
 | RUSTUP | rustup: the toolchain file, `+<toolchain>`, and `rustup toolchain install` | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21) | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-04 | M1.7, M1.10 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
@@ -355,6 +355,15 @@ returned a `users` list with each owner's `login`, for `lunaferra-json`, `lunafe
 `cargobay-codec`, `cargobay-markdown`, `cargobay-regex`, and `cargobay-rpc`: each listed only
 `jabbott-iii`.
 
+Checked again on 2026-12-04 for task M1.9, for `lunaferra-json`, `lunaferra-toml`, and
+`cargobay-codec`. `GET https://crates.io/api/v1/crates/<name>/owners` listed one owner for each,
+the user `jabbott-iii` (`"kind": "user"`), and
+`GET https://crates.io/api/v1/crates/<name>/owner_team` returned an empty `teams` list.
+`GET https://crates.io/api/v1/crates/<name>` gave, for each crate's one version, 0.1.0, its
+`license`, its `rust_version` (`null` for `cargobay-codec`), and `published_by` `jabbott-iii`,
+and `GET https://crates.io/api/v1/crates/<name>/0.1.0/dependencies` listed no normal or build
+dependency for any of them.
+
 ### CARGO-METADATA: `cargo metadata` output
 
 Read on 2026-12-04 from the Cargo Book page, which names no Cargo version, and checked against
@@ -529,7 +538,8 @@ Verified. `codeql.yml` (M1.7) relies on it.
 Read on 2026-12-04 from the options reference, which shows no version or date, and from
 `rust_toolchain/lib/dependabot/rust_toolchain/file_fetcher.rb` in `dependabot/dependabot-core` at
 `71668c6fec` (2025-07-03), for the files the Rust toolchain ecosystem reads. Status: Verified.
-`.github/dependabot.yml` (M1.7) relies on it, and M1.9 checks it again.
+`.github/dependabot.yml` (M1.7) relies on it, and M4.1, which adds the workspace's first crate
+dependency, checks it again.
 
 - `package-ecosystem` takes, among others, `github-actions`, `cargo` (Cargo v1), and
   `rust-toolchain`. The `rust-toolchain` ecosystem reads `rust-toolchain.toml` or

@@ -36,7 +36,7 @@
 //!
 //! | Module | What it will do | May use | Task |
 //! | --- | --- | --- | --- |
-//! | `formats` | Read and write JSON and TOML, the YAML front matter subset, and the sections of a Markdown rule | no other module | M1.9, M4.1 |
+//! | `formats` | Read and write JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), the YAML front matter subset, and the sections of a Markdown rule | no other module | M1.9, M4.1 |
 //! | `catalog` | Hold the entry types, the entry numbers, and the generated index of the embedded catalog | `formats` | M2.2, M4.3 |
 //! | `mcp` | Run an MCP server over standard input and output: JSON-RPC messages, the protocol versions, and the tool registry | `formats` | M4.2 |
 //! | `install` | Read and write files inside the project root only, apply plans, and keep the managed blocks and the record of installed entries | `formats` | M2.5, M3.1 |
@@ -60,3 +60,4 @@
 //! [The public API]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/05-release.md#the-public-api
 //! [Layers]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/01-architecture.md#layers
 //! [ADR-0013]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0013-no-unsafe-code.md
+//! [ADR-0016]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0016-cargobay-codec-for-json-and-toml.md

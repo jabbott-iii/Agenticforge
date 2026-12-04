@@ -90,7 +90,7 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `.claude/rules/`, `.claude/skills/`, `.agents/skills/` | The rules and skills adopted from Doctrina for work on this repository (see above). They aren't part of the catalog | Present |
 | `rust-toolchain.toml`, `clippy.toml`, `.cargo/config.toml` | The pinned toolchain, clippy's settings, and the `cargo xtask` alias, kept for the new package | Present |
 | `Cargo.toml`, `Cargo.lock`, `src/` | The workspace and the one published package, `agenticforge`: a library and the binary ([ADR-0009](docs/adr/0009-one-published-package.md)) | Present, with no modules yet |
-| `src/formats/` | JSON and TOML readers and writers, the YAML front matter subset, and the sections of a Markdown rule | Planned, M1.9 and M4.1 |
+| `src/formats/` | JSON and TOML readers and writers, wrapping the maintainer's `cargobay-codec` crate ([ADR-0016](docs/adr/0016-cargobay-codec-for-json-and-toml.md)), the YAML front matter subset, and the sections of a Markdown rule | Planned, M4.1 |
 | `src/catalog/` | Entry types, numbers, and the generated index of embedded content | Planned, M2.2 |
 | `src/install/` | Root-confined reads and writes ([ADR-0010](docs/adr/0010-writes-confined-to-the-project-root.md)), plans, managed blocks (the marked sections Agenticforge owns in shared files such as `AGENTS.md`), the record of installed entries, and the update merge | Planned, M2.5 and M3.1 |
 | `src/clients/` | Where each kind of entry goes for each client ([ADR-0004](docs/adr/0004-standard-conventions-for-any-llm.md)) | Planned, M2.6, M4.6, and M4.7 |

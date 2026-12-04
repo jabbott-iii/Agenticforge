@@ -15,9 +15,10 @@
 
 //! A reader for JSON, as RFC 8259 defines it, for the output of `cargo metadata`.
 //!
-//! `xtask` can't use a JSON crate yet. Task M1.9 evaluates the maintainer's crates, and it needs
-//! `cargo xtask deps`, which needs this reader. Task M4.1 builds the JSON reader and writer that
-//! the `agenticforge` package uses; `xtask` can switch to it then, so the repository has one.
+//! This reader came before `cargo xtask deps`, which needs it, could check a crate. Task M1.9
+//! adopted the maintainer's `cargobay-codec` for JSON (ADR-0016), and task M4.1 builds the reader
+//! and writer that the `agenticforge` package uses around it; `xtask` can switch to it then, so
+//! the repository has one.
 //!
 //! The reader accepts exactly RFC 8259's grammar and nothing more: no byte order mark, no
 //! comments, and no trailing commas. It also rejects what the RFC leaves unpredictable: a name

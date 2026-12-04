@@ -102,7 +102,7 @@ weeks, and **XL** more than three weeks.
 | Workspace reset (M1.1 to M1.4) | M | Removes 45,900 lines and builds a skeleton with the old lints and toolchain |
 | First-party checks (M1.5, M1.6, M1.10) | M | Three small `xtask` commands with tests |
 | CI and community files (M1.7, M1.8) | M | Workflows on three operating systems with platform actions only |
-| Formats (M1.9, M4.1) | L | JSON and TOML readers and writers, unless the maintainer's crates fit |
+| Formats (M1.9, M4.1) | M | A wrapper around `cargobay-codec` for JSON and TOML, with limits, a check for repeated keys, and TOML table removal ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) |
 | Catalog and Doctrina sync (M2.1, M2.2) | M | Copying, the number register, and a generated index |
 | CLI (M2.3, M2.4, M2.7, M3.2, M3.3) | M | An argument parser and five commands |
 | Writes in a project (M2.5, M3.1) | L | Root confinement without `openat`, managed blocks, and the update merge |

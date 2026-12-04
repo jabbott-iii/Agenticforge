@@ -20,12 +20,12 @@ result here.
 | Need | Decision | Status |
 | --- | --- | --- |
 | Command-line arguments | Write here, in `src/cli/` | Planned, M2.3 |
-| JSON reading and writing, for client configuration and MCP messages | Evaluate `lunaferra-json` 0.1.0 and `cargobay-codec` 0.1.0; otherwise write in `src/formats/` | To evaluate, M1.9 |
+| JSON reading and writing, for client configuration and MCP messages | `cargobay-codec` 0.1, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and it reads all of RFC 8259; the wrapper refuses repeated keys. `lunaferra-json` 0.1.0 holds no code | Decided, M1.9; wrapper planned, M4.1 |
 | JSON reading in `xtask`, for the output of `cargo metadata` | Write here, in `xtask/src/json.rs`: M1.9 can't add a crate before `cargo xtask deps` exists to check it. M4.1's reader replaces it | Decided, M1.5 |
-| TOML reading and writing, for `.codex/config.toml` | Evaluate `lunaferra-toml` 0.1.0 and `cargobay-codec` 0.1.0; otherwise write in `src/formats/` | To evaluate, M1.9 |
+| TOML reading and writing, for `.codex/config.toml` | `cargobay-codec` 0.1, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and its `Document` edits a file without touching the rest; the wrapper removes and replaces tables by their spans. `lunaferra-toml` 0.1.0 holds no code | Decided, M1.9; wrapper planned, M4.1 |
 | YAML front matter in Doctrina's files | Write here: only the subset Doctrina uses (scalars and lists of strings), read by `xtask` | Planned, M2.1 |
 | The sections of a Markdown rule | Write here: split a rule at its `## Project details` heading | Planned, M3.1 |
-| `.tar.gz` and `.zip` archives in `xtask` | Evaluate `cargobay-codec` 0.1.0 (DEFLATE and ZIP); otherwise the runners' `tar` and stored, uncompressed ZIP written here | To evaluate, M1.9 and M5.2 |
+| `.tar.gz` and `.zip` archives in `xtask` | The runners' `tar` (Platform) and a stored, uncompressed ZIP written here: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, which are Cargobay's tasks M10.7 and M10.2 ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | Decided, M1.9; planned, M5.2 |
 | Debian packages and the apt repository's index | Evaluate `dpkg-deb` (Platform) against writing the `ar` and `tar` files here; GnuPG (Platform) signs the index | To evaluate, M6.5 |
 | SHA-256 checksums | The runner's `sha256sum` (Platform); never written here, because hashing is cryptography | Decided, [ADR-0012](adr/0012-first-party-release-and-check-tooling.md) |
 | Telling whether a file changed since it was installed | A 64-bit FNV-1a hash written here, used only to detect edits and never for security | Planned, M2.7 |
@@ -41,18 +41,17 @@ result here.
 | Signing and provenance | GitHub artifact attestations (Platform) | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |
 | Container base image | None: `FROM scratch` | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |
 
-The maintainer's candidate crates, as crates.io showed them on 2026-12-03: `jabbott-iii` is the
-only owner of each, each has no dependencies, and each names a repository under
-`github.com/jabbott-iii`.
+The maintainer's candidate crates, as task M1.9 checked them on 2026-12-04 against crates.io's
+API, the published source on docs.rs, and the repositories
+([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md) has the details). crates.io lists
+`jabbott-iii` as the only owner of each, with no team, and each published crate came from the
+commit that its repository's `v0.1.0` tag points to.
 
-| Crate | Version | License | MSRV | What it offers |
-| --- | --- | --- | --- | --- |
-| `lunaferra-json` | 0.1.0 | MIT | 1.100 | JSON values, a parser, and a writer |
-| `lunaferra-toml` | 0.1.0 | MIT | 1.100 | TOML values, a parser, a writer, and documents that keep their comments |
-| `cargobay-codec` | 0.1.0 | Apache-2.0 | none declared | JSON and JSONC, TOML, a YAML subset, DEFLATE, ZIP, and more |
-
-Task M1.9 checks each against what Agenticforge needs: the API, the MSRV, the license, the size it
-adds, and how its owner's release plans fit Agenticforge's.
+| Crate | Version | License | MSRV | Dependencies | What it offers | Decision |
+| --- | --- | --- | --- | --- | --- | --- |
+| `lunaferra-json` | 0.1.0 | MIT | 1.100 | none | No code: the version reserves the name | Not adopted |
+| `lunaferra-toml` | 0.1.0 | MIT | 1.100 | none | No code: the version reserves the name | Not adopted |
+| `cargobay-codec` | 0.1.0 | Apache-2.0, with a `NOTICE` file | none declared; Cargobay pins Rust 1.100.0 | none, besides a dev dependency for its own tests | JSON and JSONC, TOML 1.1 with an editable document, and QOI images | Adopted for JSON and TOML, the user's choice on 2026-12-04; on `cargo xtask deps`'s first-party list |
 
 ## Updates
 

@@ -33,7 +33,7 @@ package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 
 | Module (planned) | What it does | May use | Task |
 | --- | --- | --- | --- |
-| `src/formats/` | JSON and TOML readers and writers, the YAML front matter subset, and the sections of a Markdown rule | nothing | M1.9, M4.1 |
+| `src/formats/` | JSON and TOML readers and writers, the YAML front matter subset, and the sections of a Markdown rule | no module; it wraps the `cargobay-codec` crate ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | M1.9, M4.1 |
 | `src/catalog/` | Entry types, numbers, and the generated index of embedded content | `formats` | M2.2, M4.3 |
 | `src/mcp/` | The MCP runtime: JSON-RPC over stdio, protocol versions, and the tool registry | `formats` | M4.2 |
 | `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated index | `catalog`, `mcp`, `formats` | M4.3 |

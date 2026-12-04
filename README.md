@@ -15,7 +15,8 @@ Task M1.2 brought the rules and skills this repository follows in line with Doct
 created the `agenticforge` package, which builds but has no commands yet, and task M1.4 licensed
 it under the Apache License 2.0 only. Task M1.5 added `cargo xtask deps`, the check that keeps
 third-party code out, and task M1.6 added `cargo xtask links`, the check of the links in the
-Markdown files. The next task, M1.7, will run the checks in CI on Linux, macOS, and Windows.
+Markdown files. Task M1.9 chose the maintainer's `cargobay-codec` crate to read and write JSON
+and TOML. The next task, M1.7, will run the checks in CI on Linux, macOS, and Windows.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md) lists every
 task and what is done.
 
