@@ -58,10 +58,11 @@ so they can fill them in.
 - **Status locations:** the `**Status:**` line at the top of `docs/roadmap.md` and its task ticks;
   the `**Status:**` line at the top of `docs/05-release.md`; and the `## Status` section of
   `README.md`, which is also the crates.io page of the `agenticforge` package.
-- **Checked documents:** none yet. Task M1.6 adds the check that the root `README.md` uses only
-  absolute links and that every relative Markdown link resolves, and task M2.3 adds the check of
-  `docs/cli.md` against the command tree and the exit codes. `cargo test --workspace --locked`
-  will run both.
+- **Checked documents:** every Markdown file in the repository, which `cargo xtask links` (task
+  M1.6) checks: each relative link and anchor resolves, and the root `README.md` uses only
+  absolute links. The test `every_link_in_this_repository_resolves` runs the same check, so
+  `cargo test --workspace --locked` fails on a broken link too. Task M2.3 adds the check of
+  `docs/cli.md` against the command tree and the exit codes.
 - **Agent guide:** `AGENTS.md`, which `CLAUDE.md` imports.
 - **Update map:** "Documentation" in `AGENTS.md`. `CONTRIBUTING.md` joins it once task M1.8
   rewrites it for Agenticforge.

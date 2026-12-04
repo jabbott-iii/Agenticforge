@@ -36,22 +36,10 @@ use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
-use std::process::{Command, ExitStatus};
+use std::process::Command;
 
 use crate::json;
-
-/// Where a problem is: a file, relative to the repository root, and a line in it, from 1.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Location {
-    pub(crate) file: String,
-    pub(crate) line: usize,
-}
-
-impl fmt::Display for Location {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}", self.file, self.line)
-    }
-}
+use crate::repo::{self, CommandError, Location};
 
 /// Something that `.claude/rules/dependencies.md` doesn't allow, or that `deps` can't read and so
 /// can't show is allowed.
@@ -155,19 +143,8 @@ pub(crate) struct Report {
 /// Why `deps` couldn't finish its checks.
 #[derive(Debug)]
 pub(crate) enum Error {
-    /// A command couldn't start.
-    Spawn {
-        command: &'static str,
-        source: io::Error,
-    },
-    /// A command exited with an error.
-    Failed {
-        command: &'static str,
-        status: ExitStatus,
-        stderr: String,
-    },
-    /// A command printed text that isn't UTF-8.
-    NotUtf8 { command: &'static str },
+    /// `cargo metadata` or `git ls-files` gave no output to use.
+    Command(CommandError),
     /// The output of `cargo metadata` isn't valid JSON.
     Json(json::Error),
     /// The output of `cargo metadata` lacks a field that `deps` reads, or has it with another type.
@@ -179,13 +156,7 @@ pub(crate) enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Spawn { command, .. } => write!(f, "couldn't run `{command}`"),
-            Error::Failed {
-                command,
-                status,
-                stderr,
-            } => write!(f, "`{command}` failed ({status}): {stderr}"),
-            Error::NotUtf8 { command } => write!(f, "`{command}` printed text that isn't UTF-8"),
+            Error::Command(error) => error.fmt(f),
             Error::Json(_) => write!(f, "couldn't read the output of `cargo metadata`"),
             Error::MetadataShape(field) => write!(
                 f,
@@ -199,10 +170,18 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::Spawn { source, .. } | Error::Read { source, .. } => Some(source),
+            // `Command` shows the command's error as its own, so its cause comes next.
+            Error::Command(error) => error.source(),
+            Error::Read { source, .. } => Some(source),
             Error::Json(source) => Some(source),
-            Error::Failed { .. } | Error::NotUtf8 { .. } | Error::MetadataShape(_) => None,
+            Error::MetadataShape(_) => None,
         }
+    }
+}
+
+impl From<CommandError> for Error {
+    fn from(error: CommandError) -> Self {
+        Error::Command(error)
     }
 }
 
@@ -215,9 +194,7 @@ impl From<json::Error> for Error {
 /// Runs every check on this repository, writes the result, and returns the exit code: 0 when
 /// nothing is wrong, and 1 when there is a problem or a check couldn't run.
 pub(crate) fn run(stdout: &mut impl Write, stderr: &mut impl Write) -> u8 {
-    // `xtask` is a folder of the repository root, so this is the root wherever cargo runs from.
-    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/.."));
-    finish(check_repository(root), stdout, stderr)
+    finish(check_repository(repo::root()), stdout, stderr)
 }
 
 /// Writes the outcome of a run, and returns its exit code.
@@ -245,14 +222,7 @@ fn finish(result: Result<Report, Error>, stdout: &mut impl Write, stderr: &mut i
             1
         }
         Err(error) => {
-            let mut message = error.to_string();
-            let mut source = std::error::Error::source(&error);
-            while let Some(cause) = source {
-                message.push_str(": ");
-                message.push_str(&cause.to_string());
-                source = cause.source();
-            }
-            let _ = writeln!(stderr, "cargo xtask deps: {message}");
+            let _ = writeln!(stderr, "cargo xtask deps: {}", repo::describe(&error));
             1
         }
     }
@@ -274,39 +244,13 @@ fn check_repository(root: &Path) -> Result<Report, Error> {
             "--manifest-path",
         ])
         .arg(root.join("Cargo.toml"));
-    let metadata = json::parse(&output("cargo metadata", &mut metadata)?)?;
+    let metadata = json::parse(&repo::output("cargo metadata", &mut metadata)?)?;
     packages::check(&metadata, packages::FIRST_PARTY_CRATES, &mut report)?;
 
-    let mut list = Command::new("git");
-    list.arg("-C").arg(root).args([
-        "ls-files",
-        "-z",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-    ]);
-    let files = output("git ls-files", &mut list)?;
-    let files: Vec<&str> = files.split('\0').filter(|file| !file.is_empty()).collect();
+    let files = repo::list_files(root)?;
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
     check_files(root, &files, &mut report)?;
     Ok(report)
-}
-
-/// Runs `command` and returns what it printed on standard output.
-fn output(name: &'static str, command: &mut Command) -> Result<String, Error> {
-    let output = command.output().map_err(|source| Error::Spawn {
-        command: name,
-        source,
-    })?;
-    if !output.status.success() {
-        return Err(Error::Failed {
-            command: name,
-            status: output.status,
-            stderr: String::from_utf8_lossy(&output.stderr)
-                .trim_end()
-                .to_owned(),
-        });
-    }
-    String::from_utf8(output.stdout).map_err(|_| Error::NotUtf8 { command: name })
 }
 
 /// Checks the workflows and Dockerfiles among `files`, paths relative to `root` with `/` between
@@ -363,38 +307,9 @@ fn read(root: &Path, file: &str, report: &mut Report) -> Result<Option<String>, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use crate::repo::TempDir;
 
     const HASH: &str = "3d3c42e5aac5ba805825da76410c181273ba90b1";
-
-    /// A temporary folder for one test, removed when the test ends.
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new(test: &str) -> TempDir {
-            let path = std::env::temp_dir().join(format!(
-                "agenticforge-xtask-deps-{test}-{}",
-                std::process::id()
-            ));
-            // A folder left by an earlier run that crashed would make this test read stale files.
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).unwrap();
-            TempDir(path)
-        }
-
-        fn write(&self, file: &str, text: &str) {
-            let path = self.0.join(file);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, text).unwrap();
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            // Best effort: a folder left in the temporary directory harms nothing.
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
 
     fn location(file: &str, line: usize) -> Location {
         Location {
@@ -592,42 +507,6 @@ mod tests {
     }
 
     #[test]
-    fn reports_a_command_that_cannot_start() {
-        let mut command = Command::new("agenticforge-xtask-no-such-program");
-        let error = output("no such program", &mut command).unwrap_err();
-        assert!(
-            matches!(&error, Error::Spawn { command: "no such program", source }
-                if source.kind() == io::ErrorKind::NotFound),
-            "{error:?}"
-        );
-    }
-
-    #[test]
-    fn reports_a_command_that_fails() {
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let mut command = Command::new(cargo);
-        command.arg("agenticforge-xtask-no-such-subcommand");
-        let error = output("cargo", &mut command).unwrap_err();
-        let Error::Failed {
-            command: "cargo",
-            status,
-            stderr,
-        } = &error
-        else {
-            panic!("expected `Error::Failed` from cargo, got {error:?}");
-        };
-        // Cargo's wording isn't this repository's to fix, so the test checks only that the
-        // message names the subcommand, with the trailing newline trimmed.
-        assert!(!status.success());
-        assert!(stderr.contains("agenticforge-xtask-no-such-subcommand"));
-        assert_eq!(stderr.trim_end(), stderr);
-        assert_eq!(
-            error.to_string(),
-            format!("`cargo` failed ({status}): {stderr}")
-        );
-    }
-
-    #[test]
     fn describes_each_problem() {
         let at = || location(".github/workflows/ci.yml", 7);
         let cases = [
@@ -705,16 +584,16 @@ mod tests {
         let io_error = || io::Error::new(io::ErrorKind::PermissionDenied, "denied");
         let cases = [
             (
-                Error::Spawn {
+                Error::Command(CommandError::Spawn {
                     command: "git ls-files",
                     source: io_error(),
-                },
+                }),
                 "couldn't run `git ls-files`",
             ),
             (
-                Error::NotUtf8 {
+                Error::Command(CommandError::NotUtf8 {
                     command: "git ls-files",
-                },
+                }),
                 "`git ls-files` printed text that isn't UTF-8",
             ),
             (
@@ -731,7 +610,10 @@ mod tests {
         ];
         for (error, message) in cases {
             assert_eq!(error.to_string(), message);
-            let has_source = !matches!(error, Error::NotUtf8 { .. } | Error::MetadataShape(_));
+            let has_source = !matches!(
+                error,
+                Error::Command(CommandError::NotUtf8 { .. }) | Error::MetadataShape(_)
+            );
             assert_eq!(std::error::Error::source(&error).is_some(), has_source);
         }
     }

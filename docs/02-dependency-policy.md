@@ -36,7 +36,7 @@ result here.
 | Snapshot tests | A helper written here, in `tests/common/` | Planned, M2.7 |
 | Property tests | A seeded generator written here, in `tests/common/` | Planned, M4.1 |
 | Coverage | The `llvm-tools` component of the Rust toolchain (Platform) | Planned, M1.10 |
-| Dependency, link, and release checks | `xtask` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)) | Planned, M1.5, M1.6, M5.1 |
+| Dependency, link, and release checks | `xtask` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)) | Built for dependencies (M1.5) and links (M1.6); planned for releases, M5.1 |
 | Versions and the changelog | `cargo xtask release prepare` | Planned, M5.6 |
 | Signing and provenance | GitHub artifact attestations (Platform) | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |
 | Container base image | None: `FROM scratch` | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |

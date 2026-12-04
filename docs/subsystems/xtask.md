@@ -20,7 +20,7 @@ listed in ADR-0012.
 | Command | What it does | Task |
 | --- | --- | --- |
 | `deps` | Checks the package tree, the workflows' actions, and the base images against `dependencies.md` | M1.5 |
-| `links` | Checks every relative link and anchor in tracked Markdown files, and that the root `README.md` uses only absolute links to this repository that resolve | M1.6 |
+| `links` | Checks every relative link and anchor in the repository's Markdown files, and that the root `README.md` uses only absolute links to this repository that resolve | M1.6 |
 | `coverage` | Measures line and branch coverage with the toolchain's `llvm-tools` and prints a report | M1.10 |
 | `sync-doctrina --from <checkout>`, `--check` | Copies Doctrina into `catalog/doctrina/`, or checks the copy ([`catalog.md`](catalog.md)) | M2.1 |
 | `catalog`, `--check` | Assigns numbers and writes the generated index ([`catalog.md`](catalog.md)) | M2.2 |
@@ -101,11 +101,68 @@ It can't tell:
 
 ## `links`
 
-Planned in M1.6. Offline only: it never fetches a URL. For every Markdown file Git tracks, every
-relative link must name a file that exists, and every `#anchor` a heading in it, using GitHub's
-rules for heading anchors. In the root `README.md`, which crates.io and the release archives show
-without the rest of the repository, every link to this repository must be absolute
-(`https://github.com/jabbott-iii/Agenticforge/blob/main/…`) and name a file that exists.
+Built in M1.6 as described here, in `xtask/src/links/`. It works offline: it never fetches a URL.
+It reads the same files as `deps` (see "Which files it reads" above), and checks every Markdown
+file among them, a file whose name ends in `.md` in any case. It reports every problem it finds,
+each with its file and line, and exits with code 1 if there is any, or if a file can't be read or
+a Markdown file isn't UTF-8. It exits with code 0 when nothing is wrong, and with code 2 when the
+command line has anything after `links`.
+
+- **Relative links:** each one must name a file or a folder in the repository: one of the files
+  it reads that is present, or a folder that holds one. A path starts in the folder of the file
+  that holds the link, or at the repository root when it starts with `/`, as GitHub resolves
+  them. A path that ends with `/` must name a folder. A `..` that leads above the root fails:
+  GitHub would resolve it to another branch or repository, which `links` can't check offline. The
+  path is percent-decoded first, and a query (`?…`) is ignored.
+- **Absolute links to this repository:** each link to
+  `https://github.com/jabbott-iii/Agenticforge/blob/main/<path>` or `…/tree/main/<path>`, with
+  the scheme, host, owner, and name in any case, must name a file or folder in the same way, with
+  `<path>` starting at the root. Other links to GitHub, such as issues or another branch, and
+  links to other sites, aren't checked.
+- **Anchors:** in a link to a Markdown file, a `#anchor` must be the anchor of one of its headings,
+  as GitHub makes them (GH-ANCHORS in `docs/specs.md`), compared exactly after percent-decoding.
+  A fragment on a link to a folder or to another kind of file, such as `#L10` on a source file,
+  isn't checked.
+- **The root `README.md`:** crates.io and the release archives show it without the rest of the
+  repository, so it may hold no relative links at all, not even `#anchor`. Each link to a file
+  here is absolute, and is checked as above.
+- **The placeholder:** a link whose whole destination is `…` is a placeholder in an example, such
+  as `[v1.2.0 release notes](…)` in `.claude/rules/writing.md`, and isn't checked (the
+  maintainer's choice on 2026-12-04). That rule's text comes from Doctrina, so it can't change
+  here, and `catalog/doctrina/` will carry the same line (M2.1).
+- **Symbolic links:** a Markdown file that is a symbolic link fails, and `links` doesn't follow it.
+  A link to one counts as a link to a file, with its anchor unchecked.
+
+### What it reads in Markdown
+
+`xtask/src/links/markdown.rs` reads the parts of GitHub Flavored Markdown (GFM in
+`docs/specs.md`) that decide what is a link: code spans and fenced code blocks, which hold no
+links; backslash escapes; inline links and images, `[text](destination "title")`; link reference
+definitions, `[label]: destination`; autolinks, `<https://…>`; the extended autolinks that start
+with `http://` or `https://`; and the `href` and `src` attributes of HTML tags. It skips YAML front
+matter at the start of a file, and HTML comments.
+
+It reads lines, not a document tree, so it approximates the rest of GFM. Each approximation reads
+more text as links, never less, so a mistake shows up as a reported problem instead of a link
+that goes unchecked:
+
+- A code fence opens and closes at any indentation, so fences inside list items work. A fence
+  that never closes fails, because one that GitHub would end with its list item would otherwise
+  hide the rest of the file.
+- Text indented four spaces is read as prose, not as an indented code block. Write code in
+  fenced blocks, as `.claude/rules/writing.md` asks.
+- Link syntax inside a raw HTML block, a block quote, or an HTML comment that spans blank lines is
+  read as a link.
+- A link reference definition whose destination is on the next line fails, because `links` reads
+  one line at a time.
+- Only ATX headings (`## Title`) get anchors. Setext headings (a line underlined with `=` or `-`)
+  don't, so a link to one fails; neither this repository nor Doctrina uses them.
+- Custom anchors, made with an HTML tag such as `<a name="intro">`, aren't read, so a link to one
+  fails; neither repository uses them.
+- Entity references, such as `&amp;`, aren't decoded, in a destination or in a heading.
+
+On 2026-12-04, the anchors it made for the 210 Markdown files with headings in this repository and
+in Doctrina matched the 2,626 anchors that GitHub rendered for them, file by file.
 
 ## Invariants
 
@@ -119,5 +176,5 @@ without the rest of the repository, every link to this repository must be absolu
 | Invariant | Test |
 | --- | --- |
 | 1 | unit tests beside the code in `xtask/src/deps/` and `xtask/src/json.rs`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5) |
-| 2 | unit tests on fixture Markdown with broken links and anchors, and with relative links in a README (M1.6) |
+| 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
 | 3 | each command's tests run its `--check` mode on a clean and a changed fixture (M2.1, M2.2) |

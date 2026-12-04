@@ -1,11 +1,11 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 to M1.5 are ticked: Grimoire's code and files are gone,
+**Status:** milestone M1 under way. M1.1 to M1.6 are ticked: Grimoire's code and files are gone,
 the rules and skills this repository follows match Doctrina, the `agenticforge` package and
 `xtask` build and pass the format, lint, test, and API docs checks, both are licensed under the
-Apache License 2.0 only, and `cargo xtask deps` checks the packages, the workflows' actions, and
-the base images against the dependency policy. None of Agenticforge's features is built. The next
-task is M1.6. (2026-12-04)
+Apache License 2.0 only, `cargo xtask deps` checks the packages, the workflows' actions, and the
+base images against the dependency policy, and `cargo xtask links` checks the links and anchors in
+the Markdown files. None of Agenticforge's features is built. The next task is M1.7. (2026-12-04)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -198,7 +198,27 @@ the checks that keep it that way.
     line other than `scratch`, and a `.gitmodules` file.
   - Verify: `cargo xtask deps` (expect exit 0); `cargo test -p xtask --locked deps` (expect pass)
 
-- [ ] **M1.6 — xtask: `cargo xtask links`, the offline link check**
+- [x] **M1.6 — xtask: `cargo xtask links`, the offline link check**
+  - Note: on 2026-12-04 the maintainer made two choices that let `links` pass on the repository.
+    The 25 links in `CONTRIBUTING.md` to Grimoire's deleted files became plain text or code, and
+    M1.8 still rewrites the file. A link whose whole destination is `…`, such as the example in
+    `.claude/rules/writing.md`, is a placeholder that `links` skips.
+  - Note: GitHub's documentation gives only basic rules for heading anchors, so on 2026-12-04 the
+    anchors `links` made were compared with the ones GitHub rendered for the 210 Markdown files
+    with headings in this repository and Doctrina: all 2,626 matched. In `docs/specs.md`, GFM is
+    verified and GH-ANCHORS is partial; `docs/subsystems/xtask.md` lists where the Markdown reader
+    approximates GFM, each time toward reading more links.
+  - Note: `xtask/src/repo.rs` now holds what `deps` and `links` share: the repository root, the
+    file list from `git ls-files`, running a command, and where a problem is. `deps` moved to it
+    with its behavior and messages unchanged, and its two tests of running a command moved with
+    the code.
+  - Note: on 2026-12-04 with Rust 1.100.0 on Linux, `cargo xtask links` printed "passed; checked
+    Markdown files: 70, links within the repository: 206" and exited 0, and
+    `cargo test -p xtask --locked links` passed 53 tests (116 in `xtask`). In a scratch copy of
+    the working tree with a relative link in the root `README.md`, a link to a missing file, and a
+    link to a missing anchor, it named all three and exited 1. The test
+    `every_link_in_this_repository_resolves` runs the same check, so `cargo test` fails on a
+    broken link too.
   - Depends: M1.3
   - Do: build `links` as `docs/subsystems/xtask.md`, "`links`", describes, and list it under
     **Checked documents** in `.claude/rules/roadmap-and-docs.md`.
@@ -230,6 +250,8 @@ the checks that keep it that way.
     every job (read the run's summary in the **Actions** tab)
 
 - [ ] **M1.8 — docs: community files for Agenticforge**
+  - Note (from M1.6): `CONTRIBUTING.md`'s links to Grimoire's deleted files are now plain text or
+    code, so `cargo xtask links` passes, but the text still describes Grimoire.
   - Depends: M1.7
   - Do:
     - Rewrite `CONTRIBUTING.md`, with a "Changing the code" section that joins the **Update map**,
@@ -284,6 +306,11 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Note (from M1.4): the root has no `NOTICE`, the maintainer's choice on 2026-12-03, because
     nothing third party was included yet. Once the Doctrina copy lands, ask whether a `NOTICE`
     lists it beside `catalog/doctrina/LICENSE`.
+  - Note (from M1.6): `cargo xtask links` checks every Markdown file in `catalog/doctrina/` too.
+    At `d115223`, Doctrina's `README.md` links to `site/assets/img/banner.png`, in an `img` tag,
+    and to `.github/workflows/website.yml`, which the copy won't hold, so the sync must leave out
+    or rewrite those links, or the check fails. The `…` placeholder in `writing.md` already
+    passes.
   - Depends: M1.7
   - Do: check DOCTRINA in `docs/specs.md`, then build `sync-doctrina` and the YAML front matter
     reader as `docs/subsystems/catalog.md`, "The Doctrina copy", and

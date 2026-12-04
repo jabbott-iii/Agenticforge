@@ -32,6 +32,8 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | JSONRPC | JSON-RPC 2.0 | | https://www.jsonrpc.org/specification | UNVERIFIED | M4.2 |
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
 | TOML | TOML | | https://toml.io/en/ | UNVERIFIED | M4.1 |
+| GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
+| GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-03 | M1.5, M1.9 |
 | CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
 | LLVM-COV | Rust's instrumentation-based coverage and the `llvm-tools` component | | https://doc.rust-lang.org/rustc/instrument-coverage.html | UNVERIFIED | M1.10 |
@@ -263,6 +265,81 @@ Verified.
 `xtask`'s reader accepts the grammar and nothing more. It rejects what the RFC leaves
 unpredictable, a repeated name and an unpaired surrogate, and a byte order mark, which the RFC
 lets a parser ignore. Its depth limit is 128.
+
+## Markdown
+
+### GFM: GitHub Flavored Markdown
+
+Read on 2026-12-04 from the source of the specification, `test/spec.txt` in
+https://github.com/github/cmark-gfm at commit `828322d1ee4facdab56f0d3edccb13e9af90dcd2`
+(2023-03-25), whose front matter says version 0.29-gfm, dated 2019-04-06; the rendered copy is
+https://github.github.com/gfm/. `cargo xtask links` (M1.6) reads Markdown by these rules,
+approximating the rest as "What it reads in Markdown" in `docs/subsystems/xtask.md` says. Status:
+Verified for the facts below.
+
+- **Code spans:** a backtick string is "one or more backtick characters" not next to another
+  backtick, and a code span "ends with a backtick string of equal length". Line endings in it
+  become spaces, and when its content both begins and ends with a space, but isn't only spaces,
+  one space is removed from each end. Code spans, autolinks, and raw HTML tags "bind more
+  tightly than the brackets in link text".
+- **Fenced code blocks:** a fence is at least three backticks or three tildes; the closing fence
+  uses the same character and is at least as long. An unclosed fence runs to the end of the
+  document or of the container that holds it.
+- **Backslash escapes:** a backslash before any ASCII punctuation character makes it literal.
+- **Link destinations:** either `<…>`, with no line break and no unescaped `<` or `>`, or "a
+  nonempty sequence of characters that does not start with `<`", with no ASCII space or control
+  character, and parentheses "only if (a) they are backslash-escaped or (b) they are part of a
+  balanced pair". A title follows after whitespace, in `"…"`, `'…'`, or `(…)`; it may span lines
+  but not a blank line.
+- **Inline links:** link text in brackets, then `(`, optional whitespace, an optional destination,
+  an optional title, optional whitespace, and `)`. "Links may not contain other links, at any
+  level of nesting." An image is `!` followed by a link; its text may hold a link.
+- **Link reference definitions:** `[label]:`, up to three spaces of indentation, then a
+  destination and an optional title. One can't interrupt a paragraph, and its destination may be
+  on the next line.
+- **Autolinks:** `<`, an absolute URI, and `>`. A scheme is 2–32 characters: an ASCII letter,
+  then ASCII letters, digits, `+`, `.`, or `-`. After the scheme's colon, the URI has no
+  whitespace, control characters, `<`, or `>`.
+- **Extended autolinks:** an `http://`, `https://`, `ftp://`, or `www.` link without brackets,
+  recognized "at the beginning of a line, after whitespace, or any of the delimiting characters
+  `*`, `_`, `~`, and `(`". Trailing `?`, `!`, `.`, `,`, `:`, `*`, `_`, and `~` aren't part of it; a
+  trailing `)` is left out while the link has more closing parentheses than opening ones; and a
+  trailing `;` that ends an entity reference, such as `&hl;`, is left out with the entity.
+- **Raw HTML:** an open tag has attributes, each a name and an optional value, unquoted, in
+  single quotes, or in double quotes. An HTML comment "consists of `<!-->`, `<!--->`, or `<!--`,
+  a string of characters not including the string `-->`, and `-->`".
+- **ATX headings:** one to six `#` characters after up to three spaces of indentation, then a
+  space or the end of the line; the Tabs section treats a tab as spaces there, and its example
+  `#→Foo` is a heading. A closing run of `#` characters after a space is removed. An ATX
+  heading can interrupt a paragraph.
+
+### GH-ANCHORS: GitHub's heading anchors and relative links
+
+Read on 2026-12-04 from "Basic writing and formatting syntax" in GitHub's documentation, which
+shows no version or date, and checked against the anchors GitHub rendered that day for 210
+Markdown files with headings: 2,626 anchors, from this repository and Doctrina, fetched as HTML
+through the REST API's contents endpoint. `cargo xtask links` (M1.6) relies on it. Status:
+Partial, because of the points marked UNVERIFIED.
+
+- **Anchors:** the page gives "basic rules": "Letters are converted to lower-case"; "Spaces are
+  replaced by hyphens"; "Any other whitespace or punctuation characters are removed"; leading and
+  trailing whitespace is removed; markup is removed, "leaving only the contents"; and an anchor
+  identical to an earlier one in the same document gets "a hyphen and an auto-incrementing
+  integer".
+- **What the rendered anchors showed:** every one of the 2,626 matched a slug that keeps only
+  letters, digits, `_`, and `-`, with each space turned into `-`: GitHub kept `_`, which is
+  punctuation, and removed symbols such as `★`, which aren't. A heading's code span keeps its
+  code, and a link keeps its text.
+- **UNVERIFIED:** whether letters outside ASCII become lowercase (the page's own example keeps a
+  capital Θ in its anchor), whether marks such as combining accents are kept, and which number a
+  heading gets when the numbered anchor is already taken.
+- **Custom anchors:** an HTML `<a name="…">` tag makes an anchor too. `links` doesn't read them,
+  and neither this repository nor Doctrina uses one.
+- **Relative links:** "The path of the link will be relative to the current file. Links starting
+  with `/` will be relative to the repository root", and `./` and `../` work. GitHub resolves
+  them on the branch being viewed. Its table of image paths uses a `..` above the root to reach
+  another branch or repository, such as `/../main/assets/images/electrocat.png`, which `links`
+  can't check offline and fails. The page also says link text "should be on a single line".
 
 ## Registries, runners, and channels
 
