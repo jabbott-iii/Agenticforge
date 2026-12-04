@@ -35,8 +35,10 @@ so they can fill them in. Until **Git access** is filled in, treat it as "read-o
   and its entry in `docs/cli.md`; the package's behavior and its crate docs and the root
   `README.md`; code written against an external format and that format's entry in
   `docs/specs.md`; a change to how files are planned, written, updated, or removed and its test in
-  `tests/cli.rs` (task M2.7); a manifest and `Cargo.lock`; and a changed action pin and the record
-  that `cargo xtask deps` checks it against (task M1.5).
+  `tests/cli.rs` (task M2.7); a manifest and `Cargo.lock`; a changed action pin and the record
+  that `cargo xtask deps` checks it against (task M1.5); and a new Rust or TOML file, or a new
+  workflow in `.github/workflows/`, and the Apache-2.0 header that the files of its kind carry
+  (task M1.4; the maintainer's choice on 2026-12-03).
 - **Task IDs:** `M<milestone>.<task>` from `docs/roadmap.md`, such as `M2.4`. Name the task in the
   body or a trailer (`Refs: M2.4`) when a commit does one.
 - **Breaking changes:** a break in the public API that "The public API" in `docs/05-release.md`
