@@ -12,8 +12,9 @@ Early development. None of Agenticforge's features is built, and nothing is rele
 M1.1 removed the code of Grimoire, the project this repository held before
 ([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
 Task M1.2 brought the rules and skills this repository follows in line with Doctrina. Task M1.3
-created the `agenticforge` package, which builds but has no commands yet, and the next task,
-M1.4, will license it under the Apache License 2.0 only.
+created the `agenticforge` package, which builds but has no commands yet, and task M1.4 licensed
+it under the Apache License 2.0 only. The next task, M1.5, will add `cargo xtask deps`, the
+check that keeps third-party code out.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md) lists every
 task and what is done.
 
@@ -74,7 +75,8 @@ Linux, macOS, and Windows on x86-64 and ARM64, with checksums and attestations
 
 ## License
 
-Agenticforge will be licensed under the Apache License, Version 2.0, only
+Agenticforge is licensed under the
+[Apache License, Version 2.0](https://github.com/jabbott-iii/Agenticforge/blob/main/LICENSE),
+only
 ([ADR-0003](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0003-apache-2-license.md)).
-Task M1.4 replaces the two license files the repository holds today. The copy of Doctrina that
-Agenticforge carries keeps Doctrina's own MIT License.
+The copy of Doctrina that Agenticforge will carry (task M2.1) keeps Doctrina's own MIT License.

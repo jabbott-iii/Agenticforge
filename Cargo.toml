@@ -1,3 +1,18 @@
+# Copyright 2026 Joseph Anthony Abbott III
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
 [workspace]
 resolver = "3"
 # The root package, `agenticforge`, is a member too: this file is both the workspace and the
@@ -6,6 +21,8 @@ members = ["xtask"]
 
 [workspace.package]
 edition = "2024"
+# Apache-2.0 only (ADR-0003). The Doctrina copy in catalog/ keeps its own MIT License.
+license = "Apache-2.0"
 # The minimum supported Rust version (MSRV), the maintainer's choice on 2026-12-03. Raising it is a
 # breaking change while Agenticforge is 0.x (docs/05-release.md, "Versioning").
 rust-version = "1.100"
@@ -39,9 +56,10 @@ name = "agenticforge"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 # Only these files go into the published crate, so docs/, .github/, and xtask/ stay out
 # (ADR-0009). Cargo adds Cargo.toml and Cargo.lock itself.
-include = ["/src/**", "/README.md"]
+include = ["/src/**", "/README.md", "/LICENSE"]
 
 [lints]
 workspace = true

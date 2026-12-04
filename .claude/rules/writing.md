@@ -48,9 +48,8 @@ so they can fill them in.
   doc comments and crate docs. Markdown files have none, so preview them as rendered Markdown.
 - **Commit rule:** `commits.md` in this folder.
 - **Existing British spellings:** "report".
-- **Formal documents:** "none". The license files are standard texts that are never edited:
-  `LICENSE-APACHE` and `LICENSE-MIT` today, and the single `LICENSE` that task M1.4 leaves
-  (ADR-0003).
+- **Formal documents:** "none". The license file is a standard text that is never edited:
+  `LICENSE` at the root, with a byte-for-byte copy in `xtask/` (ADR-0003, Apache-2.0 only).
 
 ## English: spelling and word choice
 

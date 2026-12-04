@@ -1,9 +1,10 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 to M1.3 are ticked: Grimoire's code and files are gone,
-the rules and skills this repository follows match Doctrina, and the `agenticforge` package and
-`xtask` build and pass the format, lint, test, and API docs checks, with no commands yet. None of Agenticforge's features is
-built. The next task is M1.4. (2026-12-03)
+**Status:** milestone M1 under way. M1.1 to M1.4 are ticked: Grimoire's code and files are gone,
+the rules and skills this repository follows match Doctrina, the `agenticforge` package and
+`xtask` build and pass the format, lint, test, and API docs checks, with no commands yet, and
+both are licensed under the Apache License 2.0 only. None of Agenticforge's features is built.
+The next task is M1.5. (2026-12-03)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -130,11 +131,30 @@ the checks that keep it that way.
     `cargo tree --workspace --edges normal,build,dev --target all --prefix none` (expect only
     `agenticforge` and `xtask` lines)
 
-- [ ] **M1.4 — repo: license under the Apache License 2.0 only**
+- [x] **M1.4 — repo: license under the Apache License 2.0 only**
   - Note (from M1.3): neither manifest has a `license` field yet, and the root `Cargo.toml`'s
     `include` list names only `/src/**` and `/README.md`. Add `/LICENSE` to it, or the published
     crate carries no license file. A field in `[workspace.package]` must be inherited by at least
     one member, because the denied `unused_workspace_package_fields` lint fails otherwise.
+  - Note: on 2026-12-03 the maintainer answered the skill's questions. The copyright holder is
+    "Joseph Anthony Abbott III", and every holder of Agenticforge's code agrees to Apache-2.0
+    only. Each header is the appendix's full notice with an `SPDX-License-Identifier` line, dated
+    2026. Headers go in code, build, and CI files: the 3 Rust files, the 5 TOML files,
+    `codeql.yml`, and `dependabot.yml`. Markdown, `.gitignore`, `.gitattributes`, `CODEOWNERS`,
+    and the issue forms get none. There is no `NOTICE` yet, because there is no third-party code
+    (see the note on M2.1), and no REUSE.
+  - Note: `LICENSE` is apache.org's `LICENSE-2.0.txt` byte for byte (11,358 bytes, SHA-256
+    `cfc7749b…3d30`), with the appendix left as its template; Grimoire's `LICENSE-APACHE` had
+    filled it in. `xtask/LICENSE` is a copy, because the skill copies the license into every
+    crate. `license = "Apache-2.0"` is in `[workspace.package]`, both packages inherit it, and
+    the `include` list names `/LICENSE`. The license section of `CONTRIBUTING.md` now says
+    Apache-2.0, because its links pointed to the deleted files; M1.8 rewrites the rest.
+  - Note: on 2026-12-03 `ls LICENSE*` printed `LICENSE`, and the `grep` printed
+    `license = "Apache-2.0"` and two `license.workspace = true` lines. `/apply-apache-license
+    check` ran as the skill's step 9 checks: `LICENSE` matches apache.org's file, `xtask/LICENSE`
+    matches `LICENSE`, every file in scope has a header, the headers removed no line, the four
+    check commands exit 0, `cargo package --list` lists `LICENSE`, and the changed TOML and YAML
+    parse. Nothing was missing. The `NOTICE` and REUSE checks didn't apply.
   - Depends: M1.2, M1.3
   - Do: run `/apply-apache-license`: one `LICENSE` with the license's standard text, no
     `LICENSE-MIT` or `LICENSE-APACHE`, `license = "Apache-2.0"` in the manifests, and the license
@@ -233,6 +253,9 @@ reads `AGENTS.md` or Agent Skills can use them.
 - [ ] **M2.1 — xtask: `cargo xtask sync-doctrina`**
   - Note (from M1.3): add `/catalog/**` to the `include` list in the root `Cargo.toml`, so the
     published crate carries the Doctrina copy, as M5.5 checks.
+  - Note (from M1.4): the root has no `NOTICE`, the maintainer's choice on 2026-12-03, because
+    nothing third party was included yet. Once the Doctrina copy lands, ask whether a `NOTICE`
+    lists it beside `catalog/doctrina/LICENSE`.
   - Depends: M1.7
   - Do: check DOCTRINA in `docs/specs.md`, then build `sync-doctrina` and the YAML front matter
     reader as `docs/subsystems/catalog.md`, "The Doctrina copy", and

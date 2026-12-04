@@ -204,9 +204,9 @@ submit, so read it all and run the checks yourself.
 
 ## License
 
-Grimoire is licensed under `MIT OR Apache-2.0`: the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option. There is no contributor license agreement and no Developer Certificate of Origin (DCO) sign-off.
+Agenticforge is licensed under the [Apache License 2.0](LICENSE) only ([ADR-0003](docs/adr/0003-apache-2-license.md)). There is no contributor license agreement and no Developer Certificate of Origin (DCO) sign-off.
 
-When you submit a contribution, you license it under the same terms, `MIT OR Apache-2.0`, with no extra conditions. Section 5 of the Apache License 2.0 describes the same rule for that license. Submit only work that you have the right to license this way.
+When you submit a contribution, you license it under the same terms, `Apache-2.0`, with no extra conditions, as section 5 of the license says. Submit only work that you have the right to license this way.
 
 ## Code of conduct
 
