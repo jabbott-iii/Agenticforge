@@ -39,10 +39,9 @@ party, and until **Approved exceptions** is filled in, treat it as "none".
   - Each release channel's own tools, only where that channel needs them: Docker with buildx
     for the container image, `dpkg-deb` and GnuPG (`gpg`) for the apt repository, and `brew`,
     `scoop`, and `winget` to test their manifests.
-- **Manifests:** `Cargo.toml` and `Cargo.lock` at the root, `xtask/Cargo.toml`, the `uses:` lines
-  in `.github/workflows/`, the `FROM` lines in `Dockerfile`, and `.gitmodules`, which doesn't
-  exist yet. Until task M1.1 removes them, also Grimoire's `crates/*/Cargo.toml` and
-  `catalog/*/*/Cargo.toml`.
+- **Manifests:** `Cargo.toml` and `Cargo.lock` at the root and `xtask/Cargo.toml`, which task
+  M1.3 writes; the `uses:` lines in `.github/workflows/`; the `FROM` lines in `Dockerfile`, which
+  task M6.1 writes; and `.gitmodules`, which doesn't exist.
 - **Tree commands:** `cargo tree --workspace --edges normal,build,dev --target all --prefix none`,
   and `cargo xtask deps` once task M1.5 builds it.
 - **Approved exceptions:** `docs/02-dependency-policy.md`, which lists none (ADR-0002).

@@ -58,8 +58,8 @@ Task M1.7 writes `.github/workflows/ci.yml`. It runs every check above on every 
 every push to `main`: the tests on Linux, macOS, and Windows, and the other checks on Linux. Every
 action is pinned to a full commit hash and comes from the organizations that
 `dependencies.md`'s **Platform** names. The release dry run (task M5.3) builds all six targets on
-every pull request too. Until then, `.github/workflows/` still holds Grimoire's workflows, which
-fail and are removed in task M1.1.
+every pull request too. Until task M1.7, the only workflow is `codeql.yml`, CodeQL's scan of the
+workflows.
 
 ## Review checklists
 

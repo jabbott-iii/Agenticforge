@@ -28,16 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Every language in the repository. All four are analyzed without a build
-        # (`build-mode: none`), which is the only mode for the interpreted ones.
+        # The workflows are the only code in the repository until task M1.3 adds the
+        # Rust package; task M1.7 adds `rust` here. The workflows are analyzed without
+        # a build (`build-mode: none`).
         include:
           - language: actions
-            build-mode: none
-          - language: javascript-typescript
-            build-mode: none
-          - language: python
-            build-mode: none
-          - language: rust
             build-mode: none
     steps:
       - name: Check out
@@ -49,9 +44,8 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
-          # More security queries than the default suite, because the code reads
-          # untrusted input: a user's project, catalog directories, the embedded pack,
-          # MCP requests, and hook events (rust.md; CODEQL in docs/specs.md).
+          # More security queries than the default suite, because the workflows run
+          # with the repository's permissions.
           queries: security-extended
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3

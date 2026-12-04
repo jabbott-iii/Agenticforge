@@ -6,10 +6,9 @@ the ones a user types into the project in the current folder. It will also insta
 servers, which it carries as modules, into a project. MCP is the Model Context Protocol, which AI
 coding agents use to call tools that another program provides.
 
-Nothing of Agenticforge is built yet. Agenticforge replaces Grimoire in this repository
-([ADR-0001](docs/adr/0001-agenticforge-replaces-grimoire.md)). Grimoire's code stays until task
-M1.1 removes it, and its tests no longer compile, because they include documents that were
-deleted. Don't change Grimoire's code.
+Nothing of Agenticforge is built yet. Agenticforge replaces Grimoire, the project this repository
+held before ([ADR-0001](docs/adr/0001-agenticforge-replaces-grimoire.md)). Task M1.1 removed
+Grimoire's code and files, which remain readable in Git history.
 
 - [`docs/00-overview.md`](docs/00-overview.md) to [`docs/05-release.md`](docs/05-release.md) are
   the core documents: the overview, the architecture, the dependency policy, the platforms,
@@ -102,13 +101,13 @@ a copy for Codex in `.agents/skills/`.
 | `.github/workflows/` | CI, the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | Planned, M1.7, M3.4, and M5.3 |
 | `Dockerfile` | The container image, `FROM scratch` ([ADR-0011](docs/adr/0011-targets-and-channels.md)) | Planned, M6.1 |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | `README.md` written; the others rewritten in M1.8 |
-| `crates/`, `catalog/` (all of today's folders, `agents/` and `mcp-servers/` included), `xtask/`, `plugins/`, `.claude-plugin/`, `schemas/`, `packaging/`, `.github/scripts/`, `.github/requirements/`, `Dockerfile`, `.grype.yaml`, `deny.toml`, `release-plz.toml`, `Cargo.toml`, `Cargo.lock`, and Grimoire's workflows | Grimoire's code and files. Leave them unchanged. The paths that Agenticforge uses again, such as `Cargo.toml`, `xtask/`, and `catalog/agents/`, are written from scratch after M1.1 | Removed in M1.1 |
 
 ## Everyday commands
 
-None of these works yet. Until M1.1 removes Grimoire's crates and M1.3 creates the new package,
-`cargo test --workspace --locked --no-fail-fast` fails to compile Grimoire's tests: it exited with
-code 101 on 2026-12-03. Each comment names the task that makes the command work.
+None of these works yet. The repository has no `Cargo.toml` until task M1.3 creates the package,
+so Cargo stops before it builds anything: `cargo test --workspace --locked --no-fail-fast` exited
+with code 101 on 2026-12-03, because it couldn't find `Cargo.toml`. Each comment names the task
+that makes the command work.
 
 ```bash
 cargo fmt --all --check                                               # M1.3

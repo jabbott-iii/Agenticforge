@@ -29,9 +29,8 @@ so they can fill them in.
 
 - **Crates:** one package, `agenticforge`, at the repository root, built as a library and the
   `agenticforge` binary, and the unpublished `xtask` (ADR-0009, one published package). Task M1.3
-  creates both. Until task M1.1 removes them, Grimoire's crates still sit in `crates/` and
-  `catalog/`; don't change them. The layout table in `AGENTS.md` lists the planned modules, and
-  the crate docs in `src/lib.rs` will say where each fits.
+  creates both. The layout table in `AGENTS.md` lists the planned modules, and the crate docs in
+  `src/lib.rs` will say where each fits.
 - **Toolchain:** edition 2024; Rust 1.100.0, pinned in `rust-toolchain.toml`; and the MSRV, the
   workspace `rust-version`, which task M1.3 sets for the new package and task M1.7 checks in CI.
 - **Check commands:** `cargo fmt --all --check`,

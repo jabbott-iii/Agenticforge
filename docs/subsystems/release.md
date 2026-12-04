@@ -5,8 +5,7 @@ Releases, crates.io, Docker images on the GitHub Container Registry (GHCR), Home
 winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and channels). It is
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
-holds the policy: versions, the public API, and the checklist. Grimoire's release workflow and
-`packaging/` still exist until task M1.1 removes them; everything below is planned, in
+holds the policy: versions, the public API, and the checklist. Everything below is planned, in
 milestones M5 and M6.
 
 ## Why one build, many channels

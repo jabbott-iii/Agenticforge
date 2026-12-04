@@ -1,7 +1,7 @@
 # 05 — Release
 
-**Status:** nothing is released, and nothing of Agenticforge is built yet. Planning is done; the
-next task is M1.1 in `docs/roadmap.md`.
+**Status:** nothing is released, and nothing of Agenticforge is built yet. Milestone M1 is under
+way: task M1.1 removed Grimoire's code, and the next task is M1.2 in `docs/roadmap.md`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -104,6 +104,9 @@ in GitHub issues.
 These need the maintainer's accounts, and no workflow can do them:
 
 - Update the GitHub repository's description, which still describes Grimoire.
+- Delete the repository variable `GRIMOIRE_RELEASES`, and the `npm` and `pypi` deployment
+  environments if the repository has them. Only Grimoire's release workflow used them, and task
+  M1.1 removed it.
 - Turn on secret scanning, push protection, and private vulnerability reporting, and require the
   CI checks in the branch ruleset once task M1.7 adds them.
 - Make the first crates.io publish with an API token, then add the trusted publisher: crates.io

@@ -90,7 +90,7 @@ templates in `xtask/templates/`, then run `cargo xtask catalog` so the module ge
 
 `security-reviewer`'s instructions start from Grimoire's
 `catalog/agents/security-reviewer/agent.md` as it stands at commit `700d685`, before task M1.1
-deletes it. Its tool limits are checked again for each client in M4.7.
+deleted it. Its tool limits are checked again for each client in M4.7.
 
 ## Invariants
 

@@ -1,17 +1,12 @@
 /target/
-# insta writes these when a snapshot changes; review with `cargo insta review` or delete.
-*.snap.new
-*.pending-snap
 
-# The folders that the `cargo xtask release` commands in AGENTS.md write when run
-# locally: `--dist dist`, `--work work`, and `--out image`. A release rebuilds them,
-# so they are never committed.
+# The folders that the `cargo xtask release` commands (task M5.2) write when run locally.
+# A release rebuilds them, so they are never committed.
 /dist/
 /work/
-/image/
 
-# Local environment files, which can hold secrets. Grimoire names secrets only as
-# environment variables, so an example file may list names but never values.
+# Local environment files, which can hold secrets. Secrets appear only as
+# environment-variable names, so an example file may list names but never values.
 .env
 .env.*
 !.env.example

@@ -4,8 +4,7 @@
 alias in `.cargo/config.toml`. It is a workspace member that is never published. It holds the
 checks that replace Grimoire's third-party tools, the catalog commands, and the release pipeline
 ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md), first-party release and check
-tooling). Grimoire's `xtask/` still exists until task M1.1 removes it; the commands below are
-planned, each with the task that builds it.
+tooling). The commands below are planned, each with the task that builds it.
 
 ## Why one first-party tool
 

@@ -1,17 +1,15 @@
 # Roadmap
 
-**Status:** planning. Nothing of Agenticforge is built yet, and no task is ticked. The next task is
-M1.1. (2026-12-03)
+**Status:** milestone M1 under way. M1.1 is ticked: Grimoire's code and files are gone. Nothing of
+Agenticforge is built yet. The next task is M1.2. (2026-12-03)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
 coding agents tools to call.
 
 Agenticforge replaces Grimoire in this repository (architecture decision record
-[ADR-0001](adr/0001-agenticforge-replaces-grimoire.md)). Until M1.1 removes it, Grimoire's code is
-still here, and its tests don't compile, because they include documents that commit `700d685`
-deleted (`cargo test --workspace --locked --no-fail-fast` exited with code 101 on 2026-12-03). No
-task records any of that code as built.
+[ADR-0001](adr/0001-agenticforge-replaces-grimoire.md)). Task M1.1 removed Grimoire's code and
+files, which remain readable in Git history; no task records any of that code as built.
 
 ## How to use this file
 
@@ -32,7 +30,11 @@ task records any of that code as built.
 checks itself on Linux, macOS, and Windows, with no third-party package, action, or tool, and with
 the checks that keep it that way.
 
-- [ ] **M1.1 — repo: remove Grimoire's code and files**
+- [x] **M1.1 — repo: remove Grimoire's code and files**
+  - Note: on 2026-12-03 the `Verify` commands ran against the working tree's changes staged in a
+    temporary Git index, because the deletions weren't staged yet; both printed nothing.
+  - Note: `codeql.yml` analyzes only the `actions` language, and `.github/dependabot.yml` covers
+    only the `github-actions` ecosystem, because no other code remains (see the note on M1.7).
   - Depends: none
   - Do:
     - Delete `crates/`, `catalog/`, `xtask/`, `plugins/`, `.claude-plugin/`, `schemas/`,
@@ -80,6 +82,9 @@ the checks that keep it that way.
     (expect "matches" for every file and folder)
 
 - [ ] **M1.3 — repo: the `agenticforge` package skeleton**
+  - Note (from M1.1): `.gitattributes` still marks Grimoire's packed catalog (`*.pack`, from its
+    `cargo xtask pack-catalog`) as binary, and its first comment names Grimoire's generated
+    schemas and snapshots. M1.1's `Do` lines didn't cover the file, so it was left unchanged.
   - Depends: M1.1
   - Do:
     - Write the root `Cargo.toml` as both the workspace and the `agenticforge` package, with an
@@ -127,6 +132,9 @@ the checks that keep it that way.
   - Verify: `cargo xtask links` (expect exit 0); `cargo test -p xtask --locked links` (expect pass)
 
 - [ ] **M1.7 — ci: checks on Linux, macOS, and Windows with platform actions only**
+  - Note (from M1.1): add `rust` to the language matrix in `codeql.yml`, and decide whether
+    `.github/dependabot.yml` also watches the `cargo` and `rust-toolchain` ecosystems, as
+    Grimoire's did.
   - Depends: M1.5, M1.6
   - Do:
     - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:
