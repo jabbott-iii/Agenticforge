@@ -3,7 +3,7 @@
 How tests are written is `.claude/rules/testing.md`, adopted from Doctrina: a failing test means
 the code is wrong, every behavior is covered, and no test is weakened to pass. This document
 keeps the project's own test layers, its first-party test tools, its checks, and its review
-checklists. None of them exists yet; each names the task that adds it.
+checklists. Each names the task that adds it.
 
 ## Test layers
 

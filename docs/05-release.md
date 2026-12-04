@@ -1,8 +1,9 @@
 # 05 — Release
 
-**Status:** nothing is released, and nothing of Agenticforge is built yet. Milestone M1 is under
-way: task M1.1 removed Grimoire's code, and task M1.2 brought the adopted rules and skills in
-line with Doctrina. The next task is M1.3 in `docs/roadmap.md`.
+**Status:** nothing is released, and none of Agenticforge's features is built yet. Milestone M1
+is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules and skills in
+line with Doctrina, and task M1.3 created the `agenticforge` package and `xtask`, which build but
+have no commands yet. The next task is M1.4 in `docs/roadmap.md`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

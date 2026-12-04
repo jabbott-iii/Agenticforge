@@ -1,8 +1,9 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 and M1.2 are ticked: Grimoire's code and files are gone,
-and the rules and skills this repository follows match Doctrina. Nothing of Agenticforge is built
-yet. The next task is M1.3. (2026-12-03)
+**Status:** milestone M1 under way. M1.1 to M1.3 are ticked: Grimoire's code and files are gone,
+the rules and skills this repository follows match Doctrina, and the `agenticforge` package and
+`xtask` build and pass the format, lint, test, and API docs checks, with no commands yet. None of Agenticforge's features is
+built. The next task is M1.4. (2026-12-03)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -91,10 +92,26 @@ the checks that keep it that way.
     and `for d in .claude/skills/*/ .agents/skills/*/; do diff -r "../Doctrina/skills/$(basename "$d")" "$d" && echo "$d matches"; done`
     (expect "matches" for every file and folder)
 
-- [ ] **M1.3 — repo: the `agenticforge` package skeleton**
+- [x] **M1.3 — repo: the `agenticforge` package skeleton**
   - Note (from M1.1): `.gitattributes` still marks Grimoire's packed catalog (`*.pack`, from its
     `cargo xtask pack-catalog`) as binary, and its first comment names Grimoire's generated
     schemas and snapshots. M1.1's `Do` lines didn't cover the file, so it was left unchanged.
+  - Note: on 2026-12-03 the maintainer chose 1.100 as the MSRV, the workspace `rust-version`,
+    the same version as the pinned toolchain. Rust 1.96.0 and 1.99.1 also built the skeleton, but
+    their Cargo warned that it ignores the `[workspace.lints.cargo]` table, and M1.9's candidates
+    `lunaferra-json` and `lunaferra-toml` need 1.100.
+  - Note: on 2026-12-03 the maintainer chose to fix `.gitattributes` in this task, as the note
+    from M1.1 suggests: the two `*.pack` lines are gone, and the first comment names the files
+    Agenticforge will compare byte for byte.
+  - Note: on 2026-12-03 the four check commands in `Verify` exited 0 with Rust 1.100.0 on Linux,
+    and the tree listed only `agenticforge v0.1.0` and `xtask v0.0.0`. `cargo package --list`
+    listed `Cargo.toml`, `Cargo.lock`, `README.md`, `src/lib.rs`, and `src/main.rs`, besides
+    Cargo's own `.cargo_vcs_info.json` and `Cargo.toml.orig`.
+  - Note: the package version is 0.1.0. `src/main.rs` has an empty `main` until M2.3. `xtask` has
+    no commands: every invocation writes a usage error to standard error and exits with code 2,
+    so `cargo xtask deps` can't appear to pass before M1.5 builds it. Three unit tests check
+    this, one with an argument that isn't valid UTF-8; its Windows variant first runs in CI
+    (M1.7).
   - Depends: M1.1
   - Do:
     - Write the root `Cargo.toml` as both the workspace and the `agenticforge` package, with an
@@ -114,6 +131,10 @@ the checks that keep it that way.
     `agenticforge` and `xtask` lines)
 
 - [ ] **M1.4 — repo: license under the Apache License 2.0 only**
+  - Note (from M1.3): neither manifest has a `license` field yet, and the root `Cargo.toml`'s
+    `include` list names only `/src/**` and `/README.md`. Add `/LICENSE` to it, or the published
+    crate carries no license file. A field in `[workspace.package]` must be inherited by at least
+    one member, because the denied `unused_workspace_package_fields` lint fails otherwise.
   - Depends: M1.2, M1.3
   - Do: run `/apply-apache-license`: one `LICENSE` with the license's standard text, no
     `LICENSE-MIT` or `LICENSE-APACHE`, `license = "Apache-2.0"` in the manifests, and the license
@@ -124,6 +145,9 @@ the checks that keep it that way.
     nothing missing)
 
 - [ ] **M1.5 — xtask: `cargo xtask deps`, the dependency check**
+  - Note (from M1.3): `xtask/src/main.rs` rejects every command with exit code 2, and
+    `docs/subsystems/xtask.md` says an unknown command keeps doing so. `deps` brings the first
+    real command and the argument handling.
   - Depends: M1.3
   - Do: build `deps` as `docs/subsystems/xtask.md`, "`deps`", describes, after checking
     CARGO-METADATA and GHA-SEC in `docs/specs.md`. Decide where action pins are recorded and
@@ -145,6 +169,8 @@ the checks that keep it that way.
   - Note (from M1.1): add `rust` to the language matrix in `codeql.yml`, and decide whether
     `.github/dependabot.yml` also watches the `cargo` and `rust-toolchain` ecosystems, as
     Grimoire's did.
+  - Note (from M1.3): the MSRV is 1.100, the workspace `rust-version` in the root `Cargo.toml`,
+    so the MSRV job runs `cargo +1.100 check --workspace --all-targets --locked`.
   - Depends: M1.5, M1.6
   - Do:
     - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:
@@ -205,6 +231,8 @@ and copies the ones a user types into the project in the current folder, where a
 reads `AGENTS.md` or Agent Skills can use them.
 
 - [ ] **M2.1 — xtask: `cargo xtask sync-doctrina`**
+  - Note (from M1.3): add `/catalog/**` to the `include` list in the root `Cargo.toml`, so the
+    published crate carries the Doctrina copy, as M5.5 checks.
   - Depends: M1.7
   - Do: check DOCTRINA in `docs/specs.md`, then build `sync-doctrina` and the YAML front matter
     reader as `docs/subsystems/catalog.md`, "The Doctrina copy", and
@@ -470,6 +498,10 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     `OK`); `gh attestation verify <archive> --repo jabbott-iii/Agenticforge` (expect success)
 
 - [ ] **M5.5 — release: crates.io through trusted publishing**
+  - Note (from M1.3): the manifest has none of crates.io's metadata yet (`description`,
+    `repository`, `readme`, `keywords`, and `categories`), and `cargo package` warns about it.
+    `src/lib.rs` has no `ReadmeDoctests` item either. `.claude/rules/rust.md` asks for both in a
+    published crate.
   - Depends: M5.3
   - Do: check CRATES-TP in `docs/specs.md`; add `cargo package` to the dry run and the publish job
     to the release mode; check the crate's size against crates.io's limit.

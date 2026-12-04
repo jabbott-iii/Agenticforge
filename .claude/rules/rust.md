@@ -27,19 +27,20 @@ yet. Work out that value from the repository itself, and tell the user which val
 so they can fill them in.
 
 - **Crates:** one package, `agenticforge`, at the repository root, built as a library and the
-  `agenticforge` binary, and the unpublished `xtask` (ADR-0009, one published package). Task M1.3
-  creates both. The layout table in `AGENTS.md` lists the planned modules, and the crate docs in
-  `src/lib.rs` will say where each fits.
-- **Toolchain:** edition 2024; Rust 1.100.0, pinned in `rust-toolchain.toml`; and the MSRV, the
-  workspace `rust-version`, which task M1.3 sets for the new package and task M1.7 checks in CI.
+  `agenticforge` binary, and the unpublished `xtask` (ADR-0009, one published package). The
+  layout table in `AGENTS.md` lists the planned modules, and the crate docs in `src/lib.rs` say
+  where each fits.
+- **Toolchain:** edition 2024; Rust 1.100.0, pinned in `rust-toolchain.toml`; and the MSRV,
+  1.100, the workspace `rust-version` in the root `Cargo.toml` (the maintainer's choice on
+  2026-12-03), which task M1.7 checks in CI.
 - **Check commands:** `cargo fmt --all --check`,
   `cargo clippy --workspace --all-targets --locked -- -D warnings`,
   `cargo test --workspace --locked --no-fail-fast`,
   `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked`, and `cargo xtask deps`
   (task M1.5). After a change to `catalog/`, also `cargo xtask catalog --check` (task M2.2).
 - **Lint configuration:** the `[workspace.lints]` tables (`rust`, `cargo`, and `clippy`) in the
-  root `Cargo.toml`, plus `clippy.toml`, which task M1.3 keeps. Every member inherits them with
-  `[lints]` and `workspace = true`, which the denied `missing_lints_inheritance` lint enforces.
+  root `Cargo.toml`, plus `clippy.toml`. Every member inherits them with `[lints]` and
+  `workspace = true`, which the denied `missing_lints_inheritance` lint enforces.
 - **Dependency policy:** `dependencies.md` in this folder.
 - **Unsafe policy:** "forbidden everywhere": `unsafe_code = "forbid"` in `[workspace.lints.rust]`
   covers every crate (ADR-0013). There is no exception, and adding one needs a new record.

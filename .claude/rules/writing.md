@@ -45,8 +45,7 @@ so they can fill them in.
   records (task M2.1), for the rules and skills; the records in `docs/adr/`; and
   `docs/roadmap.md`, for what is built and what the maintainer decided.
 - **Preview command:** `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` for
-  doc comments and crate docs, once task M1.3 builds the package. Markdown files have none, so
-  preview them as rendered Markdown.
+  doc comments and crate docs. Markdown files have none, so preview them as rendered Markdown.
 - **Commit rule:** `commits.md` in this folder.
 - **Existing British spellings:** "report".
 - **Formal documents:** "none". The license files are standard texts that are never edited:
