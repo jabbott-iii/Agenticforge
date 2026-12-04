@@ -10,8 +10,9 @@ agents, and an MCP server is a program that gives an agent tools to call.
 
 Early development. Nothing of Agenticforge is built or released yet. Task M1.1 removed the code of
 Grimoire, the project this repository held before
-([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)),
-and the next task is M1.2.
+([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
+Task M1.2 brought the rules and skills this repository follows in line with Doctrina, and the
+next task, M1.3, will create the `agenticforge` package.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md) lists every
 task and what is done.
 

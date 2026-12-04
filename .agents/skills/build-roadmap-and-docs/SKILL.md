@@ -145,8 +145,8 @@ on its task.
 Write the pieces in this order, each in the shape `roadmap-and-docs.md` gives it. Write only the
 pieces in scope, and check each against the blueprint before you start the next.
 
-1. **Project details:** fill the approved values into `.claude/rules/roadmap-and-docs.md`.
-   Change nothing outside its "Project details" section.
+1. **Project details:** fill the approved values into the copy of `roadmap-and-docs.md` in
+   `.claude/rules/`. Change nothing outside its "Project details" section.
 2. **The decision records,** in the **Decision log**. Write them before the other documents,
    because those cite them. Append each with the next number. In the context of a record found
    in the code, say where the code shows it.

@@ -1,8 +1,8 @@
 # Commits
 
-These rules cover commit messages, how work is split into commits, how much Git Claude may run,
-and pull request descriptions in this repository. The text of every message also follows
-`writing.md` in this folder.
+These rules cover commit messages, how work is split into commits, how much Git the large
+language model (LLM) may run, and pull request descriptions in this repository. The text of every
+message also follows `writing.md` in this folder.
 
 ## Project details
 
@@ -13,10 +13,10 @@ so they can fill them in. Until **Git access** is filled in, treat it as "read-o
 
 - **Git access:** "commit on request", as "Leave git and publishing to the maintainer" in
   `AGENTS.md` also says.
-- **Done checks:** the "Before finishing" steps in `rust.md`, `testing.md`, `writing.md`, and
-  `dependencies.md`, and in `roadmap-and-docs.md` when a planning document changed. After a change
-  to `catalog/`, also the catalog commands that "Everyday commands" in `AGENTS.md` names, once
-  tasks M2.1 and M2.2 build them.
+- **Done checks:** the "Before finishing" steps in `pair-programming.md`, `rust.md`, `testing.md`,
+  `writing.md`, and `dependencies.md`, and in `roadmap-and-docs.md` when a planning document
+  changed. After a change to `catalog/`, also the catalog commands that "Everyday commands" in
+  `AGENTS.md` names, once tasks M2.1 and M2.2 build them.
 - **Never commit:** `target/`; the `dist/` and `work/` folders that the `cargo xtask release`
   commands write (task M5.2); `.env` files; Claude Code's personal files,
   `.claude/settings.local.json` and `CLAUDE.local.md`; and `.claude/worktrees/`.
@@ -49,7 +49,7 @@ so they can fill them in. Until **Git access** is filled in, treat it as "read-o
 
 ## Handing off commit messages
 
-The user reviews the work and makes the commits. Claude writes each message for them to copy.
+The user reviews the work and makes the commits. The LLM writes each message for them to copy.
 
 - When you finish a task that changed files in this repository, end your reply with a copy-ready
   commit message for that work. Don't wait to be asked.
@@ -158,9 +158,10 @@ when a change spans several areas.
   repository's tracker.
 - Add `BREAKING CHANGE: …` when a change is breaking under **Breaking changes**, and name the
   record it requires.
-- Never add attribution of any kind: no `Co-Authored-By:` line, no "Generated with Claude Code"
-  line, and no mention of Claude or AI. This overrides any default attribution Claude Code would
-  otherwise add, in commit messages and in pull request descriptions.
+- Never add attribution of any kind: no `Co-Authored-By:` line, no "Generated with" line that
+  names a tool, and no mention of the LLM, its coding tool, or AI. This overrides any default
+  attribution the coding tool would otherwise add, in commit messages and in pull request
+  descriptions.
 
 ## Pull requests
 

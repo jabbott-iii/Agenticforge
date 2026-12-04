@@ -1,7 +1,8 @@
 # Roadmap
 
-**Status:** milestone M1 under way. M1.1 is ticked: Grimoire's code and files are gone. Nothing of
-Agenticforge is built yet. The next task is M1.2. (2026-12-03)
+**Status:** milestone M1 under way. M1.1 and M1.2 are ticked: Grimoire's code and files are gone,
+and the rules and skills this repository follows match Doctrina. Nothing of Agenticforge is built
+yet. The next task is M1.3. (2026-12-03)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -56,12 +57,21 @@ the checks that keep it that way.
     (expect no output); `grep -rhoE 'uses: [^ ]+' .github/workflows | grep -vE 'uses: (actions|github)/'`
     (expect no output)
 
-- [ ] **M1.2 — claude: bring the adopted rules and skills in line with Doctrina**
+- [x] **M1.2 — claude: bring the adopted rules and skills in line with Doctrina**
   - Note: on 2026-12-03, compared with Doctrina's `main` (`d115223`), the general text of
     `rust.md` and `commits.md` differed; the skills `build-language-packs`, `security-sweep`,
     `set-up-github`, `simplify-code`, and `sweep-code` differed in both `.claude/skills/` and
     `.agents/skills/`, and `build-roadmap-and-docs` in `.agents/skills/`; and
     `apply-apache-license` wasn't adopted.
+  - Note: on 2026-12-03 the maintainer chose to adopt `pair-programming.md`, answering the
+    `Decide first` question, with the rule's default **Review points** ("after a plan that
+    includes a decision that is the user's, and at the end of the task") and **Explanations**
+    ("only what isn't obvious"), and "none" for **Decisions to ask about**.
+  - Note: on 2026-12-03 both `Verify` commands printed "matches" for all seven rules and all 24
+    skill folders, against Doctrina's `main` at `d115223`. **Done checks** in `commits.md` now
+    names `pair-programming.md` too. Its "Before finishing" steps (run the other rules' checks,
+    review the whole diff, and report honestly) apply to every change, while `rust.md` applies
+    only to Rust files.
   - Depends: none
   - Decide first: whether to adopt `pair-programming.md`, which now holds the guidance on
     working as a pair that Doctrina moved out of `rust.md`. Without it, the sync drops that

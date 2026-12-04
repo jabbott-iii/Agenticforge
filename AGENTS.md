@@ -54,10 +54,12 @@ and skills for coding agents. Agenticforge uses it in two separate ways: this re
 some of its rules and skills while it is built, and the finished CLI will offer all of them to
 users from a copy in `catalog/doctrina/` (task M2.1).
 
-Claude Code and Codex share six rules in `.claude/rules/`: `writing.md`, `commits.md`, `rust.md`,
-`testing.md`, `roadmap-and-docs.md`, and `dependencies.md`. Each rule's **Project details**
-section holds Agenticforge's values. Eleven of Doctrina's 12 skills are in `.claude/skills/`, with
-a copy for Codex in `.agents/skills/`.
+Claude Code and Codex share seven rules in `.claude/rules/`: `writing.md`, `commits.md`,
+`rust.md`, `testing.md`, `roadmap-and-docs.md`, `dependencies.md`, and `pair-programming.md`.
+The last one says how to work with the maintainer on a change: say the plan first, ask before the
+decisions that are theirs, and review your own diff before you report. Each rule's **Project
+details** section holds Agenticforge's values. All 12 of Doctrina's skills are in
+`.claude/skills/`, with a copy for Codex in `.agents/skills/`.
 
 - **Read the shared rules before starting work.** Claude Code loads the rules by scope. In Codex
   or another agent, read every Markdown file in the repository's `.claude/rules/` directory before
@@ -74,9 +76,10 @@ a copy for Codex in `.agents/skills/`.
   `build-course` relies on Doctrina's `teaching-materials.md`, which this repository hasn't
   adopted.
 - **Keep the copies in step with Doctrina.** Change a rule's general text or a skill in Doctrina
-  first, then copy it here. Change only **Project details** here. On 2026-12-03, `rust.md` and
-  `commits.md`, five skills in `.claude/skills/`, and six in `.agents/skills/` differed from
-  Doctrina's `main`; task M1.2 brings them in line and adopts `apply-apache-license`.
+  first, then copy it here. Change only **Project details** here. The copies match Doctrina's
+  `main` at commit `d115223`, checked on 2026-12-03. The `Verify` line of task M1.2 in
+  `docs/roadmap.md` has the two commands that compare them, with Doctrina checked out at
+  `../Doctrina`.
 
 ## Repository layout
 

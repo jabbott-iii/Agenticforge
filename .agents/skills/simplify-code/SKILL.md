@@ -20,16 +20,20 @@ Bold names are values from the "Project details" of the adopted rules:
 
 - **Git access**, **Done checks**, **Never commit**, and **Breaking changes** from `commits.md`;
 - **Check commands**, **Test layout**, **Public API**, and **Published crates**,
-  **Published modules**, or **Published rocks** from the language rules (`rust.md`, `kotlin.md`,
-  `android.md`, `kotlin-multiplatform.md`, `swift.md`, `flutter.md`, and `lua.md`), with their
-  **Lint configuration** or **Style and lint configuration**, and their **Design docs**;
+  **Published modules**, **Published rocks**, **Published packages**, **Published libraries**,
+  **Published gems**, or **Published distributions** from the language rules (`rust.md`,
+  `kotlin.md`, `java.md`, `android.md`, `kotlin-multiplatform.md`, `swift.md`, `flutter.md`,
+  `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`, `go.md`, `csharp.md`,
+  `ruby.md`, and `perl.md`), with their
+  **Lint configuration**, **Style and lint configuration**, or, in `c.md` and `cpp.md`,
+  **Build flags**, and their **Design docs**; **Static analysis** from `php.md`;
   **Performance budgets** from `lua.md`; and **Test tools** and **Browser support** from
   `web-front-end.md`;
 - the **Docs folder** and the **Decision log** from `roadmap-and-docs.md`, where it is adopted.
 
 Where a value doesn't exist because a rule isn't adopted, work from what the repository has, and
-say so in the report. Work with the user as the "Working as a pair" sections of the language
-rules describe.
+say so in the report. Ask before each change that a rule's "Decisions that are the user's"
+section lists, and where `pair-programming.md` is adopted, work with the user as it describes.
 
 ## Ground rules
 
@@ -53,8 +57,9 @@ These hold for the whole run, and override anything a later step seems to allow:
   and the same tests must pass after. Where they don't cover it, first write tests that pin down
   what it does now.
 - **Keep the public API.** The **Public API** and the **Published crates**, **Published modules**,
-  or **Published rocks** say what other code depends on. Never change a public signature, a file
-  format, a protocol, or a name that other code calls, unless the user approves it under
+  **Published rocks**, **Published packages**, **Published libraries**, **Published gems**, or
+  **Published distributions** say what other code depends on. Never change a public signature, a
+  file format, a protocol, or a name that other code calls, unless the user approves it under
   **Breaking changes**.
 - **Don't fix while you simplify.** If the code looks wrong, report it and keep its current
   behavior. A fix is a change of its own, with its own test.
@@ -80,7 +85,8 @@ Before you change anything, record what you will compare against later:
 
 - the result of each of the **Check commands** (or the **Test tools**) and the **Done checks**;
 - the findings of the length and complexity lints at the project's own thresholds, from the
-  **Lint configuration** or **Style and lint configuration**, for each function in scope;
+  **Lint configuration**, the **Style and lint configuration**, the **Build flags**, or the
+  **Static analysis**, for each function in scope;
 - test coverage of the code in scope, where the project measures it;
 - and, for code under a performance budget, a benchmark, run several times so you know its noise.
 
@@ -111,7 +117,7 @@ keeping every behavior while you use it:
 | --- | --- | --- |
 | Deep nesting | Guard clauses that return early, so the main path runs at the left margin | Keep each check, its order, and what each early return returns or raises |
 | A long function that does several things | Smaller functions, each named for one step | Move code without reordering it; extract only steps that deserve a name of their own |
-| A long `if`/`else` chain or `switch` that maps data to data | A lookup table or map | Keep the default case, and the same result for every key, including unexpected ones |
+| A long `if`/`else` chain or `switch` that maps data to data | A lookup table or map, a `match` expression in PHP, or a `switch` expression in C# | Keep the default case, and the same result for every key, including unexpected ones. PHP's `match` compares with `===` where `switch` compares with `==`, and throws `UnhandledMatchError` for a value no arm matches, where a `switch` without a `default` does nothing, so check every value each case can receive. C#'s `switch` expression likewise throws a `SwitchExpressionException` where a `switch` statement did nothing |
 | A complicated condition | A variable or function whose name says what the condition means | Keep the order of short-circuit operators where one part guards the next (`user != null && user.isAdmin`) or has a side effect |
 | A Boolean flag parameter | Two functions, or an enumeration | Keep every caller's behavior, and the default |
 | A long parameter list | A parameter object or an options table | Keep every default and every validation |
@@ -122,6 +128,7 @@ keeping every behavior while you use it:
 | A redundant check or conversion, or `if x then return true else return false` | Remove it, or `return x` | Remove a check only when something else enforces it in every build, release builds included |
 | A flag variable that steers a loop, or a variable set once and used far away | `break` or `return`; the expression where it's used | Keep when each value is computed, if it can change in between |
 | Error handling that only rethrows, or wraps and loses information | Let the error propagate (`?` in Rust) | Keep the error's type, message, and context that callers and logs rely on |
+| The same cleanup copied before each `return` | In C, one cleanup block at the end of the function, reached with `goto`, as `c.md` describes; in C++, a destructor or a smart pointer that releases the resource | Keep the order in which resources are released, and what each failure returns |
 | Comments that restate the code | Delete them, and keep the ones that say why | Keep every comment a tool reads, such as a lint suppression or a doc annotation |
 
 **Find out why it's long before you call it needless.** Read the history of the lines,
@@ -231,15 +238,22 @@ End with a summary that contains:
 ## Tools by language
 
 Use the tools the project already has first. The Clippy findings were checked with Clippy 0.1.99;
-the rest come from each tool's documentation.
+the rest come from each tool's documentation or source.
 
 | Language | Length, complexity, and simpler forms |
 | --- | --- |
 | Rust | Clippy, by default: `too_many_arguments` (more than 7), and lints for simpler forms such as `collapsible_if`, `needless_bool`, `needless_return`, and `manual_map`. Off by default: `too_many_lines` (in the pedantic group, over 100 lines); `cognitive_complexity` (in the restriction group, threshold 25, which its docs say isn't a true Cognitive Complexity measure); and `excessive_nesting`, which fires only once `excessive-nesting-threshold` is set |
 | Kotlin and Android | detekt's complexity rule set: `CyclomaticComplexMethod`, `LongMethod`, `LongParameterList`, `NestedBlockDepth`, `ComplexCondition`, `LargeClass`, and `TooManyFunctions` are on by default, and `CognitiveComplexMethod` is off. Detekt 2.0 renamed every threshold option and changed some defaults (`LongParameterList` allows 5 function parameters instead of 6) |
+| Java | Checkstyle's `CyclomaticComplexity` (default maximum 10), `MethodLength` (150 lines), `ParameterNumber` (7), and `NestedIfDepth`, each of which runs only when the project's Checkstyle configuration lists it; PMD's design rules, such as `CognitiveComplexity`, `CyclomaticComplexity`, `NPathComplexity`, `ExcessiveParameterList`, and `GodClass` |
 | Swift | SwiftLint, on by default, with warning and error thresholds: `cyclomatic_complexity` (10, 20), `function_body_length` (50, 100 lines), `type_body_length` (250, 350), `file_length` (400, 1000), `function_parameter_count` (5, 8), and `nesting`. `closure_body_length` is opt-in |
 | Dart and Flutter | Dart's own linter has no rule for complexity, length, nesting, or parameter counts; `avoid_positional_boolean_parameters` catches flag parameters. DCM, a commercial tool with a free tier, reports metrics such as cyclomatic complexity and maximum nesting level |
 | JavaScript and TypeScript | ESLint's core rules, none of them in its recommended config: `complexity` (default maximum 20), `max-depth` (4), `max-lines-per-function` (50), `max-params` (3), `max-statements` (10), and `max-nested-callbacks` (10), plus the frozen style rules `no-nested-ternary`, `no-else-return`, and `no-lonely-if` |
 | Python | Ruff: `C901` (McCabe complexity over `max-complexity`, default 10), `PLR0911`, `PLR0912`, `PLR0913`, and `PLR0915` (too many returns, branches, arguments, and statements), none of them on by default; of the flake8-simplify `SIM` rules, `SIM102` (collapsible `if`) is on by default |
 | Lua | luacheck's `max_cyclomatic_complexity` option, off by default, reports warning 561 for a function over the limit |
+| C and C++ | No compiler reports length or complexity. clang-tidy, for the checks the **Build flags** turn on: `readability-function-cognitive-complexity` (threshold 25); `readability-function-size`, whose only limit set by default is `StatementThreshold` (800 statements), while `LineThreshold`, `BranchThreshold`, `ParameterThreshold`, `NestingThreshold`, and `VariableThreshold` stay off until set; and checks for simpler forms such as `readability-else-after-return` and `readability-simplify-boolean-expr`. Lizard (`lizard <path>`) reports each function's cyclomatic complexity, length, and parameter count, and warns by default above a complexity of 15 or a length of 1,000 lines |
+| PHP | PHP itself reports neither. PHP_CodeSniffer's `Generic.Metrics.CyclomaticComplexity` (a warning above 10, an error above 20) and `Generic.Metrics.NestingLevel` (a warning above 5, an error above 10), which a ruleset must add, because the PSR12 standard leaves them out. PHPMD's code size rules, such as `CyclomaticComplexity` (10), `NPathComplexity` (200), `ExcessiveMethodLength` (100 lines), and `ExcessiveParameterList` (10), whose thresholds PHPMD 3 sets with a `maximum` property and reports only when a value exceeds. The PHPStan extension tomasvotruba/cognitive-complexity, with limits of 9 for a function and 40 for a class. Rector's prepared sets for simpler forms, such as `earlyReturn`, `codeQuality`, and `deadCode` in `withPreparedSets()`, whose changes need the same review as a person's |
+| Go | The compiler reports neither. golangci-lint's complexity linters, none of them in its `standard` set, with these default thresholds: `cyclop` (10), `gocyclo` and `gocognit` (30), `funlen` (60 lines or 40 statements), `nestif` (5), and `maintidx` (a maintainability index under 20). `gofmt -s` for simpler composite literals, slice expressions, and `range` clauses. `go fix ./...` (Go 1.26 and later), whose modernizers rewrite code to use newer features, such as `min`, `max`, and `range` over an integer; review its diff as you would a person's |
+| C# | The .NET SDK's code metrics rules, which even `AnalysisMode` `All` leaves off, so each needs a severity in `.editorconfig`, with these default thresholds: CA1502 (cyclomatic complexity, 25), CA1505 (a maintainability index under 10), and CA1506 (class coupling, 95 for a type and 40 for a member). Change the limits in a `CodeMetricsConfig.txt` added as an `AdditionalFiles` item. SonarAnalyzer.CSharp's S3776 (cognitive complexity, 15), S107 (7 parameters), S138 (80 lines), and S1541 (cyclomatic complexity, 10), all off in the NuGet package until `.editorconfig` turns them on. IDE rules for simpler forms, such as IDE0066 (use a `switch` expression), IDE0046 (a conditional expression for a `return`), IDE0090 (simplify `new`), and IDE0300–IDE0306 (collection expressions) |
+| Ruby | RuboCop's `Metrics` cops, on by default, with these thresholds: `MethodLength` (10 lines), `AbcSize` (17), `CyclomaticComplexity` (7), `PerceivedComplexity` (8), `ClassLength` and `ModuleLength` (100 lines), `BlockLength` (25 lines), `ParameterLists` (5), and `BlockNesting` (3). Its `Style` cops for simpler forms, such as `Style/GuardClause`, `Style/SafeNavigation`, and `Style/IfUnlessModifier`. Check the **Lint configuration** for the limits the project changed, and for projects on Standard, which sets its own |
+| Perl | Perl itself reports neither. Perl::Critic's complexity policies, each at severity 3, below `perlcritic`'s default of 5, so they run only at `--severity 3` or lower, or when the **Lint configuration** turns them on, with these defaults: `Subroutines::ProhibitExcessComplexity` and `Modules::ProhibitExcessMainComplexity` (a McCabe complexity of 20, for a sub and for the code outside subs), `ControlStructures::ProhibitDeepNests` (5 levels), `Subroutines::ProhibitManyArgs` (5 arguments), `ControlStructures::ProhibitCascadingIfElse` (2 `elsif` branches), `BuiltinFunctions::ProhibitComplexMappings` (1 statement in a `map` block), and `RegularExpressions::ProhibitComplexRegexes` (60 characters in a pattern) |
 | Any language | Duplicated code: jscpd (`npx jscpd <path>`) and PMD's CPD (`pmd cpd --minimum-tokens 100 --dir <path>`), which both cover every language in this table |

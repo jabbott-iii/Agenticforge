@@ -24,13 +24,16 @@ Bold names are values from the "Project details" of the adopted rules:
 
 - **Where text lives**, **Project name**, and **Names to spell exactly** from `writing.md`;
 - **Git access**, **Done checks**, **Never commit**, and **Scopes** from `commits.md`;
-- **Languages** from `android.md`, `swift.md`, `web-front-end.md`, `kotlin.md`, `rust.md`, and
-  `lua.md`, **Localization** from `flutter.md`, and **Resources** from `kotlin-multiplatform.md`,
-  which say which languages the app ships, where its strings live, and who reviews translations;
+- **Languages** from `android.md`, `swift.md`, `web-front-end.md`, `kotlin.md`, `java.md`,
+  `rust.md`, `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`, `go.md`,
+  `csharp.md`, `ruby.md`, and `perl.md`, **Localization** from `flutter.md`, and **Resources** from
+  `kotlin-multiplatform.md`, which say which languages the app ships, where its strings live, and
+  who reviews translations;
 - **Check commands**, **Dependency policy**, **Design system**, and **Test layout** from the
   language rules (`android.md`, `kotlin-multiplatform.md`, `swift.md`, `flutter.md`, `kotlin.md`,
-  `rust.md`, and `lua.md`), and **Build and dependencies**, **Design tokens**, and **Test tools**
-  from `web-front-end.md`;
+  `java.md`, `rust.md`, `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`,
+  `go.md`, `csharp.md`, `ruby.md`, and `perl.md`), and **Build and dependencies**,
+  **Design tokens**, and **Test tools** from `web-front-end.md`;
 - the **Docs folder** from `roadmap-and-docs.md`, where it is adopted.
 
 Where a value doesn't exist, because a rule isn't adopted or its value still reads
@@ -165,9 +168,19 @@ you will translate, in what order, and make a task list whose last item is "Veri
    | Compose Multiplatform | `composeResources/values*/strings.xml` | `<plurals>` | the build, on every target |
    | iOS and macOS | String Catalogs (`.xcstrings`), or `.strings` and `.stringsdict` files in older apps | plural variations | the Xcode build |
    | Flutter | Application Resource Bundle (ARB) files, in the folder `l10n.yaml` names | ICU `plural` messages | `flutter gen-l10n` |
-   | Web | JSON files for a library such as i18next or FormatJS, or a translated copy of each page | key suffixes such as `_one` and `_other` in i18next, ICU `plural` messages, or `Intl.PluralRules` | the library's own tools |
+   | Web and Node.js | JSON files for a library such as i18next or FormatJS, or a translated copy of each page | key suffixes such as `_one` and `_other` in i18next, ICU `plural` messages, or `Intl.PluralRules` | the library's own tools |
    | Java Virtual Machine (JVM): Kotlin and Java | `.properties` resource bundles, such as `messages_es.properties` | ICU4J `plural` messages; the JDK's own classes can't express CLDR's rules | the app's tests |
-   | gettext (C, Python, PHP, and others) | `.po` files, compiled to `.mo` | `msgstr[0]`, `msgstr[1]`, and so on, picked by the `Plural-Forms` header | `msgfmt --check` |
+   | gettext (C, C++, Python, PHP, Perl, and others) | `.po` files, compiled to `.mo` | `msgstr[0]`, `msgstr[1]`, and so on, picked by the `Plural-Forms` header | `msgfmt --check` |
+   | Qt (C++) | Qt Linguist's translation (`.ts`) files, compiled to `.qm` by `lrelease` | `tr("%n file(s)", nullptr, n)`, a `numerus` message whose translation holds one `<numerusform>` for each plural form | `lrelease`, and the app's tests |
+   | Symfony (PHP) | XML Localization Interchange File Format (XLIFF) or YAML files in `translations/`, with `+intl-icu` in the name for ICU messages, such as `messages+intl-icu.fr.xlf` | ICU `plural` messages | `bin/console lint:xliff` and `lint:yaml` for the syntax, `lint:translations` for the messages, and `debug:translation`, which lists missing and unused messages |
+   | Laravel (PHP) | `lang/<locale>/*.php` arrays and `lang/<locale>.json` files | `trans_choice()`, with the forms separated by `\|` and optional ranges such as `{0}` and `[2,*]` | the app's tests |
+   | Go, with go-i18n | message files in TOML, JSON, or YAML, such as `active.es.toml`, which `goi18n extract` and `goi18n merge` write; TOML and YAML need an unmarshal function registered with `RegisterUnmarshalFunc` | keys named for CLDR's plural categories in each message: `zero`, `one`, `two`, `few`, `many`, and `other` | the app's tests |
+   | Go, with `golang.org/x/text` | `locales/<tag>/messages.gotext.json`, which `gotext update` reads, writing `out.gotext.json` and, with `-out catalog.go`, the Go catalog; its `message/pipeline` package is marked as under development | `plural.Selectf` from `feature/plural`, on CLDR's categories | `gotext update`, and the app's tests |
+   | .NET (C#) | `.resx` files, such as `Resources/Messages.es.resx`, built into one satellite assembly for each culture; a lookup falls back from `es-MX` to `es` to the main assembly's resources | none in `.resx`, `ResourceManager`, or `IStringLocalizer`: use a library that follows CLDR's plural rules, such as MessageFormat.NET (the `MessageFormat` package) or SmartFormat, or a resource for each form, picked by those rules | the build, and the app's tests |
+   | Ruby, with the i18n gem | YAML files with the locale as the top key, such as `config/locales/es.yml` | `one`, `other`, and CLDR's other categories as keys under a message, picked by a pluralization backend, such as rails-i18n's; without one, the gem uses English's two forms for every language | i18n-tasks (`i18n-tasks missing` and `i18n-tasks unused`), where the **Dependency policy** allows it, and the app's tests |
+   | Perl, with Locale::TextDomain | gettext `.po` files, compiled to `.mo` files in the folders the app names when it loads the domain (`use Locale::TextDomain('my-app', $dir)`), such as `<dir>/es/LC_MESSAGES/my-app.mo` | `__n` and `__nx`, with gettext's `Plural-Forms` | `msgfmt --check`, and the app's tests |
+   | Perl, with Locale::Maketext | a lexicon class for each language, such as `MyApp::L10N::es`, holding a hash of messages in bracket notation | `[quant,_1,file,files]`, which picks between one singular and one plural form, with an optional form for zero, so it can't express a language with more forms unless the lexicon adds a method of its own | the app's tests |
+   | WordPress (PHP) | gettext `.po` and `.mo` files, and from WordPress 6.5 `.l10n.php` files, which it loads in place of a matching `.mo` | `_n()`, with gettext's `Plural-Forms` | `msgfmt --check`, and WP-CLI's `wp i18n make-pot` to extract the strings and `wp i18n make-php` to build the `.l10n.php` files |
    | Mozilla's Fluent | `.ftl` files | selectors on CLDR's plural categories | the Fluent parser |
    | Lua, and apps with a system of their own | a table or file for each language | often nothing yet: add plural selection from CLDR's rules | the app's tests |
 
@@ -302,8 +315,15 @@ string:
 
 1. **Register the language** where the platform lists the languages an app supports, as its rule
    describes: Android's locale config (`generateLocaleConfig`), the Xcode project's
-   **Localizations** list, Flutter's `supportedLocales` and the Xcode project for its iOS app, or
-   the web library's list of locales. Add each pack and its registration in the same change.
+   **Localizations** list, Flutter's `supportedLocales` and the Xcode project for its iOS app, the
+   web library's list of locales, gettext's `po/LINGUAS` file, which Meson's `i18n` module reads,
+   the `I18N_TRANSLATED_LANGUAGES` that a Qt app passes to `qt_standard_project_setup` (Qt 6.7
+   and later), from which `qt_add_translations` finds the `.ts` files, Symfony's
+   `framework.enabled_locales`, where an empty list, the default, enables every locale, the
+   message files that a Go app loads with go-i18n's `LoadMessageFile`, the cultures that an
+   ASP.NET Core app lists with `AddSupportedCultures` and `AddSupportedUICultures` in its
+   `RequestLocalizationOptions`, or a Rails app's `config.i18n.available_locales`. Add each pack
+   and its registration in the same change.
 2. **Check the fallback:** which pack a user in each nearby locale gets, such as a user in `es-MX`
    with an `es` pack, or in `pt-PT` with only a `pt-BR` pack, and whether a string missing from a
    pack shows in the source language in the middle of a translated screen.
@@ -370,8 +390,17 @@ Run these checks on each language, and fix what fails before you start the next:
 
    None of them has a form for `many`, so in Spanish, French, and Portuguese the exact millions
    take the `other` form, and the reviewer checks how they read.
+
+   Qt also has its own scheme: its documentation on plural rules gives a table of the forms each
+   language takes. Give each `numerus` message one `<numerusform>` for each form that table lists.
+
+   So does Laravel: `trans_choice()` picks a form by the rules in its `MessageSelector` class,
+   matched on the exact locale code, and for a code that class doesn't list, it always picks the
+   first form. Check that each language's code is there, and give each message as many forms as
+   its rule picks from.
 5. **The messages compile** with the app's own generator or compiler, where it has one, such as
-   `flutter gen-l10n`. Read every error and warning it prints.
+   `flutter gen-l10n`, Qt's `lrelease`, Symfony's `lint:translations`, or Go's `gotext update`.
+   Read every error and warning it prints.
 6. **Each string is in its script:** Chinese characters, Devanagari, Arabic, or Bengali for those
    languages, checked with a pattern such as `/\p{Script=Arabic}/u` in JavaScript. This catches a
    string left in the source language or pasted in from the wrong one. A translation identical to
