@@ -1,0 +1,85 @@
+# 04 — Quality
+
+How tests are written is `.claude/rules/testing.md`, adopted from Doctrina: a failing test means
+the code is wrong, every behavior is covered, and no test is weakened to pass. This document
+keeps the project's own test layers, its first-party test tools, its checks, and its review
+checklists. None of them exists yet; each names the task that adds it.
+
+## Test layers
+
+| Layer | Where | What it covers | Task |
+| --- | --- | --- | --- |
+| Unit | `#[cfg(test)] mod tests` beside the code | One function or type, including every error it returns | from M1.3 |
+| Integration | `tests/*.rs` | The library's modules working together, on fixture projects in `tests/fixtures/` | from M2.5 |
+| End to end | `tests/cli.rs` | The built binary, run with real arguments in a temporary project: every command, its output, its exit code, and the files it writes | M2.7 |
+| Hostile input | beside the code that reads the input | Symbolic links, `..`, oversized and malformed files, deep nesting, and text that isn't UTF-8 | M2.5, M4.1, M4.2 |
+| Property | beside the parsers | `read(write(x)) == x` and similar laws, on values from a seeded generator | M4.1 |
+| MCP conversation | `tests/mcp.rs` | A server started as `agenticforge mcp <name>`, driven by scripted messages for each protocol version | M4.2 |
+| Benchmark | `cargo xtask bench` | The `list` budget in `docs/00-overview.md` | M2.8 |
+
+## First-party test tools
+
+Every test tool is written here or comes with the toolchain
+([ADR-0002](adr/0002-no-third-party-code.md)):
+
+- **Snapshots:** a helper in `tests/common/` compares output with a file in
+  `tests/snapshots/`. When the output changes, the test fails and writes the new output beside the
+  old one; a person reads the difference before replacing the file, as `testing.md` requires
+  (M2.7).
+- **Generated inputs:** a small seeded pseudo-random generator in `tests/common/`, so a property
+  test that fails prints its seed and can be run again exactly (M4.1).
+- **Temporary projects:** a helper that creates a fresh folder under the system's temporary
+  folder for each test and removes it afterward (M2.5).
+- **Coverage:** the `llvm-tools` component of the Rust toolchain, through a `cargo xtask`
+  command (M1.10).
+
+## Automated checks
+
+| Check | Command | Added in |
+| --- | --- | --- |
+| Formatting | `cargo fmt --all --check` | M1.3 |
+| Lints | `cargo clippy --workspace --all-targets --locked -- -D warnings` | M1.3 |
+| Tests | `cargo test --workspace --locked --no-fail-fast` | M1.3 |
+| API docs | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | M1.3 |
+| MSRV | `cargo +<MSRV> check --workspace --all-targets --locked` | M1.7 |
+| Dependencies, actions, and base image | `cargo xtask deps` | M1.5 |
+| Links in Markdown | `cargo xtask links` | M1.6 |
+| Catalog index is current | `cargo xtask catalog --check` | M2.2 |
+| Doctrina copy matches its commit | `cargo xtask sync-doctrina --check` | M2.1 |
+| `docs/cli.md` matches the commands | a test in `cargo test` | M2.3 |
+| Coverage | `cargo xtask coverage` | M1.10 |
+| `list` budget | `cargo xtask bench` | M2.8 |
+| Code scanning | CodeQL, on GitHub | M1.7 |
+| Secrets in commits | GitHub secret scanning, a repository setting | M1.7 |
+
+## Continuous integration
+
+Task M1.7 writes `.github/workflows/ci.yml`. It runs every check above on every pull request and
+every push to `main`: the tests on Linux, macOS, and Windows, and the other checks on Linux. Every
+action is pinned to a full commit hash and comes from the organizations that
+`dependencies.md`'s **Platform** names. The release dry run (task M5.3) builds all six targets on
+every pull request too. Until then, `.github/workflows/` still holds Grimoire's workflows, which
+fail and are removed in task M1.1.
+
+## Review checklists
+
+For every pull request:
+
+- The task's `Accept` results hold and its `Verify` commands ran, as `docs/roadmap.md` asks.
+- No third-party package, action, tool, or image was added, and `cargo xtask deps` passes.
+- No test was weakened: run the two diff checks in "Before finishing" in `testing.md`.
+- Each document the change affects was updated in the same change ("Documentation" in
+  `AGENTS.md`).
+
+For a change to what Agenticforge writes in a project:
+
+- The plan shows every file before anything is written.
+- An end-to-end test in `tests/cli.rs` covers the change, on all three operating systems.
+- The client locations it relies on were checked against their sources, and `docs/specs.md` says
+  so.
+
+For a new module:
+
+- It has a `README.md`, a `CHANGELOG.md`, and a number from `cargo xtask catalog`.
+- An agent says which clients can keep its tool limits.
+- An MCP server's tools have tests for each argument and each error.

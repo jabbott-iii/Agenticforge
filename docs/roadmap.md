@@ -1,0 +1,572 @@
+# Roadmap
+
+**Status:** planning. Nothing of Agenticforge is built yet, and no task is ticked. The next task is
+M1.1. (2026-12-03)
+
+Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
+into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
+coding agents tools to call.
+
+Agenticforge replaces Grimoire in this repository (architecture decision record
+[ADR-0001](adr/0001-agenticforge-replaces-grimoire.md)). Until M1.1 removes it, Grimoire's code is
+still here, and its tests don't compile, because they include documents that commit `700d685`
+deleted (`cargo test --workspace --locked --no-fail-fast` exited with code 101 on 2026-12-03). No
+task records any of that code as built.
+
+## How to use this file
+
+- Work from the top down. A task is unblocked when every task in its `Depends` line is ticked.
+- Tick a task only after its `Accept` results hold and its `Verify` commands ran and passed, as the
+  **Definition of done** in `.claude/rules/roadmap-and-docs.md` says.
+- A human checks each milestone's exit criteria.
+- Within each milestone, work moves through the environments in order: Linux first, then macOS
+  and Windows in continuous integration (CI), then GitHub itself. A line starting with ⏳ names a
+  check that needs an environment the work so far didn't have.
+- Task IDs never change and are never reused. A new task takes the next free number in its
+  milestone. Never rewrite a finished task; add a dated `Note:` instead.
+- `/next-task` picks the next unblocked task and works through it.
+
+## M1 — A clean workspace with no third-party code
+
+**Goal:** the repository holds only Agenticforge: one Apache-2.0 package that builds, tests, and
+checks itself on Linux, macOS, and Windows, with no third-party package, action, or tool, and with
+the checks that keep it that way.
+
+- [ ] **M1.1 — repo: remove Grimoire's code and files**
+  - Depends: none
+  - Do:
+    - Delete `crates/`, `catalog/`, `xtask/`, `plugins/`, `.claude-plugin/`, `schemas/`,
+      `packaging/`, `.github/scripts/`, `.github/requirements/`, `Dockerfile`, `.grype.yaml`, `deny.toml`,
+      `release-plz.toml`, `Cargo.toml`, and `Cargo.lock`
+      ([ADR-0001](adr/0001-agenticforge-replaces-grimoire.md)). Keep `rust-toolchain.toml`,
+      `clippy.toml`, and `.cargo/config.toml` for M1.3.
+    - Delete every workflow except `codeql.yml`, and `actions.lock`; trim `codeql.yml` and
+      `.github/dependabot.yml` to the GitHub Actions ecosystem and the `actions` and `github`
+      organizations ([ADR-0002](adr/0002-no-third-party-code.md)). M1.7 writes the new CI.
+    - Remove the `.gitignore` lines for insta and the `image/` folder, and the comment that
+      names Grimoire.
+    - Update the **Project details** in `.claude/rules/` that mention Grimoire's files.
+  - Accept:
+    - None of the deleted paths is tracked, and no workflow uses an action outside the `actions`
+      and `github` organizations.
+    - `docs/`, `.claude/`, `.agents/`, and the community files remain.
+  - Verify: `git ls-files crates catalog xtask plugins .claude-plugin schemas packaging .github/scripts .github/requirements Dockerfile .grype.yaml deny.toml release-plz.toml Cargo.toml Cargo.lock`
+    (expect no output); `grep -rhoE 'uses: [^ ]+' .github/workflows | grep -vE 'uses: (actions|github)/'`
+    (expect no output)
+
+- [ ] **M1.2 — claude: bring the adopted rules and skills in line with Doctrina**
+  - Note: on 2026-12-03, compared with Doctrina's `main` (`d115223`), the general text of
+    `rust.md` and `commits.md` differed; the skills `build-language-packs`, `security-sweep`,
+    `set-up-github`, `simplify-code`, and `sweep-code` differed in both `.claude/skills/` and
+    `.agents/skills/`, and `build-roadmap-and-docs` in `.agents/skills/`; and
+    `apply-apache-license` wasn't adopted.
+  - Depends: none
+  - Decide first: whether to adopt `pair-programming.md`, which now holds the guidance on
+    working as a pair that Doctrina moved out of `rust.md`. Without it, the sync drops that
+    guidance.
+  - Do:
+    - Copy the general text of each adopted rule from Doctrina's `rules/`, keeping this
+      repository's **Project details**, and copy each adopted skill from `skills/` into both
+      `.claude/skills/` and `.agents/skills/`, as "Keep each copy in sync with its source" in
+      Doctrina's `AGENTS.md` describes.
+    - Adopt `apply-apache-license` in `.claude/skills/` and `.agents/skills/`, for M1.4.
+    - Update "Rules and skills adopted from Doctrina" in `AGENTS.md`.
+  - Accept: every rule in `.claude/rules/` matches its Doctrina source outside **Project
+    details**, and every skill in `.claude/skills/` and `.agents/skills/` matches its source
+    exactly.
+  - Verify: from the repository root, with Doctrina checked out at `../Doctrina`:
+    `for f in .claude/rules/*.md; do strip() { awk '/^## Project details/{s=1; next} s && /^## /{s=0} !s' "$1"; }; diff <(strip "../Doctrina/rules/$(basename "$f")") <(strip "$f") && echo "$f matches"; done`
+    and `for d in .claude/skills/*/ .agents/skills/*/; do diff -r "../Doctrina/skills/$(basename "$d")" "$d" && echo "$d matches"; done`
+    (expect "matches" for every file and folder)
+
+- [ ] **M1.3 — repo: the `agenticforge` package skeleton**
+  - Depends: M1.1
+  - Do:
+    - Write the root `Cargo.toml` as both the workspace and the `agenticforge` package, with an
+      `include` list, and the `xtask` member
+      ([ADR-0009](adr/0009-one-published-package.md); `docs/01-architecture.md`, "Source
+      layout").
+    - Carry over the `[workspace.lints]` tables from Grimoire's root `Cargo.toml` as it stands
+      at commit `700d685`, including `unsafe_code = "forbid"`
+      ([ADR-0013](adr/0013-no-unsafe-code.md)), and set `rust-version`.
+    - Write `src/main.rs`, and `src/lib.rs` with crate docs that say what the package is, where
+      each planned module fits, and that the library API serves only the binary and `xtask`.
+  - Accept: the four check commands pass, and the tree lists only the two workspace packages.
+  - Verify: `cargo fmt --all --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`;
+    `cargo test --workspace --locked --no-fail-fast`;
+    `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` (expect each to exit 0);
+    `cargo tree --workspace --edges normal,build,dev --target all --prefix none` (expect only
+    `agenticforge` and `xtask` lines)
+
+- [ ] **M1.4 — repo: license under the Apache License 2.0 only**
+  - Depends: M1.2, M1.3
+  - Do: run `/apply-apache-license`: one `LICENSE` with the license's standard text, no
+    `LICENSE-MIT` or `LICENSE-APACHE`, `license = "Apache-2.0"` in the manifests, and the license
+    header in each source file ([ADR-0003](adr/0003-apache-2-license.md)).
+  - Accept: `LICENSE` is the only license file at the root, and every manifest says `Apache-2.0`.
+  - Verify: `ls LICENSE*` (expect `LICENSE`); `grep -n 'license' Cargo.toml xtask/Cargo.toml`
+    (expect `Apache-2.0`, or `license.workspace = true`); `/apply-apache-license check` (expect
+    nothing missing)
+
+- [ ] **M1.5 — xtask: `cargo xtask deps`, the dependency check**
+  - Depends: M1.3
+  - Do: build `deps` as `docs/subsystems/xtask.md`, "`deps`", describes, after checking
+    CARGO-METADATA and GHA-SEC in `docs/specs.md`. Decide where action pins are recorded and
+    checked, and record it in that spec.
+  - Accept: `deps` passes on the repository, and fails, naming the problem, on fixtures with a
+    crate not on the first-party list, a third-party action, an action pinned to a tag, a `FROM`
+    line other than `scratch`, and a `.gitmodules` file.
+  - Verify: `cargo xtask deps` (expect exit 0); `cargo test -p xtask --locked deps` (expect pass)
+
+- [ ] **M1.6 — xtask: `cargo xtask links`, the offline link check**
+  - Depends: M1.3
+  - Do: build `links` as `docs/subsystems/xtask.md`, "`links`", describes, and list it under
+    **Checked documents** in `.claude/rules/roadmap-and-docs.md`.
+  - Accept: `links` passes on the repository, and fails on fixtures with a missing file, a missing
+    anchor, and a relative link in the root `README.md`.
+  - Verify: `cargo xtask links` (expect exit 0); `cargo test -p xtask --locked links` (expect pass)
+
+- [ ] **M1.7 — ci: checks on Linux, macOS, and Windows with platform actions only**
+  - Depends: M1.5, M1.6
+  - Do:
+    - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:
+      rustfmt, clippy, the tests on `ubuntu-24.04`, `macos-15`, and `windows-2025`, the check
+      of the minimum supported Rust version (MSRV), `cargo xtask deps`, `cargo xtask links`, and
+      the API docs, on every pull request and every push to `main` (`docs/04-quality.md`).
+    - Pin every action to a full commit hash, and give `GITHUB_TOKEN` read-only permissions.
+  - ⏳ needs GitHub: the first CI run on a pull request, and the maintainer's ruleset change
+    (`docs/05-release.md`, "Maintainer steps").
+  - Accept: CI passes on a pull request on all three operating systems.
+  - Verify: `cargo xtask deps` (expect exit 0); on GitHub, the pull request's CI run passes in
+    every job (read the run's summary in the **Actions** tab)
+
+- [ ] **M1.8 — docs: community files for Agenticforge**
+  - Depends: M1.7
+  - Do:
+    - Rewrite `CONTRIBUTING.md`, with a "Changing the code" section that joins the **Update map**,
+      `SECURITY.md`, and `CODE_OF_CONDUCT.md`, and the pull request template, the issue forms,
+      and `CODEOWNERS` in `.github/`.
+    - Add `CONTRIBUTING.md` to the **Update map** in `.claude/rules/roadmap-and-docs.md`.
+  - Accept: no community file, issue form, pull request template, or `CODEOWNERS` entry
+    mentions Grimoire, and the links resolve.
+  - Verify: `git grep -il grimoire -- CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md .github/`
+    (expect no output); `cargo xtask links` (expect exit 0)
+
+- [ ] **M1.9 — deps: evaluate the maintainer's format crates**
+  - Depends: M1.5
+  - Decide first: for each crate, whether Agenticforge uses it or writes the code here. The user
+    decides, from this task's findings.
+  - Do: for `lunaferra-json`, `lunaferra-toml`, and `cargobay-codec`, check the owners on
+    crates.io (CRATES-OWNERS), the source repository, the package tree, the license against
+    Apache-2.0, the MSRV against the workspace's, and the API against `docs/subsystems/formats.md`;
+    record each result in the register in `docs/02-dependency-policy.md`, and write a decision
+    record for each crate adopted.
+  - Accept: the JSON, TOML, and archive rows of the register say "Decided", with the reason, and
+    any adopted crate is on `deps`'s first-party list.
+  - Verify: `cargo xtask deps` (expect exit 0); `cargo tree --workspace --edges normal,build,dev --target all --prefix none`
+    (expect only workspace packages and crates on the first-party list)
+
+- [ ] **M1.10 — ci: measure coverage with the toolchain's `llvm-tools`**
+  - Depends: M1.7
+  - Do: check LLVM-COV in `docs/specs.md`, build `cargo xtask coverage` (`docs/04-quality.md`),
+    run it in CI, set the **Coverage command** in `.claude/rules/testing.md`, and propose a
+    **Coverage floor** to the user.
+  - Accept: the command prints line and branch coverage for the workspace.
+  - Verify: `rustup component add llvm-tools`; `cargo xtask coverage` (expect a report and exit 0)
+
+**Exit criteria (M1):** a fresh clone passes every check in CI on Linux, macOS, and Windows; the
+package tree holds only `agenticforge`, `xtask`, and any crate M1.9 adopted; every action is from
+the `actions` or `github` organizations; and the license is Apache-2.0 only.
+
+---
+
+## M2 — Browse Doctrina and copy rules and skills by number
+
+**Goal:** `agenticforge` lists every Doctrina rule and skill under a number that never changes,
+and copies the ones a user types into the project in the current folder, where any agent that
+reads `AGENTS.md` or Agent Skills can use them.
+
+- [ ] **M2.1 — xtask: `cargo xtask sync-doctrina`**
+  - Depends: M1.7
+  - Do: check DOCTRINA in `docs/specs.md`, then build `sync-doctrina` and the YAML front matter
+    reader as `docs/subsystems/catalog.md`, "The Doctrina copy", and
+    `docs/subsystems/formats.md`, "YAML front matter", describe. Run the first sync, and add the CI
+    job that checks the copy against a checkout of the recorded commit.
+  - Accept: `catalog/doctrina/` holds `SOURCE`, `LICENSE`, `README.md`, and every rule and skill
+    of the recorded commit (25 rules and 12 skills at `d115223`); `--check` passes; the command refuses fixture checkouts with a symbolic
+    link, an oversized file, text that isn't UTF-8, and a bad name.
+  - Verify: `cargo xtask sync-doctrina --check --from ../Doctrina` with `../Doctrina` at the
+    recorded commit (expect exit 0); `cargo test -p xtask --locked sync` (expect pass)
+
+- [ ] **M2.2 — catalog: the number register and the generated index**
+  - Depends: M2.1
+  - Do: build `cargo xtask catalog` and `--check`, `catalog/numbers.txt`, and
+    `src/catalog/index.rs`, as `docs/subsystems/catalog.md`, "Entries and numbers", "Summaries",
+    and "The generated index", describe ([ADR-0005](adr/0005-stable-entry-numbers.md)). Add
+    `--check` to CI.
+  - Accept: the first run numbers Doctrina's rules from 1 in alphabetical order, then its skills;
+    the index compiles; `--check` passes; a test fails when a fixture changes or reuses a number.
+  - Verify: `cargo xtask catalog --check` (expect exit 0); `cargo test --workspace --locked catalog`
+    (expect pass)
+
+- [ ] **M2.3 — cli: arguments, help, exit codes, and `docs/cli.md`**
+  - Depends: M1.3
+  - Do: build the argument parser, the output type, `--help`, `--version`, and the exit codes, as
+    `docs/subsystems/cli.md` describes; write `docs/cli.md` and the test that compares it with
+    the command tree and the exit codes, and list it under **Checked documents**.
+  - Accept: `--help` lists every command; an unknown flag exits with code 2 and names the flag;
+    the test fails when `docs/cli.md` and the code disagree.
+  - Verify: `cargo test --workspace --locked cli_doc` (expect pass);
+    `cargo run --quiet -- --no-such-flag; echo $?` (expect an error naming the flag, then `2`)
+
+- [ ] **M2.4 — cli: `list` and `show`**
+  - Depends: M2.2, M2.3
+  - Do: build `list`, with `--kind`, and `show`, and add the Doctrina commit to `--version`, as
+    `docs/subsystems/cli.md` describes.
+  - Accept: `list` prints every catalog entry grouped by kind, with the numbers in
+    `catalog/numbers.txt`; `show <number>` prints the entry's text; a retired or unknown number
+    exits with code 2.
+  - Verify: `cargo test --workspace --locked list`; `cargo test --workspace --locked show` (expect
+    pass); `cargo run --quiet -- list` (expect every Doctrina rule and skill, each with its number)
+
+- [ ] **M2.5 — install: root-confined writes**
+  - Depends: M1.3
+  - Do: build paths, plans, the checks before writing, and the writer, as
+    `docs/subsystems/install.md` describes
+    ([ADR-0010](adr/0010-writes-confined-to-the-project-root.md)), with the temporary-project test
+    helper (`docs/04-quality.md`).
+  - ⏳ needs macOS and Windows: the hostile-input tests in CI.
+  - Accept: every hostile fixture in `install.md`, "Tests", is refused before anything is
+    written, on all three operating systems.
+  - Verify: `cargo test --workspace --locked install` (expect pass); on GitHub, the CI run passes
+    on macOS and Windows
+
+- [ ] **M2.6 — clients: the standard layout for rules and skills, and the `AGENTS.md` block**
+  - Depends: M2.2, M2.5
+  - Do:
+    - Check CC-MEM, CC-SKILL, SKILLS, AGENTSMD, CODEX-SKILLS, CURSOR-SKILLS, GEMINI-SKILLS, and
+      COPILOT-SKILLS in `docs/specs.md`, and the client markers.
+    - Build client detection, the rule and skill rows of the layout, and the managed block, as
+      `docs/subsystems/clients.md` and `install.md`, "Managed blocks", describe
+      ([ADR-0004](adr/0004-standard-conventions-for-any-llm.md)). Gemini CLI's
+      `context.fileName` bridge waits for M4.6, which has the JSON writer.
+  - Accept: plans for fixture projects with each client's markers, and with none, hold exactly
+    the changes the layout lists; the block edit leaves text outside the markers unchanged.
+  - Verify: `cargo test --workspace --locked clients` (expect pass)
+
+- [ ] **M2.7 — cli: `add` and the number prompt**
+  - Depends: M2.4, M2.6
+  - Do: build `add`, the number syntax, the prompt, and the record of installed entries, as
+    `docs/subsystems/cli.md` and `install.md`, "The record of installed entries", describe; add the
+    snapshot helper and the end-to-end tests in `tests/cli.rs` (`docs/04-quality.md`).
+  - ⏳ needs macOS and Windows: the end-to-end tests in CI.
+  - Accept: in a temporary project, `add` writes the plan's files and the record; it refuses to
+    write without `--yes` when input isn't a terminal; an existing user file isn't replaced
+    without `--force`.
+  - Verify: `cargo test --workspace --locked --test cli` (expect pass); by hand, in an empty
+    folder, run `agenticforge`, type two numbers, and answer `y` (expect the files the plan listed)
+
+- [ ] **M2.8 — cli: measure `list` and enforce its budget**
+  - Depends: M2.4
+  - Do: build `cargo xtask bench`, which builds the release binary, runs `list` 50 times, and
+    fails when the median wall time is over the budget in `docs/00-overview.md`. Record the
+    measured median in a note here.
+  - Accept: the bench prints the median and the limit, and passes on the Intel Core i7-11800H.
+  - Verify: `cargo xtask bench` on the maintainer's machine (expect a median of 20 ms or less, and
+    exit 0)
+
+**Exit criteria (M2):** on Linux, macOS, and Windows, adding every Doctrina rule and skill to an
+empty project writes exactly the files `docs/subsystems/clients.md` lists, and the maintainer sees
+the rules and skills load in at least two clients.
+
+---
+
+## M3 — Stay in line with Doctrina
+
+**Goal:** a change in Doctrina reaches users: a weekly pull request brings it into the catalog,
+and `agenticforge update` brings it into their projects without losing the values they filled in.
+
+- [ ] **M3.1 — install: merge new rule text and keep Project details**
+  - Depends: M2.7
+  - Do: build the merge as `docs/subsystems/install.md`, "Updating a rule", and `formats.md`,
+    "Markdown sections", describe ([ADR-0006](adr/0006-embedded-doctrina.md)).
+  - Accept: merging each Doctrina rule from an older commit into the current one keeps every
+    filled-in value, and the fixtures for an added, a removed, and a renamed value give the
+    planned results.
+  - Verify: `cargo test --workspace --locked merge` (expect pass)
+
+- [ ] **M3.2 — cli: `update`**
+  - Depends: M3.1
+  - Do: build `update` as `docs/subsystems/cli.md` describes.
+  - Accept: in a project with an older rule whose **Project details** are filled in, `update`
+    replaces the general text and keeps the values; a skill the user changed is a conflict.
+  - Verify: `cargo test --workspace --locked --test cli update` (expect pass)
+
+- [ ] **M3.3 — cli: `remove`**
+  - Depends: M2.7
+  - Do: build `remove` as `docs/subsystems/cli.md` describes.
+  - Accept: `remove` deletes only the files the record lists for those entries, refuses a file the
+    user changed unless they agree, and updates the record and the `AGENTS.md` block.
+  - Verify: `cargo test --workspace --locked --test cli remove` (expect pass)
+
+- [ ] **M3.4 — ci: the weekly Doctrina sync pull request**
+  - Depends: M1.7, M2.2
+  - Do: write `.github/workflows/doctrina-sync.yml`: weekly and on demand, check out Doctrina's
+    `main`, run `cargo xtask sync-doctrina` and `cargo xtask catalog`, and open a pull request
+    with the GitHub CLI when anything changed, with the sync's report as its description.
+  - ⏳ needs GitHub: a run on demand, and the repository setting that lets Actions create pull
+    requests.
+  - Accept: a run with Doctrina changed opens one pull request; a run with nothing changed opens
+    none.
+  - Verify: `cargo xtask deps` (expect exit 0); on GitHub, run the workflow by hand and read its
+    result
+
+**Exit criteria (M3):** a rule changed in Doctrina reaches a project through the sync pull
+request, a build, and `agenticforge update`, and every value the project filled in survives.
+
+---
+
+## M4 — Agents and MCP servers as modules
+
+**Goal:** Agenticforge installs agents and MCP servers that it carries as modules, registers them
+with each client a project uses, and runs the servers from its own binary.
+
+- [ ] **M4.1 — formats: JSON and TOML readers and writers**
+  - Depends: M1.9
+  - Do: check JSON and TOML in `docs/specs.md`, then build them as `docs/subsystems/formats.md`
+    describes, or wrap the crates M1.9 adopted; add the seeded generator for property tests.
+  - Accept: the property, edit, and hostile-input tests in `formats.md`, "Tests", pass.
+  - Verify: `cargo test --workspace --locked formats` (expect pass)
+
+- [ ] **M4.2 — mcp: the stdio runtime**
+  - Depends: M2.3, M4.1
+  - Do: check MCP-SPEC and JSONRPC in `docs/specs.md`, and which versions the five clients send;
+    build the loop, the versions, the tool registry, and `agenticforge mcp <name>`, as
+    `docs/subsystems/mcp.md` describes ([ADR-0008](adr/0008-mcp-over-stdio-in-the-binary.md));
+    add `tests/mcp.rs`.
+  - Accept: scripted conversations in each supported version get exactly the expected responses,
+    and hostile input gets errors while the server keeps running.
+  - Verify: `cargo test --workspace --locked --test mcp` (expect pass)
+
+- [ ] **M4.3 — catalog: the module format and `cargo xtask new`**
+  - Depends: M2.2
+  - Do: build the module description, `src/modules.rs` generation, the scaffold templates, and
+    the version check against the base branch, as `docs/subsystems/modules.md` describes
+    ([ADR-0007](adr/0007-agent-and-mcp-server-modules.md)).
+  - Accept: `cargo xtask new mcp-server <name>` writes a module that builds, gets the next number,
+    and passes the module tests; a changed module without a version bump fails the check.
+  - Verify: `cargo test -p xtask --locked new`; `cargo xtask catalog --check` (expect pass and
+    exit 0)
+
+- [ ] **M4.4 — mcp: the `doctrina` server**
+  - Depends: M4.2, M4.3
+  - Do: build the module and its tools as `docs/subsystems/mcp.md`, "The `doctrina` server",
+    describes.
+  - Accept: each tool answers every valid argument and reports every error.
+  - Verify: `cargo test --workspace --locked doctrina` (expect pass)
+
+- [ ] **M4.5 — mcp: the `roadmap` server**
+  - Depends: M4.2, M4.3
+  - Decide first: whether the server also reads layouts other than `docs/roadmap.md` and
+    `docs/adr/`.
+  - Do: build the module and its tools as `docs/subsystems/mcp.md`, "The `roadmap` server",
+    describes.
+  - Accept: on this repository, `next_task` returns the first unblocked task in this file.
+  - Verify: `cargo test --workspace --locked roadmap` (expect pass)
+
+- [ ] **M4.6 — clients: register MCP servers with each client**
+  - Depends: M2.6, M4.1, M4.3
+  - Do: check CC-MCP, COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, GEMINI-SETTINGS, and GEMINI-CONTEXT in
+    `docs/specs.md`; build the MCP rows of the layout, the way each client passes the project
+    root, and Gemini CLI's `context.fileName` bridge, as `docs/subsystems/clients.md` describes.
+  - ⏳ needs the clients: the maintainer checks that Claude Code and Codex list the servers' tools.
+  - Accept: configuration files that already hold other servers and settings keep them; each
+    client's entry starts `agenticforge mcp <name>`.
+  - Verify: `cargo test --workspace --locked --test cli mcp_entries` (expect pass); by hand, after
+    `agenticforge add` of the `doctrina` server, Claude Code and Codex list its tools
+
+- [ ] **M4.7 — agents: install agents for each client**
+  - Depends: M4.3, M4.6
+  - Do: check CC-AGENT, CURSOR-AGENTS, COPILOT-AGENTS, GEMINI-AGENTS, and CODEX-SUBAGENTS in
+    `docs/specs.md`; build agent rendering and the tool-name mapping, as
+    `docs/subsystems/clients.md`, "Rendering an agent", describes.
+  - Accept: an agent is written only for the clients its module lists, with each client's tool
+    limits, and its server is registered with it.
+  - Verify: `cargo test --workspace --locked --test cli agents` (expect pass)
+
+- [ ] **M4.8 — agents: `security-reviewer`, with a `secret-scan` tool**
+  - Depends: M4.2, M4.7
+  - Do: write the module from Grimoire's `security-reviewer` instructions, as they stand at
+    commit `700d685`, with a read-only `secret-scan` tool that finds credentials by known prefixes and
+    shapes and never prints a whole secret (`docs/subsystems/modules.md`, "The first modules").
+  - ⏳ needs the clients: the maintainer runs the agent in Claude Code.
+  - Accept: the tool finds each fixture credential, masks it, and reports no match in clean
+    fixtures; the agent installs for the clients its module lists.
+  - Verify: `cargo test --workspace --locked security_reviewer` (expect pass)
+
+**Exit criteria (M4):** in a fresh project, `agenticforge add` of `doctrina`, `roadmap`, and
+`security-reviewer` registers them with every client the project uses, Claude Code and Codex call
+both servers' tools, and the agent runs in Claude Code.
+
+---
+
+## M5 — Release binaries on GitHub and crates.io
+
+**Goal:** every pull request proves that all six targets build, and a pushed tag publishes the
+binaries on GitHub Releases, with checksums and attestations, and the crate on crates.io.
+
+- [ ] **M5.1 — xtask: `cargo xtask release plan`**
+  - Depends: M1.7
+  - Do: build `release plan` as `docs/subsystems/release.md`, "Plan", describes.
+  - Accept: each event and ref gives the expected mode, and a tag that doesn't match the version or
+    the changelog is refused.
+  - Verify: `cargo test -p xtask --locked release_plan` (expect pass)
+
+- [ ] **M5.2 — xtask: `cargo xtask release build` and the archives**
+  - Depends: M1.9, M5.1
+  - Do: set the `dist` profile (`docs/05-release.md`), and build the build, smoke test, archive,
+    and size report as `docs/subsystems/release.md`, "Build", describes.
+  - Accept: on Linux, the command builds the target, runs the smoke test, and writes an archive
+    holding the binary, `LICENSE`, `LICENSE-DOCTRINA`, and `README.md`.
+  - Verify: `cargo xtask release build --target x86_64-unknown-linux-musl --out dist` (expect an
+    archive in `dist/` and exit 0); `cargo test -p xtask --locked release_build` (expect pass)
+
+- [ ] **M5.3 — ci: the release dry run for six targets**
+  - Depends: M5.2
+  - Do: check RUNNERS in `docs/specs.md` for all six runner labels, then write
+    `.github/workflows/release.yml` in dry-run mode, with the size report
+    ([ADR-0014](adr/0014-binary-size-tracked.md)).
+  - ⏳ needs GitHub: the dry run on a pull request.
+  - Accept: every pull request builds and smoke-tests all six targets, and the summary lists each
+    binary's size.
+  - Verify: `cargo xtask deps` (expect exit 0); on GitHub, the pull request's release dry run
+    passes in all six build jobs
+
+- [ ] **M5.4 — release: the GitHub Release with checksums and attestations**
+  - Depends: M5.3
+  - Do: check ATTEST in `docs/specs.md`, then add the release mode's publish jobs, as
+    `docs/subsystems/release.md`, "Publish", describes.
+  - ⏳ needs GitHub: a release of a pre-release tag that the maintainer chooses.
+  - Accept: the release holds every archive and `SHA256SUMS`, and each verifies.
+  - Verify: `sha256sum -c SHA256SUMS` in a folder of the downloaded files (expect every line
+    `OK`); `gh attestation verify <archive> --repo jabbott-iii/Agenticforge` (expect success)
+
+- [ ] **M5.5 — release: crates.io through trusted publishing**
+  - Depends: M5.3
+  - Do: check CRATES-TP in `docs/specs.md`; add `cargo package` to the dry run and the publish job
+    to the release mode; check the crate's size against crates.io's limit.
+  - ⏳ needs crates.io: the maintainer's first publish with a token, and the trusted publisher.
+  - Accept: the dry run packages the crate with `catalog/` inside it and no other folders.
+  - Verify: `cargo publish --dry-run --locked` (expect success); `cargo package --list --locked`
+    (expect `src/`, `catalog/`, and the root files, and no `docs/`, `.github/`, or `xtask/`)
+
+- [ ] **M5.6 — xtask: `cargo xtask release prepare`**
+  - Depends: M5.1
+  - Do: build `release prepare`, which reads the Conventional Commits since the last tag, chooses
+    the next version as `docs/05-release.md`, "Versioning", says, and writes the new section of
+    `CHANGELOG.md` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)).
+  - Accept: fixture histories with a fix, a feature, and a breaking change give the expected
+    versions and changelog sections.
+  - Verify: `cargo test -p xtask --locked release_prepare` (expect pass)
+
+**Exit criteria (M5):** the dry run passes for all six targets on a pull request,
+`cargo publish --dry-run --locked` passes, and the maintainer has reviewed what
+`cargo xtask release prepare` proposes for v0.1.0.
+
+---
+
+## M6 — Every channel, and v0.1.0
+
+**Goal:** v0.1.0 installs from GitHub Releases, crates.io, Docker, Homebrew, Scoop, winget, and
+apt, on every platform each channel serves.
+
+- [ ] **M6.1 — release: the Docker image on the GitHub Container Registry**
+  - Depends: M5.4
+  - Do: check OCI-GHCR and ATTEST in `docs/specs.md`, then write the `Dockerfile` and the image
+    job, as `docs/subsystems/release.md`, "Channels", describes.
+  - ⏳ needs GitHub: a push of the image for the maintainer's pre-release tag.
+  - Accept: the image has `linux/amd64` and `linux/arm64`, holds only the binary and the licenses,
+    and runs `agenticforge --version`.
+  - Verify: `docker run --rm ghcr.io/jabbott-iii/agenticforge:<version> --version` (expect the
+    version); `gh attestation verify oci://ghcr.io/jabbott-iii/agenticforge:<version> --repo jabbott-iii/Agenticforge`
+    (expect success)
+
+- [ ] **M6.2 — release: the Homebrew tap**
+  - Depends: M5.4
+  - Do: check BREW in `docs/specs.md`; build the formula writer and the job that pushes it to
+    `jabbott-iii/homebrew-tap`, deciding with the maintainer how the job gets write access.
+  - ⏳ needs the maintainer: the tap repository and its access.
+  - Accept: the formula installs the release on macOS and Linux.
+  - Verify: `brew install jabbott-iii/tap/agenticforge && agenticforge --version` (expect the
+    version)
+
+- [ ] **M6.3 — release: the Scoop bucket**
+  - Depends: M5.4
+  - Do: check SCOOP in `docs/specs.md`; build the manifest writer and the job that pushes it to
+    `jabbott-iii/scoop-bucket`, deciding with the maintainer how the job gets write access.
+  - ⏳ needs the maintainer: the bucket repository and its access.
+  - Accept: the manifest installs the release on Windows x86-64 and ARM64.
+  - Verify: `scoop bucket add jabbott-iii https://github.com/jabbott-iii/scoop-bucket`;
+    `scoop install agenticforge; agenticforge --version` (expect the version)
+
+- [ ] **M6.4 — release: the winget manifests**
+  - Depends: M5.4
+  - Decide first: whether the maintainer submits each winget pull request by hand, or a workflow
+    does with a classic personal access token.
+  - Do: check WINGET in `docs/specs.md`; build the manifest writer for `jabbott-iii.Agenticforge`.
+  - ⏳ needs the maintainer: the first submission to `microsoft/winget-pkgs` and its review.
+  - Accept: the manifests pass `winget validate`, and the merged package installs.
+  - Verify: `winget validate --manifest <folder>` (expect success); after the merge,
+    `winget install jabbott-iii.Agenticforge` (expect the version)
+
+- [ ] **M6.5 — release: `.deb` packages and a signed apt repository**
+  - Depends: M5.4
+  - Do: check DEB and APT-REPO in `docs/specs.md`; decide between `dpkg-deb` and writing the
+    package here (`docs/02-dependency-policy.md`); build the packages, the repository index, its
+    GnuPG signature, and the GitHub Pages publish job.
+  - ⏳ needs the maintainer: the signing key, its secret, and the Pages site.
+  - Accept: on Debian and Ubuntu, on x86-64 and ARM64, adding the repository and its key lets
+    `apt install agenticforge` install the release, and `apt upgrade` the next one.
+  - Verify: `apt-get update && apt-get install -y agenticforge && agenticforge --version` in a
+    Debian container with the repository added (expect the version)
+
+- [ ] **M6.6 — docs: install instructions and the user reference**
+  - Depends: M6.1, M6.2, M6.3, M6.4, M6.5
+  - Do: write the install section of `README.md` for every channel, complete `docs/cli.md`, and
+    write the supported versions in `SECURITY.md`.
+  - Accept: every channel has tested install steps, and the README's links are absolute.
+  - Verify: `cargo xtask links` (expect exit 0); `cargo test --workspace --locked cli_doc`
+    (expect pass)
+
+- [ ] **M6.7 — release: v0.1.0**
+  - Depends: M2.8, M3.2, M3.3, M3.4, M4.8, M5.5, M5.6, M6.6
+  - Do: follow the release checklist in `docs/05-release.md`, and update every **Status
+    location**.
+  - ⏳ needs the maintainer: the tag push, which publishes to every channel and can't be undone.
+  - Accept: v0.1.0 installs from all seven channels, and `agenticforge --version` prints `0.1.0`
+    on each platform.
+  - Verify: the "Verify" commands of M5.4, M5.5, and M6.1 to M6.5, run against v0.1.0 (expect
+    each to pass)
+
+**Exit criteria (M6):** the maintainer installs v0.1.0 from every channel on each platform it
+serves, and adds a rule, a skill, an agent, and an MCP server to a project with it.
+
+---
+
+## Backlog (each needs a trigger or a decision)
+
+| Item | Trigger / reason |
+| :- | :- |
+| `agenticforge update --from <Doctrina checkout>`, to use Doctrina changes before a release | A user asks for a Doctrina change before the next release ships it |
+| Bundles: named sets of numbers, such as a starter set for Rust projects | An issue asks for one, or users report adding the same set to many projects |
+| An HTTP transport and OAuth for the MCP servers | A user needs a remote or shared server; it needs a cryptography exception and a new record ([ADR-0008](adr/0008-mcp-over-stdio-in-the-binary.md)) |
+| Rules in each client's native format, such as Cursor's `.mdc` and Copilot's `.instructions.md` | A user reports a client that ignores `AGENTS.md` |
+| A full-screen terminal interface and colored output | A user asks for it, and a new record decides how without `unsafe` code ([ADR-0013](adr/0013-no-unsafe-code.md)) |
+| Hook modules, such as Grimoire's secret guard | A module needs a hook that runs on a client's events |
+| macOS notarization and Windows code signing | A user reports Gatekeeper or SmartScreen blocking the binary |
+| Other channels, such as npm, PyPI, or Nix | A user asks for one and the maintainer approves it ([ADR-0011](adr/0011-targets-and-channels.md)) |
+| Translations of Agenticforge's own text | A user asks for a language other than English |
+| A first-party mutation-testing tool | Coverage is measured (M1.10) and a bug that changed behavior reaches `main` with every test passing |
+| A first-party audit of workflow expressions and permissions, beyond the pins `deps` checks | A workflow gains a `run:` step that expands an event field a user controls, such as a pull request title, or before the v0.1.0 tag (M6.7) |
+| Removing a client from a project's record | A user asks to stop writing a client's bridges |
+| MCP entries that start the servers through `docker run` | A user installs Agenticforge only as the container image and wants clients to use its servers |

@@ -1,0 +1,117 @@
+# 05 — Release
+
+**Status:** nothing is released, and nothing of Agenticforge is built yet. Planning is done; the
+next task is M1.1 in `docs/roadmap.md`.
+
+This document says how Agenticforge will be versioned, built, packaged, and released
+([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
+[ADR-0012](adr/0012-first-party-release-and-check-tooling.md), first-party release tooling).
+`docs/subsystems/release.md` has the design of each step.
+
+## Build profiles
+
+| Profile | Used for | Settings |
+| --- | --- | --- |
+| `dev` | local work and tests | Cargo's defaults |
+| `release` | local `--release` builds | Cargo's defaults, so they stay fast |
+| `dist` | every published binary | inherits `release`, with link-time optimization, one codegen unit, and debug information stripped; task M5.2 sets and records the exact values |
+
+## Versioning
+
+- The `agenticforge` package follows SemVer. While it is 0.x, a breaking change raises the minor
+  version (0.1.0 to 0.2.0) and any other change raises the patch version. From 1.0.0, a breaking
+  change raises the major version and a new feature the minor version.
+- `cargo xtask release prepare` (task M5.6) chooses the next version from the Conventional Commits
+  since the last tag, and writes the new section of `CHANGELOG.md`. A breaking change is marked
+  with `!` or a `BREAKING CHANGE:` footer, as `.claude/rules/commits.md` says.
+- An MSRV bump is breaking while Agenticforge is 0.x.
+- Each agent and MCP server module has its own version and `CHANGELOG.md`
+  ([ADR-0007](adr/0007-agent-and-mcp-server-modules.md)). A change to what a module installs
+  needs a bump there and a changelog entry.
+- A Doctrina sync is a change to the catalog: it is `feat(catalog)` when it adds an entry and
+  `fix(catalog)` otherwise, and is breaking when it retires an entry or renames one without
+  keeping its number.
+
+### The public API
+
+These are the things users and scripts rely on. Breaking any of them is a breaking change:
+
+- the `agenticforge` commands, their flags, and the exit codes, as `docs/cli.md` lists them (task
+  M2.3);
+- the entry numbers ([ADR-0005](adr/0005-stable-entry-numbers.md));
+- the files and locations Agenticforge writes in a project, the markers of its managed blocks,
+  and the format of its record of installed entries
+  ([ADR-0004](adr/0004-standard-conventions-for-any-llm.md));
+- each MCP server's tool names, arguments, and results;
+- the container image's entry point.
+
+The Rust library API isn't public: it serves the binary and `xtask` only
+([ADR-0009](adr/0009-one-published-package.md)).
+
+## Packaging
+
+Every channel ships the six binaries that one release workflow run builds
+([ADR-0011](adr/0011-targets-and-channels.md)):
+
+| Channel | Package | Built by |
+| --- | --- | --- |
+| GitHub Releases | `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows, each with `LICENSE`, Doctrina's license, and `README.md`; `SHA256SUMS`; an attestation for each file | M5.2, M5.4 |
+| crates.io | the `agenticforge` package, with `catalog/` inside it | M5.5 |
+| Docker | `ghcr.io/jabbott-iii/agenticforge:<version>` and `:latest`, for `linux/amd64` and `linux/arm64`, built `FROM scratch` | M6.1 |
+| Homebrew | `Formula/agenticforge.rb` in `jabbott-iii/homebrew-tap` | M6.2 |
+| Scoop | `bucket/agenticforge.json` in `jabbott-iii/scoop-bucket` | M6.3 |
+| winget | the manifests for `jabbott-iii.Agenticforge`, in a pull request to `microsoft/winget-pkgs` | M6.4 |
+| apt | `agenticforge_<version>_amd64.deb` and `_arm64.deb` in a signed apt repository on GitHub Pages | M6.5 |
+
+## Release pipeline
+
+Planned; tasks M5.1 to M6.5 build it, and `docs/subsystems/release.md` describes it.
+
+1. On every pull request, `release.yml` runs a dry run: it plans the release, builds all six
+   targets, runs each binary's smoke test, writes the archives and their checksums, and reports
+   each binary's size ([ADR-0014](adr/0014-binary-size-tracked.md)). It publishes nothing.
+2. The maintainer runs `cargo xtask release prepare`, reviews the version and the changelog, and
+   merges them.
+3. The maintainer pushes the tag `v<version>`. The release workflow builds the six targets again,
+   attests every file, and creates the GitHub Release.
+4. The same run publishes the crate to crates.io through trusted publishing, pushes and attests
+   the image, and updates the tap, the bucket, the apt repository, and the winget manifests.
+
+A pushed tag publishes to every channel, and none of it can be undone: crates.io and GitHub's
+immutable releases never reuse a version.
+
+## Crash reporting
+
+None. Agenticforge sends nothing over the network ([ADR-0006](adr/0006-embedded-doctrina.md)). A
+panic prints Rust's message to standard error and exits with code 101, and users report problems
+in GitHub issues.
+
+## Release checklist
+
+1. Every milestone task the release includes is ticked in `docs/roadmap.md`, and the release dry
+   run passed on the last commit of `main`.
+2. `cargo xtask sync-doctrina --check` passes, and the recorded Doctrina commit is the one
+   intended for this release.
+3. `cargo xtask bench` passes on the maintainer's machine (task M2.8).
+4. `cargo xtask release prepare` wrote the version and the changelog section, and both were
+   reviewed.
+5. The **Status locations** in `.claude/rules/roadmap-and-docs.md` agree with the release.
+6. The tag is pushed, and every job in the release run passed.
+7. Each channel installs the new version, and `agenticforge --version` prints it.
+
+## Maintainer steps
+
+These need the maintainer's accounts, and no workflow can do them:
+
+- Update the GitHub repository's description, which still describes Grimoire.
+- Turn on secret scanning, push protection, and private vulnerability reporting, and require the
+  CI checks in the branch ruleset once task M1.7 adds them.
+- Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
+  has no pending publisher (`docs/specs.md`, CRATES-TP).
+- Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release
+  workflow a way to push to them (task M6.2 and M6.3 decide which).
+- Create the GnuPG key that signs the apt repository, store it as a repository secret whose name
+  task M6.5 sets, and publish the public key.
+- Decide how winget pull requests are submitted, because the tools need a classic personal access
+  token (task M6.4).
+- Make the GHCR package public after its first push.
