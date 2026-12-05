@@ -1334,6 +1334,16 @@ mod tests {
     }
 
     #[test]
+    fn notices_that_the_table_to_remove_was_never_there() {
+        assert!(!same_except(
+            parse("a = 1\n").root(),
+            parse("a = 1\n").root(),
+            &["t"],
+            None
+        ));
+    }
+
+    #[test]
     fn lets_only_the_tables_an_added_table_needs_come_with_it() {
         let x = [("x", ValueKind::Integer(1))];
         let check = |new: &str, path: &[&str]| {
