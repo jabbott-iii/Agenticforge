@@ -827,6 +827,15 @@ mod tests {
     }
 
     #[test]
+    fn lists_folders_whose_names_are_not_ascii() {
+        let files = BTreeSet::from(["é/ü/x.md"]);
+        assert_eq!(
+            folders(&files),
+            BTreeSet::from(["é".to_owned(), "é/ü".to_owned()])
+        );
+    }
+
+    #[test]
     fn sorts_destinations_by_what_they_point_to() {
         let repository = |kind: Kind<'_>| match kind {
             Kind::Repository(path) => Some(path.to_owned()),
