@@ -26,30 +26,31 @@ pub struct Plan {
 
 impl Plan {
     /// The first two changes whose paths are the same, or where one is in a folder that the other
-    /// writes as a file, compared without regard to case. Such a plan can't be applied whole:
-    /// the second change would undo the first, or fail after it.
+    /// writes as a file, compared without regard to case: the earliest change that overlaps a
+    /// later one, with the first such later change. Such a plan can't be applied whole: the
+    /// second change would undo the first, or fail after it.
     pub(crate) fn overlap(&self) -> Option<(&RelPath, &RelPath)> {
-        let lowercase: Vec<String> = self
+        let paths: Vec<(&RelPath, String)> = self
             .changes
             .iter()
-            .map(|change| change.path().as_str().to_ascii_lowercase())
+            .map(Change::path)
+            .map(|path| (path, path.as_str().to_ascii_lowercase()))
             .collect();
-        for (first, first_text) in lowercase.iter().enumerate() {
-            for (second, second_text) in lowercase.iter().enumerate().skip(first + 1) {
-                if first_text == second_text
-                    || is_inside(first_text, second_text)
-                    || is_inside(second_text, first_text)
-                {
-                    return self
-                        .changes
-                        .get(first)
-                        .zip(self.changes.get(second))
-                        .map(|(a, b)| (a.path(), b.path()));
+        for (index, (first, first_lower)) in paths.iter().enumerate() {
+            for (second, second_lower) in paths.iter().skip(index + 1) {
+                if overlaps(first_lower, second_lower) {
+                    return Some((*first, *second));
                 }
             }
         }
         None
     }
+}
+
+/// Whether two paths, already in lowercase, are the same, or one is inside a folder that the
+/// other names.
+fn overlaps(a: &str, b: &str) -> bool {
+    a == b || is_inside(a, b) || is_inside(b, a)
 }
 
 /// Whether `inner` is a path inside the folder `outer`.
