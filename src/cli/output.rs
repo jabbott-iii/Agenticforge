@@ -40,6 +40,12 @@ impl<O: Write, E: Write> Output<O, E> {
         (self.stdout, self.stderr)
     }
 
+    /// Standard output itself, for `agenticforge mcp`, which writes each MCP response to it as the
+    /// response is ready.
+    pub(crate) const fn stdout(&mut self) -> &mut O {
+        &mut self.stdout
+    }
+
     /// Writes `text` to standard output and flushes it, so a failure shows up here rather than
     /// when the process exits.
     pub(crate) fn result(&mut self, text: &str) -> io::Result<()> {
@@ -116,6 +122,13 @@ pub(crate) mod tests {
         let mut output = Output::new(Vec::new(), Vec::new());
         output.result("one\ntwo\n").unwrap();
         assert_eq!(output.into_parts(), (b"one\ntwo\n".to_vec(), Vec::new()));
+    }
+
+    #[test]
+    fn stdout_gives_standard_output_to_write_to() {
+        let mut output = Output::new(Vec::new(), Vec::new());
+        output.stdout().extend_from_slice(b"{}\n");
+        assert_eq!(output.into_parts(), (b"{}\n".to_vec(), Vec::new()));
     }
 
     #[test]

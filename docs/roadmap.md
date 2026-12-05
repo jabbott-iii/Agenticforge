@@ -1,17 +1,19 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.6, M1.9, M2.3, and M4.1 are ticked:
-Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina, the
-`agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks, both
-are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
-workflows' actions, and the base images against the dependency policy, `cargo xtask links` checks
-the links and anchors in the Markdown files, the maintainer's `cargobay-codec` crate is chosen to
-read and write JSON and TOML, `agenticforge` parses its command line, prints `--help` and
-`--version`, and exits with the codes `docs/cli.md` lists, and the library reads and writes JSON and
-edits a TOML file's tables through that crate, within its own limits. None of Agenticforge's
-features is built. The next task is M1.7, whose workflow is written and waits on its first run on a
-pull request on GitHub. M2.5's root-confined writes are written and pass on Linux, and wait on that
-run for macOS and Windows; M4.2 is the next task that can be done locally. (2026-12-04)
+**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.6, M1.9, M2.3, M4.1, and M4.2 are
+ticked: Grimoire's code and files are gone, the rules and skills this repository follows match
+Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and API
+docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the
+packages, the workflows' actions, and the base images against the dependency policy,
+`cargo xtask links` checks the links and anchors in the Markdown files, the maintainer's
+`cargobay-codec` crate is chosen to read and write JSON and TOML, `agenticforge` parses its
+command line, prints `--help` and `--version`, and exits with the codes `docs/cli.md` lists, the
+library reads and writes JSON and edits a TOML file's tables through that crate, within its own
+limits, and `agenticforge mcp <name>` runs the MCP runtime for MCP 2025-11-25 and 2026-07-28,
+with no server built in yet. None of Agenticforge's features is built. The next task is M1.7,
+whose workflow is written and waits on its first run on a pull request on GitHub. M2.5's
+root-confined writes are written and pass on Linux, and wait on that run for macOS and Windows;
+every other task waits on one of the two. (2026-12-05)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -610,7 +612,32 @@ with each client a project uses, and runs the servers from its own binary.
   - Accept: the property, edit, and hostile-input tests in `formats.md`, "Tests", pass.
   - Verify: `cargo test --workspace --locked formats` (expect pass)
 
-- [ ] **M4.2 — mcp: the stdio runtime**
+- [x] **M4.2 — mcp: the stdio runtime**
+  - Note: on 2026-12-05, MCP-SPEC was checked again (Partial: the end of each version's
+    `schema.ts` was read only through a summary), JSONRPC was verified, and MCP-CLIENTS was added
+    to `docs/specs.md` (Partial). Codex `rust-v0.174.0` sends 2025-06-18 by default and accepts
+    any version back, Gemini CLI v0.72.0 and GitHub Copilot in VS Code send 2025-11-25, Claude
+    Code's v2 runtime and an opt-in Codex mode ask for 2026-07-28 first, and Cursor and the
+    Copilot CLI state no version. So the runtime speaks both 2026-07-28 and 2025-11-25, and
+    chooses for each request: one whose `_meta` names a protocol version gets 2026-07-28, any
+    other 2025-11-25.
+  - Note: choices the spec left open, recorded in `docs/subsystems/mcp.md`: `initialize` always
+    answers 2025-11-25; the tools before `initialize` and a second `initialize` get -32600; a
+    batch gets one -32600; a line over 1 MiB gets -32600 and is dropped as it is read; lines of
+    only spaces, tabs, and carriage returns are skipped; `ttlMs` is one hour and `cacheScope`
+    `"public"`; and every tool is sent with `readOnlyHint: true`. The sketch's `ToolDef` became
+    `Server` and `Tool`, with `call: fn(&Args) -> Result<String, ToolError>`, no `read_only`
+    field, and no `Context` until M4.5. `formats::json` gained `to_string_compact`.
+  - Note: `tests/mcp.rs` drives `mcp::serve` with a fixture server, not the built binary as
+    `mcp.md` planned, because the binary has no server until M4.4, and a server only for tests
+    would ship in it or need code that behaves differently under test. `tests/cli.rs` runs every
+    server in `mcp::SERVERS` through the binary, so it covers `doctrina` once M4.4 adds it.
+  - Note: on 2026-12-05 with Rust 1.100.0 on Linux, `cargo test --workspace --locked --test mcp`
+    passed (23 tests), and the workspace's 412 tests and the other checks passed, the MSRV check
+    with `+1.100.1`. Breaking each check in turn (the line limit, blank lines, the second
+    `initialize`, the version check, the capabilities check, the wait for `initialize`,
+    `isError`, `readOnlyHint`, both ends of the tool-name length, a bad `id` beside a `result`,
+    array `params`, and the server lookup) failed at least one named test.
   - Note (from M4.1): `formats::json` has only a pretty writer, which writes several lines and
     ends with a line break. An MCP message over stdio is one line, so this task adds a compact
     writer, from the codec's, to `src/formats/json.rs`.
@@ -624,6 +651,11 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked --test mcp` (expect pass)
 
 - [ ] **M4.3 — catalog: the module format and `cargo xtask new`**
+  - Note (from M4.2): an MCP server module defines an `mcp::Server`, a name, a version, and its
+    `mcp::Tool`s, and the generated code lists each one in `mcp::SERVERS` in `src/mcp/mod.rs`,
+    which is empty today. `Server::check` refuses a bad tool name, a repeated name, or an input
+    schema that isn't a JSON object schema; the unit test
+    `every_built_in_server_passes_its_check_and_has_its_own_name` runs it on every server.
   - Depends: M2.2
   - Do: build the module description, `src/modules.rs` generation, the scaffold templates, and
     the version check against the base branch, as `docs/subsystems/modules.md` describes
@@ -634,6 +666,11 @@ with each client a project uses, and runs the servers from its own binary.
     exit 0)
 
 - [ ] **M4.4 — mcp: the `doctrina` server**
+  - Note (from M4.2): once `doctrina` is in `mcp::SERVERS`,
+    `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in
+    `tests/cli.rs` starts it through the binary. Add conversations with the built binary in each
+    protocol version to `tests/mcp.rs` (`docs/04-quality.md`), and list the server and its tools
+    in `docs/cli.md`, whose `agenticforge mcp` section says that no server is built in yet.
   - Depends: M4.2, M4.3
   - Do: build the module and its tools as `docs/subsystems/mcp.md`, "The `doctrina` server",
     describes.
@@ -641,6 +678,10 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked doctrina` (expect pass)
 
 - [ ] **M4.5 — mcp: the `roadmap` server**
+  - Note (from M4.2): the parser in `src/cli/args.rs` takes exactly one argument after `mcp`, so
+    this task adds `--root <dir>` to the `MCP` command, to `docs/cli.md`, and to
+    `Request::Mcp`. A tool's `call` takes only `&Args` today; give it the root through a context
+    argument, as `docs/subsystems/mcp.md`, "Tools", says.
   - Depends: M4.2, M4.3
   - Decide first: whether the server also reads layouts other than `docs/roadmap.md` and
     `docs/adr/`.

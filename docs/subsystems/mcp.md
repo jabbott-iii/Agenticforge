@@ -4,8 +4,8 @@ The runtime that lets Agenticforge's modules serve tools over the Model Context 
 JSON-RPC 2.0 messages on standard input and output, one per line, answered one at a time
 ([ADR-0008](../adr/0008-mcp-over-stdio-in-the-binary.md), MCP over stdio in the binary). JSON-RPC
 is a small protocol in which each request names a method and gets one response with the same
-`id`. A client starts a server with `agenticforge mcp <name>`. Nothing here is built yet: tasks
-M4.2, M4.4, and M4.5 build it.
+`id`. A client starts a server with `agenticforge mcp <name>`. Task M4.2 built the runtime, in
+`src/mcp/`; tasks M4.4 and M4.5 build the servers.
 
 ## Why a small synchronous runtime over stdio
 
@@ -18,48 +18,130 @@ at once.
 
 ## The loop
 
-Planned in M4.2:
+Built in M4.2 as `mcp::serve`, in `src/mcp/mod.rs` and `src/mcp/line.rs`:
 
-1. Read bytes from standard input up to `\n`. A line longer than 1 MiB is refused with a JSON-RPC
-   error and skipped.
-2. Parse it as one JSON-RPC message ([`formats.md`](formats.md)).
-3. Answer a request with exactly one response line on standard output; answer nothing to a
-   notification.
-4. Exit with code 0 when standard input closes.
+1. Read bytes from standard input up to `\n`, keeping at most 1 MiB (1,048,576 bytes,
+   `MAX_MESSAGE_BYTES`, the JSON reader's own limit). The rest of a longer line is read and
+   dropped without being kept, so memory stays bounded whatever arrives, and the line gets an
+   Invalid Request error (-32600) with a null `id`. The last line counts without a `\n`. A line
+   of only spaces, tabs, and carriage returns is skipped. A carriage return before the `\n` is
+   JSON whitespace, so `\r\n` line endings work too.
+2. Parse it as one JSON-RPC message with the JSON reader ([`formats.md`](formats.md)).
+3. Answer a request with exactly one response line on standard output, written as compact JSON
+   and flushed at once. Answer nothing to a notification, or to a response, since the server
+   sends no requests.
+4. Return when standard input ends; `agenticforge mcp` then exits with code 0.
 
 Nothing else is ever written to standard output; diagnostics go to standard error, as MCP's
-stdio transport requires.
+stdio transport requires. A failure to read standard input or to write standard output stops the
+loop, and `agenticforge mcp` reports it on standard error and exits with code 1
+([`cli.md`](cli.md)).
+
+## Reading a message
+
+Built in M4.2, in `src/mcp/message.rs`, from JSON-RPC 2.0 (JSONRPC in
+[`docs/specs.md`](../specs.md)). Each problem gets one error response, and the loop goes on:
+
+| The message | The answer |
+| --- | --- |
+| Not JSON as RFC 8259 defines it (a byte order mark, a comment, or a repeated key included), not UTF-8, or nested more than 64 levels deep | -32700 Parse error, naming the line and column where it has one, with a null `id` |
+| An array, a JSON-RPC batch | -32600, `batches aren't supported`, with a null `id`: MCP removed batches in 2025-06-18 |
+| Not an object, or an `id` that isn't a string or an integer | -32600, with a null `id`; MCP forbids a null `id` |
+| No `method`, a `method` that isn't a string, or a `jsonrpc` that isn't `"2.0"` | -32600, with the request's `id` |
+| `params` that is a number, string, Boolean, or null | -32600: JSON-RPC allows only an array or an object |
+| `params` that is an array | -32602: no MCP method takes one |
+| No `method`, but a `result` or an `error` | Nothing: it is a response |
+| A notification, valid or not | Nothing |
+
+Members the runtime doesn't know are ignored. An integer `id` is echoed exactly, from the most
+negative 64-bit integer to the largest unsigned one.
 
 ## Protocol versions
 
-The runtime answers in the version the client asks for, from those it supports. As Grimoire's
-register recorded on 2026-11-16 (MCP-SPEC in [`docs/specs.md`](../specs.md)):
+Checked against the specification on 2026-12-05 (MCP-SPEC in [`docs/specs.md`](../specs.md)),
+and built in M4.2, in `src/mcp/session.rs`:
 
-| Version | How a session starts | Methods the runtime must answer |
+| Version | How a session starts | Methods the runtime answers |
 | --- | --- | --- |
 | 2025-11-25 | `initialize`, then `notifications/initialized` | `initialize`, `ping`, `tools/list`, `tools/call` |
 | 2026-07-28 | no handshake: every request carries its protocol version in `_meta` | `server/discover`, `tools/list`, `tools/call` |
 
-M4.2 checks both versions against the specification, and which versions the five clients send,
-before writing the code, and records the result here.
+The runtime is what MCP 2026-07-28 calls dual-era: it chooses the version for each request.
+
+- **A request whose `params._meta` names `io.modelcontextprotocol/protocolVersion`** is answered
+  in 2026-07-28, with nothing kept from earlier requests.
+  - The version must be `"2026-07-28"`; any other gets -32022, `Unsupported protocol version`,
+    with `data` `{"supported": ["2026-07-28", "2025-11-25"], "requested": …}`.
+  - `_meta` must be an object, and must hold `io.modelcontextprotocol/clientCapabilities` as an
+    object; otherwise -32602.
+  - Every result starts with `"resultType": "complete"` and ends with
+    `_meta["io.modelcontextprotocol/serverInfo"]`, the server's name and version.
+  - `server/discover` lists both versions in `supportedVersions`. It and `tools/list` send a
+    `ttlMs` of 3600000 (one hour) and a `cacheScope` of `"public"`: a server's tools are compiled
+    into the binary and hold no user data, and a new binary is a new process.
+  - `ping` and `initialize` get -32601, because 2026-07-28 removed them.
+- **Any other request** is answered in 2025-11-25:
+  - `initialize` needs a string `protocolVersion` (else -32602) and always answers 2025-11-25,
+    whatever was asked. 2025-11-25 lets a server answer with another version it supports, and the
+    client decides whether to go on; Codex asks for 2025-06-18 and accepts any answer
+    (MCP-CLIENTS).
+  - A second `initialize` gets -32600.
+  - `tools/list` and `tools/call` before `initialize` get -32600, naming both ways to go on. The
+    specification doesn't say what a server does with them.
+  - The tools work as soon as `initialize` is answered; `notifications/initialized` isn't
+    waited for.
+  - `ping` gets `{}`, before `initialize` and after.
+  - `server/discover` without the version in `_meta` gets -32602, as a 2026-07-28 request missing
+    a required field.
+- Both kinds of request may come on one connection, in any order. A 2026-07-28 request neither
+  needs nor changes the 2025-11-25 handshake. An unknown method gets -32601 in either version.
+
+The clients checked on 2026-12-05 (MCP-CLIENTS in [`docs/specs.md`](../specs.md)) need both
+versions. Gemini CLI and GitHub Copilot in VS Code send 2025-11-25, and Codex sends 2025-06-18
+by default but accepts 2025-11-25 back. Claude Code's v2 runtime, and Codex in an opt-in mode,
+ask for 2026-07-28 first. Cursor and the Copilot CLI don't say.
 
 ## Tools
 
-Each module registers its tools:
+Built in M4.2, in `src/mcp/registry.rs`. Each module's server is a `Server`, and each of its
+tools a `Tool`:
 
 ```rust
-pub struct ToolDef {
-    pub name: &'static str,         // [A-Za-z0-9_.-], unique within the server
+pub struct Server {
+    pub name: &'static str,    // what `agenticforge mcp <name>` takes
+    pub version: &'static str, // sent as the server's version
+    pub tools: &'static [Tool],
+}
+
+pub struct Tool {
+    pub name: &'static str,         // 1 to 128 of [A-Za-z0-9_.-], unique within the server
     pub description: &'static str,
     pub input_schema: &'static str, // a JSON Schema object, as JSON text
-    pub read_only: bool,            // sent as the readOnlyHint annotation
-    pub call: fn(&Args, &Context) -> Result<ToolResult, ToolError>,
+    pub call: fn(&Args) -> Result<String, ToolError>,
 }
 ```
 
-A tool error is returned as a tool result with `isError: true`, so the agent sees it; a protocol
-error, such as an unknown method, is a JSON-RPC error with its standard code. Every tool in the
-first modules is read-only.
+- `Server::check` refuses a tool name outside the rule, two tools with one name, and an input
+  schema that isn't JSON or whose `"type"` isn't `"object"`. `serve` runs it before it reads
+  anything, and a unit test runs it on every built-in server.
+- `mcp::SERVERS` lists the servers built into the binary, which `agenticforge mcp <name>` looks
+  up by name. Task M4.3 gathers each module's server there.
+- A tool gets its arguments as `Args`, the members of the `arguments` object, and returns its
+  text, which goes out as one `{"type": "text"}` block with `isError: false`.
+- A `ToolError` goes out as a result with `isError: true` and its message as the text, so the
+  agent sees it. A protocol error is a JSON-RPC error: a `name` that isn't a string or
+  `arguments` that isn't an object get -32602, and an unknown tool gets -32602,
+  `Unknown tool: <name>`, as the specification's example does.
+- Every tool is listed with the annotation `readOnlyHint: true`, because no tool writes
+  (invariant 5).
+
+M4.2 changed the plan's sketch in three places:
+
+- It has no `read_only` field: every tool is read-only, so a field could only be wrong. A tool
+  that writes needs a new decision first.
+- It has no `Context` yet. M4.5's `roadmap` server needs the root it reads under, from
+  `--root`, and adds it then.
+- A result is text, without `structuredContent`, which no planned tool needs.
 
 ## The `doctrina` server
 
@@ -102,7 +184,13 @@ reads at most 4 MiB from any file. Other layouts, read from the project's own co
 
 | Invariant | Test |
 | --- | --- |
-| 1 to 4 | conversation tests in `tests/mcp.rs` that start the built binary and script each protocol version (M4.2) |
-| 3 | hostile-input tests: a 2 MiB line, truncated JSON, a batch, a request without `id`, and unknown methods (M4.2) |
+| 1 to 4 | conversation tests in `tests/mcp.rs` (M4.2), which script each protocol version, and both on one connection, through `mcp::serve` with a fixture server, and compare each response byte for byte; `converse` checks that every line is one JSON-RPC message |
+| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server in `SERVERS`; conversations with the built binary are added with `doctrina` (M4.4) |
+| 3 | hostile-input tests in `tests/mcp.rs` (M4.2): a 2 MiB line, a line of exactly 1 MiB and one a byte longer, truncated JSON, text that isn't JSON or UTF-8, a batch, a repeated key, ids that are null or fractional, a wrong `jsonrpc`, `params`, `_meta`, `name`, or `arguments`, and unknown methods and tools, each followed by a request that is answered; and unit tests of the line reader in `src/mcp/line.rs` for every size of the reader's chunks |
+| 4 | `the_server_returns_when_input_ends_mid_message` in `tests/mcp.rs`, and `mcp_serves_the_named_server_until_standard_input_ends` in `src/cli/mod.rs` (M4.2) |
 | 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read (M4.4, M4.5) |
 | each tool | unit tests for every argument and every error, on fixture roadmaps for `roadmap` (M4.4, M4.5) |
+
+M4.2 drives the runtime through the library because the binary has no server to run until M4.4.
+A server only for tests would ship in the binary, or need code that behaves differently under
+test, which `.claude/rules/testing.md` forbids.

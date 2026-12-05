@@ -25,6 +25,7 @@ never rewritten.
 
 Built in M4.1 as described here, in `src/formats/json.rs`, as a wrapper around `cargobay-codec`'s
 `json` module. `parse` reads a file's bytes into a `Value`, and `to_string_pretty` writes one.
+M4.2 added `to_string_compact`, for MCP messages.
 `xtask` reads the output of `cargo metadata` with the same `parse`.
 
 - **Reading:** the whole of RFC 8259 JSON, the codec's `Dialect::Json`. Object keys keep their
@@ -38,8 +39,9 @@ Built in M4.1 as described here, in `src/formats/json.rs`, as a wrapper around `
   ends without a line break, so the wrapper adds one. Editing a client's file rewrites it from the
   parsed tree, which normalizes its whitespace and may change how a number is spelled: a float
   keeps its value (`1e3` is written `1000.0`, and `-0` is written `-0.0`), but an integer outside
-  both 64-bit ranges becomes the nearest `f64` and loses digits. The plan says so. M4.1 built only
-  the pretty writer; MCP messages need a compact one, on one line (M4.2).
+  both 64-bit ranges becomes the nearest `f64` and loses digits. The plan says so. M4.2 added
+  the codec's compact writer, for MCP messages: no whitespace between tokens, and no line
+  break, so a line break inside a string is written as `\n` and the message stays on one line.
 - **Comments:** a file with comments, such as JSONC, is refused, with the position of the first
   comment, because rewriting it would drop them. Which client files allow comments is to check in
   M4.6.
@@ -126,7 +128,7 @@ the seed when they fail.
 
 | Invariant | Test |
 | --- | --- |
-| 1 | `reading_what_was_written_gives_the_same_value` and `writing_what_was_read_gives_the_same_text`, over 512 seeds each (M4.1) |
+| 1 | `reading_what_was_written_gives_the_same_value` and `writing_what_was_read_gives_the_same_text`, over 512 seeds each (M4.1); for the compact writer, `reading_what_was_written_on_one_line_gives_the_same_value`, over 512 seeds, and `writes_line_breaks_in_strings_as_escapes_on_one_line` (M4.2) |
 | 2 | JSON: `adding_a_server_to_a_real_file_leaves_the_others_as_they_were`, on `tests/fixtures/formats/mcp.json`. TOML: a test for each case of adding, removing, and replacing, most on `tests/fixtures/formats/codex-config.toml`, with other servers, settings, comments, and a multi-line string that looks like headers and comments; and `adding_removing_and_replacing_change_only_the_table`, over 256 seeds and six base texts (M4.1, M4.6) |
 | 3 | hostile-input tests in both files, each with its exact error: truncated, nested one level past the limit, one byte past the size limit, and invalid UTF-8; for JSON also a byte order mark, comments, repeated keys, 1 MiB of `[`, and numbers and escapes outside the grammar; for TOML also a key or a table defined twice, a lone carriage return, and an integer outside 64 bits (M4.1) |
 | 4 | `cargo xtask sync-doctrina --check`, which parses every file (M2.1) |

@@ -28,7 +28,7 @@ lists only what is built.
 | `agenticforge add <numbers> [--client <name>]… [--yes] [--force]` | Plans, confirms, and copies entries into the current folder | M2.7 |
 | `agenticforge update [<numbers>] [--yes] [--force]` | Brings installed entries to the binary's version, keeping **Project details** | M3.2 |
 | `agenticforge remove <numbers> [--yes] [--force]` | Removes installed entries and their configuration entries | M3.3 |
-| `agenticforge mcp <name> [--root <dir>]` | Runs an MCP server module over stdio | M4.2 |
+| `agenticforge mcp <name> [--root <dir>]` | Runs an MCP server module over stdio | M4.2; `--root`, M4.5 |
 | `agenticforge --help`, `--version` | Prints help or the version, and with `--version` the Doctrina commit | M2.3 |
 
 `--client` takes `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`, and adds that
@@ -45,8 +45,9 @@ and their flags. The parser accepts only what it lists, `--help` prints it, and 
 
 ```rust
 pub struct Command {
-    pub name: &'static str,        // "agenticforge", later "agenticforge list"
+    pub name: &'static str,        // "agenticforge", "agenticforge mcp"
     pub usage: &'static str,       // the usage line `--help` prints
+    pub summary: &'static str,     // what `--help` says it does, under "Commands:"
     pub flags: &'static [Flag],
 }
 
@@ -70,6 +71,18 @@ M2.3 settled what the design left open:
   with control and invisible characters escaped, so a hostile argument can't move the cursor,
   recolor the terminal, or reverse the text. Bytes that aren't valid UTF-8, or UTF-16 on Windows,
   show as U+FFFD, the replacement character.
+
+M4.2 added the first command after the root, `agenticforge mcp <name>`:
+
+- `--help` lists each command after the root under "Commands:", with its usage line and summary
+  aligned after the longest usage line, between the usage and the flags.
+- `mcp` must be the first argument, spelled in lowercase. It takes exactly one more argument, the
+  server's name, which the parser keeps as it was typed for the command to look up in
+  `mcp::SERVERS`. A missing name, a name that starts with `-`, and a third argument are usage
+  errors, and so is a name that isn't a server, reported before standard input is read.
+- `run` takes standard input as well as the output, and only `mcp` reads it: it hands standard
+  input and standard output to `mcp::serve` ([`mcp.md`](mcp.md)). `--root` comes with the
+  `roadmap` server in M4.5.
 
 ## Numbers
 
@@ -103,7 +116,8 @@ without `--yes`.
   standard error, which `main` takes from the process and tests replace with byte vectors. It
   flushes each result, so a write that fails is reported with exit code 1 instead of being lost
   when the process exits. An error is two lines: `error: ` with the error and each of its sources,
-  joined with `: `, then the advice.
+  joined with `: `, then the advice. `agenticforge mcp` writes its messages to `Output`'s
+  standard output directly, and its errors as any other command's.
 
 ## Exit codes
 
@@ -114,8 +128,8 @@ the plans in M2.7.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success, including a prompt the user left empty |
-| 1 | The operation failed while running, for example a file couldn't be written |
-| 2 | The command line or the typed numbers were invalid |
+| 1 | The operation failed while running, for example a file couldn't be written, or `agenticforge mcp` couldn't read standard input |
+| 2 | The command line or the typed numbers were invalid, including an unknown MCP server |
 | 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, or a file Agenticforge didn't write |
 | 4 | The user declined the plan, or input wasn't a terminal and `--yes` was missing |
 
@@ -135,4 +149,5 @@ the plans in M2.7.
 | 2 to 4 | end-to-end tests in `tests/cli.rs` with the built binary, standard input from a pipe (M2.7) |
 | 4, for the command line | unit tests in `src/cli/args.rs` for each form of argument and each error, including an empty argument, one that isn't UTF-8, and one with control characters; end-to-end tests in `tests/cli.rs` of `--help`, `--version`, an unknown flag, and a standard output that fails (M2.3) |
 | number parsing | unit tests for every form, every error, and the 1,000-number limit (M2.7) |
-| 5 | the MCP conversation tests in `tests/mcp.rs` (M4.2) |
+| 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2) |
+| 5 | the MCP conversation tests in `tests/mcp.rs`, through the library, and `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs`, through the built binary (M4.2) |

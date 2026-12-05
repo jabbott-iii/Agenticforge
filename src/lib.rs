@@ -31,17 +31,17 @@
 //! # The parts
 //!
 //! The table lists the library's modules, each with the roadmap task that adds it. [`cli`],
-//! [`formats`], and [`install`] exist so far; the others are planned. A module may use only the
+//! [`formats`], [`install`], and [`mcp`] exist so far; the others are planned. A module may use only the
 //! modules in its "May use" column, as "[Layers]" in the architecture explains.
 //!
 //! | Module | What it does, or will do | May use | Task |
 //! | --- | --- | --- | --- |
 //! | [`formats`] | Reads and writes JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), within its own size and depth limits; it will also read the YAML front matter subset and the sections of a Markdown rule | no other module | M1.9, M4.1 |
 //! | `catalog` | Hold the entry types, the entry numbers, and the generated index of the embedded catalog | `formats` | M2.2, M4.3 |
-//! | `mcp` | Run an MCP server over standard input and output: JSON-RPC messages, the protocol versions, and the tool registry | `formats` | M4.2 |
+//! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry; no server is built in yet | `formats` | M4.2 |
 //! | [`install`] | Checks paths and plans against the project, and writes files inside the project root only; it will also keep the managed blocks and the record of installed entries | `formats` | M2.5, M3.1 |
 //! | `clients` | Plan where each kind of entry goes for each client | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
-//! | [`cli`] | Parses the arguments, writes the output, and gives each outcome its exit code; it will also read the prompt and run the commands | every module above | M2.3 |
+//! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, and runs `agenticforge mcp`; it will also read the prompt and run the other commands | every module above | M2.3, M4.2 |
 //!
 //! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` will be
 //! compiled in through `modules.rs`, which `cargo xtask catalog` generates (M4.3). They may use
@@ -49,8 +49,8 @@
 //!
 //! # Example
 //!
-//! The binary is this `main`: it hands [`cli::run`] the arguments, standard output, and standard
-//! error, and exits with the code it returns.
+//! The binary is this `main`: it hands [`cli::run`] the arguments, standard input, standard
+//! output, and standard error, and exits with the code it returns.
 //!
 //! ```no_run
 //! use std::process::ExitCode;
@@ -59,7 +59,8 @@
 //!
 //! fn main() -> ExitCode {
 //!     let mut output = Output::new(std::io::stdout().lock(), std::io::stderr().lock());
-//!     cli::run(std::env::args_os().skip(1), &mut output).into()
+//!     let input = std::io::stdin().lock();
+//!     cli::run(std::env::args_os().skip(1), input, &mut output).into()
 //! }
 //! ```
 //!
@@ -69,7 +70,8 @@
 //!   workspace ([ADR-0013], no unsafe code).
 //! - The library never prints on its own. Clippy's `print_stdout` and `print_stderr` lints cover
 //!   the whole workspace, and [`cli::Output`] writes only to the standard output and standard
-//!   error that the binary hands it.
+//!   error that the binary hands it. While an MCP server runs, standard output carries only its
+//!   messages.
 //!
 //! [Doctrina]: https://github.com/jabbott-iii/Doctrina
 //! [roadmap]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md
@@ -82,6 +84,7 @@
 pub mod cli;
 pub mod formats;
 pub mod install;
+pub mod mcp;
 #[cfg(test)]
 mod temp_project;
 #[cfg(test)]

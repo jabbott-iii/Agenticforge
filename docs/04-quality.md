@@ -14,7 +14,7 @@ checklists. Each names the task that adds it.
 | End to end | `tests/cli.rs` | The built binary, run with real arguments in a temporary project: every command, its output, its exit code, and the files it writes | from M2.3; temporary projects from M2.7 |
 | Hostile input | beside the code that reads the input | Symbolic links, `..`, oversized and malformed files, deep nesting, and text that isn't UTF-8 | M2.5, M4.1, M4.2 |
 | Property | beside the parsers | `read(write(x)) == x` and similar laws, on values from a seeded generator | M4.1 |
-| MCP conversation | `tests/mcp.rs` | A server started as `agenticforge mcp <name>`, driven by scripted messages for each protocol version | M4.2 |
+| MCP conversation | `tests/mcp.rs` | Scripted messages for each protocol version, sent through `mcp::serve` to a fixture server, with each response compared byte for byte; from M4.4, also a server started as `agenticforge mcp <name>` | M4.2, M4.4 |
 | Benchmark | `cargo xtask bench` | The `list` budget in `docs/00-overview.md` | M2.8 |
 
 ## First-party test tools

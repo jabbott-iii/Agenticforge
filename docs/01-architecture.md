@@ -84,8 +84,8 @@ prompt:
 builds a plan that replaces each rule's general text while keeping its **Project details**, and
 replaces each skill a user hasn't changed (M3.1, M3.2). It then follows steps 4 to 6.
 
-`agenticforge mcp <name>` finds the server module and runs the MCP loop on standard input and
-output until standard input closes (M4.2).
+`agenticforge mcp <name>` finds the server in `mcp::SERVERS` and runs the MCP loop on standard
+input and output until standard input closes (M4.2). The first server joins the list in M4.4.
 
 ## Threading model
 

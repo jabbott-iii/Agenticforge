@@ -8,9 +8,10 @@ keeps third-party code out, task M1.6 added `cargo xtask links`, the link check,
 chose the maintainer's `cargobay-codec` crate to read and write JSON and TOML. In milestone M2,
 task M2.3 gave `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that
 `docs/cli.md` lists. In milestone M4, task M4.1 built the JSON and TOML readers and writers around
-`cargobay-codec`. The next task is M1.7 in `docs/roadmap.md`. Task M2.5's root-confined writes
-are written and wait on M1.7's CI run for macOS and Windows, and M4.2 is the next task that can be
-done locally.
+`cargobay-codec`, and task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no
+server built in yet. The next task is M1.7 in `docs/roadmap.md`. Task M2.5's root-confined writes
+are written and wait on M1.7's CI run for macOS and Windows, and every other task waits on one of
+the two.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

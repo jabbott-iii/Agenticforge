@@ -94,6 +94,17 @@ pub fn to_string_pretty(value: &Value) -> String {
     text
 }
 
+/// Writes `value` on one line, with no whitespace between tokens and no line break at the end.
+///
+/// This is the form of an MCP message on standard input and output, where a line break ends
+/// the message. The text has none: a line feed or carriage return inside a string is escaped as
+/// `\n` or `\r`, like every other control character, and only `"`, `\`, and the control
+/// characters are escaped.
+#[must_use]
+pub fn to_string_compact(value: &Value) -> String {
+    codec::to_string_compact(value)
+}
+
 /// Refuses the first key, in the order of the text, that an object in `value` has twice.
 ///
 /// It recurses once for each level, which [`MAX_DEPTH`] bounds for a parsed value.
@@ -544,6 +555,31 @@ mod tests {
         );
     }
 
+    #[test]
+    fn writes_one_line_with_no_whitespace_between_tokens() {
+        let value =
+            parse(b"{ \"a\" : [ 1 , 2.5 , \"x y\" , { } ] ,\n \"b\" : { \"c\" : [ ] } }").unwrap();
+        assert_eq!(
+            to_string_compact(&value),
+            r#"{"a":[1,2.5,"x y",{}],"b":{"c":[]}}"#
+        );
+        assert_eq!(to_string_compact(&Value::Null), "null");
+    }
+
+    #[test]
+    fn writes_line_breaks_in_strings_as_escapes_on_one_line() {
+        let value = Value::Array(vec![
+            Value::from("one\ntwo\r\nthree"),
+            Value::Object(vec![("key\n".to_owned(), Value::from("\u{2028}\t"))]),
+        ]);
+        let written = to_string_compact(&value);
+        assert_eq!(
+            written,
+            "[\"one\\ntwo\\r\\nthree\",{\"key\\n\":\"\u{2028}\\t\"}]"
+        );
+        assert!(!written.contains(['\n', '\r']));
+    }
+
     /// A Claude Code `.mcp.json` with servers besides the one Agenticforge adds.
     const MCP_JSON: &str = include_str!("../../tests/fixtures/formats/mcp.json");
 
@@ -646,6 +682,21 @@ mod tests {
             let mut rng = TestRng::new(seed);
             let original = value(&mut rng, 5);
             let written = to_string_pretty(&original);
+            assert_eq!(
+                parse(written.as_bytes()),
+                Ok(original),
+                "seed {seed} wrote {written:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn reading_what_was_written_on_one_line_gives_the_same_value() {
+        for seed in 0..512 {
+            let mut rng = TestRng::new(seed);
+            let original = value(&mut rng, 5);
+            let written = to_string_compact(&original);
+            assert!(!written.contains(['\n', '\r']), "seed {seed}: {written:?}");
             assert_eq!(
                 parse(written.as_bytes()),
                 Ok(original),

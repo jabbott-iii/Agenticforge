@@ -28,8 +28,9 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor | IDE 3.27 and CLI v2026.10.22 | https://cursor.com/docs/ | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
 | GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10) | https://github.com/google-gemini/gemini-cli | Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
 | COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0 | https://docs.github.com/en/copilot | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
-| MCP-SPEC | Model Context Protocol | 2026-07-28 (final) and 2025-11-25 | https://modelcontextprotocol.io/specification | Carried over, 2026-11-16 | M4.2 |
-| JSONRPC | JSON-RPC 2.0 | | https://www.jsonrpc.org/specification | UNVERIFIED | M4.2 |
+| MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05 | M4.2 |
+| MCP-CLIENTS | The MCP versions that Codex, Gemini CLI, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Gemini CLI v0.72.0; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05 | M4.2 |
+| JSONRPC | JSON-RPC 2.0 | the specification page, undated, fetched 2026-12-05 | https://www.jsonrpc.org/specification | Verified 2026-12-05 | M4.2 |
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
 | TOML | TOML | v1.1.0 (2025-12-18) | https://toml.io/en/v1.1.0 | Verified 2026-12-04 | M4.1, M4.6 |
 | FNV | The FNV non-cryptographic hash: 64-bit FNV-1a, its constants, and its test values | RFC 9923 (February 2026), formerly `draft-eastlake-fnv-35` | https://www.rfc-editor.org/rfc/rfc9923 | Verified 2026-12-04 | M2.5, M2.7 |
@@ -234,23 +235,147 @@ Read on 2026-11-16, for Copilot CLI v1.0.112 and VS Code 1.146.0.
   and `${NAME:-default}`. The CLI loads it only after the folder is trusted. The cloud agent is
   configured in the repository's settings, not in a file.
 
-## Model Context Protocol (carried over)
+## Model Context Protocol
 
 ### MCP-SPEC: protocol specification
 
-Read on 2026-11-16 from https://modelcontextprotocol.io/specification and its repository.
+Read on 2026-12-05 for task M4.2, which builds the runtime in `src/mcp/` against it:
 
-- 2026-07-28 was the current final version; the versions before it were 2025-11-25, 2025-06-18,
-  2025-03-26, and 2024-11-05.
-- 2026-07-28 is stateless: `initialize` is removed, every request carries the protocol version and
-  client capabilities in `_meta`, servers must implement `server/discover`, and `ping` is removed.
-- stdio: messages are newline-delimited with no embedded newlines; the server "MUST NOT write
-  anything to its `stdout` that is not a valid MCP message", may write to `stderr`, and should
-  exit when standard input closes.
-- Authorization is optional, and stdio servers "SHOULD NOT" follow it.
-- Tools: `inputSchema` (an object schema) is required; tool names should be 1 to 128 characters
-  from `[A-Za-z0-9_.-]`. Annotations such as `readOnlyHint` are hints only.
-- Installers must show "the exact command that will be executed, without truncation".
+- the 2026-07-28 pages under https://modelcontextprotocol.io/specification/2026-07-28: `basic`,
+  `basic/versioning`, `basic/transports/stdio`, `basic/patterns/cancellation`,
+  `server/discover`, `server/tools`, and the changelog;
+- the 2025-11-25 pages under https://modelcontextprotocol.io/specification/2025-11-25: `basic`,
+  `basic/lifecycle`, `basic/transports`, `basic/utilities/ping`, `server/tools`, and the
+  changelog; and the 2025-06-18 changelog;
+- both versions' `schema/<version>/schema.ts` in the `modelcontextprotocol/modelcontextprotocol`
+  repository on GitHub, at `main`.
+
+Status: Partial. The second part of each `schema.ts`, after about 39,900 characters, where
+`Tool`, `ListToolsResult`, and `CallToolResult` are defined, was read only through a summary;
+the tools pages confirm the fields below. The last two facts under "Both versions" are carried
+over from 2026-11-16 and weren't read again.
+
+**Versions.** https://modelcontextprotocol.io/llms.txt lists 2026-07-28, 2025-11-25,
+2025-06-18, 2025-03-26, 2024-11-05, and a draft. The 2026-07-28 `schema.ts` sets
+`LATEST_PROTOCOL_VERSION` to `"2026-07-28"`; no page calls a version final. The versioning page
+calls 2025-11-25 and earlier "legacy", 2026-07-28 and later "modern", and a server that speaks
+both "dual-era". A dual-era server "selects its behavior from how the client opens": a request
+with the modern `_meta` is served statelessly, and `initialize` selects legacy semantics. It
+"MAY serve both eras concurrently on the same endpoint or process". What it does when one stdio
+process mixes the two isn't stated.
+
+**2025-11-25:**
+
+- `initialize` takes `protocolVersion`, `capabilities`, and `clientInfo`, all required. Its
+  result has `protocolVersion`, `capabilities`, `serverInfo` (`name` and `version` required),
+  and an optional `instructions`.
+- A server that supports the requested version "MUST respond with the same version"; otherwise
+  it answers with another version it supports, which should be its latest. A client that can't
+  use that version should disconnect (SHOULD on the lifecycle page, MUST in `schema.ts`).
+- The client then sends `notifications/initialized`. It "SHOULD NOT send requests other than
+  pings" before the server answers `initialize`; what a server does with one isn't stated.
+- `ping` gets an empty result, `{}`, at any time.
+- A request id is a string or an integer, and "MUST NOT be null". An error response has no id
+  when the id couldn't be read.
+- 2025-06-18 removed JSON-RPC batches ("Remove support for JSON-RPC batching").
+- A server with tools declares the `tools` capability, whose `listChanged` is optional.
+  `tools/list` returns `tools` and an optional `nextCursor`.
+- A tool has a `name` and an `inputSchema`, a JSON Schema object whose root `type` is
+  `"object"`. It may also have `title`, `description`, `icons`, `outputSchema`, `annotations`,
+  `execution`, and `_meta`. Annotations such as `readOnlyHint` are hints, which clients treat as
+  untrusted. A name "SHOULD be between 1 and 128 characters" of `A-Z`, `a-z`, `0-9`, `_`, `-`,
+  and `.`, and should be unique within the server.
+- `tools/call` takes `name` and an optional `arguments`. It returns `content`, a list of blocks
+  such as `{"type": "text", "text": "…"}`, an optional `structuredContent`, and `isError`, false
+  when absent.
+- An error inside the tool, including invalid arguments, is a result with `isError: true`, so the
+  agent sees it. An unknown tool is a JSON-RPC error: -32602 in the spec's example, with the
+  message `Unknown tool: invalid_tool_name`.
+
+**2026-07-28**, as its changelog and pages change 2025-11-25:
+
+- There is no handshake: `initialize`, `notifications/initialized`, and `ping` are removed.
+- Every request's `_meta` must hold `io.modelcontextprotocol/protocolVersion`, a string, and
+  `io.modelcontextprotocol/clientCapabilities`, an object. A request missing a required field is
+  malformed, and the server "MUST reject it" with -32602. Notifications don't carry these fields.
+- A version the server doesn't implement gets an `UnsupportedProtocolVersionError`: code -32022,
+  with `data` `{"supported": […], "requested": "…"}`. The example's message is
+  `Unsupported protocol version`, and its `supported` list is `["2026-07-28", "2025-11-25"]`.
+- Every result has a `resultType`, `"complete"` for a finished result. Servers "SHOULD include"
+  `io.modelcontextprotocol/serverInfo`, with `name` and `version`, in every result's `_meta`.
+- Servers must implement `server/discover`. Its result has `supportedVersions`, `capabilities`,
+  an optional `instructions`, and the caching fields: `ttlMs`, 0 or more, how many milliseconds a
+  client may treat the result as fresh; and `cacheScope`, `"public"` when the result holds no
+  user-specific data, or `"private"`. `tools/list` results carry the caching fields too. The
+  examples use a `ttlMs` of 3600000 and 300000, with `"public"`.
+- New error codes: -32020 (HTTP only), -32021 (the client lacks a capability the server needs),
+  and -32022. Codes -32000 to -32019 must not be allocated, and -32002 and -32042 must not be
+  sent.
+- `structuredContent` may be any JSON value, and the order of `tools/list` "SHOULD be
+  deterministic". Tools, their names and `inputSchema`, and tool errors are otherwise as in
+  2025-11-25.
+- Batches aren't mentioned. The stdio page says each message is "a single JSON-RPC request,
+  notification, or response".
+- A stdio client should probe with `server/discover` first. A `DiscoverResult`, or a recognized
+  modern error, means a modern server. Any other error, or no reply in time, means a legacy one,
+  and the client falls back to `initialize`.
+
+**Both versions:**
+
+- stdio: messages are UTF-8, delimited by newlines, and "MUST NOT contain embedded newlines".
+  The server "MUST NOT write anything to its stdout that is not a valid MCP message", and may
+  write logs to standard error.
+- To shut a stdio server down, the client closes its standard input, then sends SIGTERM, then
+  SIGKILL. 2026-07-28 adds that servers "SHOULD exit promptly" when standard input closes.
+- Carried over from 2026-11-16: authorization is optional, and stdio servers "SHOULD NOT" follow
+  it.
+- Carried over from 2026-11-16: installers must show "the exact command that will be executed,
+  without truncation".
+
+`docs/subsystems/mcp.md` records how the runtime settles what the spec leaves open.
+
+### MCP-CLIENTS: the versions clients send
+
+Read on 2026-12-05 for task M4.2, to choose which versions the runtime speaks. Status: Partial.
+Cursor and the Copilot CLI state no version, Claude Code doesn't name its v1 revision, and two
+rows come from the MCP library a client pins rather than from the client's own code.
+
+| Client | Source read | What it sends |
+| --- | --- | --- |
+| OpenAI Codex CLI | `rust-v0.174.0` (2026-12-04): `codex-rs/rmcp-client/src/protocol_mode.rs`, and the `rmcp` crate 3.6.0 at commit `b11a40d889e022087d7f2b8cd23aa28e19ceaf5b`, which `codex-rs/Cargo.toml` pins | By default, `initialize` with 2025-06-18; it doesn't check the version the server returns. An opt-in mode probes `server/discover` with 2026-07-28, and falls back to `initialize` with 2025-06-18 after a non-modern error or 10 s without a reply. Where Codex builds its `initialize` request wasn't read |
+| Gemini CLI | v0.72.0 (2026-12-02), which pins `@modelcontextprotocol/sdk` 1.32.2; that library's `src/types.ts` and `src/client/index.ts` at tag `1.32.2` | `initialize` with 2025-11-25. It accepts 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, or 2024-10-07 back, and closes the connection on any other. Gemini CLI's own client code wasn't read |
+| GitHub Copilot in VS Code | `microsoft/vscode` at `main` on 2026-12-05, commit not recorded: `src/vs/workbench/contrib/mcp/common/mcpServerRequestHandler.ts` and `src/vs/platform/mcp/common/modelContextProtocol.ts` | `initialize` with 2025-11-25. It doesn't check the version returned, and no 2026-07-28 code was found |
+| GitHub Copilot CLI | https://github.com/github/copilot-cli, its changelog back to 1.0.115 (newest 1.0.121, 2026-12-04), and https://docs.github.com/copilot/concepts/agents/about-copilot-cli | UNVERIFIED: no version stated |
+| Claude Code | https://code.claude.com/docs/en/mcp, undated | Its v1 runtime is built on the MCP TypeScript SDK 1.x, whose revision the page doesn't name. Its v2 runtime, on the SDK 2.0, asks stdio servers whether they support 2026-07-28, uses it with those that do, and connects to the others as v1 does |
+| Cursor | https://cursor.com/docs/context/mcp, which redirects to https://docs.grok.com/build/agents-window/mcp ("Cursor is now Grok Build"), and its changelog back to 2026-10-13 | UNVERIFIED: no version stated |
+
+In the MCP TypeScript SDK, `packages/core/src/constants.ts` on `main` still sets
+`LATEST_PROTOCOL_VERSION` to `"2025-11-25"`. Its v2 client speaks 2026-07-28 only when told to
+negotiate (`versionNegotiation`); by default it sends `initialize`
+(https://ts.sdk.modelcontextprotocol.io/v2/protocol-versions.html).
+
+## JSON-RPC
+
+### JSONRPC: JSON-RPC 2.0
+
+Read on 2026-12-05 from https://www.jsonrpc.org/specification, which carries no date. MCP's
+messages are JSON-RPC 2.0 messages, and `src/mcp/message.rs` (M4.2) reads and writes them.
+Status: Verified.
+
+- A request has `jsonrpc`, exactly `"2.0"`; `method`, a string; an optional `params`, an array
+  or an object; and an `id`, a string, a number, or null. A notification is a request without an
+  `id`, and the server "MUST NOT reply" to one.
+- A response has `jsonrpc`, the request's `id`, and exactly one of `result` and `error`. When the
+  server couldn't detect the id, as after a parse error or an invalid request, the `id` "MUST be
+  Null".
+- An error has an integer `code`, a `message`, and an optional `data`. The predefined codes are
+  -32700 (parse error), -32600 (invalid request), -32601 (method not found), -32602 (invalid
+  params), and -32603 (internal error). Codes -32768 to -32000 are reserved, and -32000 to -32099
+  are for errors an implementation defines.
+- A batch is an array of requests, answered with an array of responses. An empty array, or a
+  batch that isn't valid JSON, gets a single error response. MCP removed batches in 2025-06-18
+  (MCP-SPEC).
+- Method names that start with `rpc.` are reserved.
 
 ## JSON
 

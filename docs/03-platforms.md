@@ -47,5 +47,5 @@ Each of these is checked by the tests in CI on all three operating systems, from
 | Files are written with `\n` line endings and keep the text of the catalog byte for byte | M2.7 |
 | A path that differs only in case from an existing one is reported, because macOS and Windows file systems usually ignore case | M2.5 |
 | Paths in configuration files use `/` on every platform | M4.6 |
-| `agenticforge mcp <name>` reads and writes only `\n`-terminated messages, with no `\r` added on Windows | M4.2 |
+| `agenticforge mcp <name>` writes only `\n`-terminated messages, with no `\r` added on Windows, and reads messages ended by `\n` or `\r\n` | M4.2; through the built binary, M4.4 |
 | The binary needs no files outside itself | M5.2 |

@@ -20,9 +20,11 @@
 //! standard error, and exits with the code the library returns.
 
 use std::ffi::OsString;
+use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 use agenticforge::cli::{self, Exit};
+use agenticforge::mcp;
 
 /// Runs the built binary with `args` and standard input closed.
 fn agenticforge(args: &[OsString]) -> Output {
@@ -36,7 +38,7 @@ fn agenticforge(args: &[OsString]) -> Output {
 /// Runs the library's `cli::run` in this process, as the binary would with `args`.
 fn in_process(args: &[OsString]) -> (Exit, Vec<u8>, Vec<u8>) {
     let mut output = cli::Output::new(Vec::new(), Vec::new());
-    let exit = cli::run(args.iter().cloned(), &mut output);
+    let exit = cli::run(args.iter().cloned(), std::io::empty(), &mut output);
     let (stdout, stderr) = output.into_parts();
     (exit, stdout, stderr)
 }
@@ -105,6 +107,76 @@ fn an_argument_after_help_exits_with_2() {
         "error: unexpected argument \"extra\" after \"--help\"\n\
          Run `agenticforge --help` to see how to use it.\n",
     );
+}
+
+#[test]
+fn mcp_without_a_server_name_exits_with_2() {
+    assert_output(
+        &agenticforge(&os(&["mcp"])),
+        Exit::Usage,
+        "",
+        "error: \"agenticforge mcp\" needs a server name\n\
+         Run `agenticforge --help` to see how to use it.\n",
+    );
+}
+
+#[test]
+fn mcp_with_an_unknown_server_exits_with_2_before_reading_input() {
+    assert_output(
+        &agenticforge(&os(&["mcp", "no-such-server"])),
+        Exit::Usage,
+        "",
+        "error: unknown MCP server \"no-such-server\"\n\
+         Run `agenticforge --help` to see how to use it.\n",
+    );
+}
+
+/// Each server built into the binary answers `server/discover` on standard output, with nothing
+/// else there, and exits with 0 when standard input closes. The binary has no server until task
+/// M4.4 adds `doctrina`.
+#[test]
+fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes() {
+    let discover = concat!(
+        r#"{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":"#,
+        r#"{"io.modelcontextprotocol/protocolVersion":"2026-07-28","#,
+        r#""io.modelcontextprotocol/clientCapabilities":{}}}}"#,
+        "\n",
+    );
+    for server in mcp::SERVERS {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_agenticforge"))
+            .args(["mcp", server.name])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // Dropping standard input after the write closes it, which ends the server.
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(discover.as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(0), "{}", server.name);
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            "",
+            "{}",
+            server.name
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let expected_info = format!(
+            r#""io.modelcontextprotocol/serverInfo":{{"name":"{}","version":"{}"}}"#,
+            server.name, server.version
+        );
+        assert_eq!(stdout.lines().count(), 1, "{stdout}");
+        assert!(
+            stdout.starts_with(r#"{"jsonrpc":"2.0","id":1,"result":{"#),
+            "{stdout}"
+        );
+        assert!(stdout.contains(&expected_info), "{stdout}");
+    }
 }
 
 #[cfg(unix)]

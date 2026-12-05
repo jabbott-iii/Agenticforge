@@ -16,7 +16,7 @@
 //! The `agenticforge` command.
 //!
 //! Everything it does is in the library's `cli` module: `main` hands it the arguments, standard
-//! output, and standard error, and exits with the code it returns.
+//! input, standard output, and standard error, and exits with the code it returns.
 
 use std::process::ExitCode;
 
@@ -24,5 +24,6 @@ use agenticforge::cli::{self, Output};
 
 fn main() -> ExitCode {
     let mut output = Output::new(std::io::stdout().lock(), std::io::stderr().lock());
-    cli::run(std::env::args_os().skip(1), &mut output).into()
+    let input = std::io::stdin().lock();
+    cli::run(std::env::args_os().skip(1), input, &mut output).into()
 }
