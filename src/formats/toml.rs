@@ -472,7 +472,7 @@ fn uses_crlf(text: &str) -> bool {
 }
 
 /// Whether `new` holds what `old` holds, except at `path`: there `new` holds a table of exactly
-/// `expected`, or nothing when `expected` is `None`.
+/// `expected`, or, when `expected` is `None`, nothing where `old` held something.
 ///
 /// When nothing is expected, a table on `path` that only held the removed table, and that no
 /// header defined, may go too. Spans, and how each table was written, don't count.
@@ -495,26 +495,25 @@ fn same_except(
             _ => return false,
         }
     }
-    let old_table = old.get(first).and_then(Value::as_table);
+    let old_at_first = old.get(first);
+    let old_table = old_at_first.and_then(Value::as_table);
     match (new.get(first), rest.is_empty()) {
-        (None, true) => expected.is_none() && old.get(first).is_some(),
+        (None, true) => expected.is_none() && old_at_first.is_some(),
         (None, false) => {
             expected.is_none() && old_table.is_some_and(|table| only_holds(table, rest))
         }
         (Some(value), true) => expected
             .zip(value.as_table())
             .is_some_and(|(entries, table)| same_entries(table, entries)),
-        (Some(value), false) => match (old.get(first), old_table) {
-            (None, _) => expected
+        (Some(value), false) => match old_at_first {
+            None => expected
                 .zip(value.as_table())
                 .is_some_and(|(entries, table)| holds_only(table, rest, entries)),
-            (Some(_), old_table) => {
-                old_table
-                    .zip(value.as_table())
-                    .is_some_and(|(old_table, new_table)| {
-                        same_except(old_table, new_table, rest, expected)
-                    })
-            }
+            Some(_) => old_table
+                .zip(value.as_table())
+                .is_some_and(|(old_child, new_child)| {
+                    same_except(old_child, new_child, rest, expected)
+                }),
         },
     }
 }
