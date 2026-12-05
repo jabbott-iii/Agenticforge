@@ -171,6 +171,11 @@ mod tests {
     }
 
     #[test]
+    fn reports_the_overlap_of_the_earliest_change_first() {
+        assert_eq!(overlap(&["b", "a", "A", "B"]), Some(pair("b", "B")));
+    }
+
+    #[test]
     fn a_change_gives_its_path_and_content() {
         let change = Change::ReplaceFile {
             path: RelPath::fixed("AGENTS.md").unwrap(),
