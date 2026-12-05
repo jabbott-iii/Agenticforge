@@ -284,11 +284,9 @@ fn is_markdown(file: &str) -> bool {
 fn folders(files: &BTreeSet<&str>) -> BTreeSet<String> {
     let mut folders = BTreeSet::new();
     for file in files {
-        let mut end = 0;
-        while let Some(offset) = file.get(end..).and_then(|rest| rest.find('/')) {
-            end += offset;
+        // Each `/` ends a folder. It is ASCII, so the text before it ends on a character boundary.
+        for (end, _) in file.match_indices('/') {
             folders.insert(file.get(..end).unwrap_or_default().to_owned());
-            end += 1;
         }
     }
     folders
