@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Report a security vulnerability
-    url: https://github.com/jabbott-iii/Grimoire/security/advisories/new
-    about: Report it privately through GitHub's private vulnerability reporting, never in a public issue. SECURITY.md says what happens next.
-  - name: Documentation
-    url: https://github.com/jabbott-iii/Grimoire/tree/main/docs
-    about: The commands, exit codes, configuration and diagnostic codes, and how Grimoire is designed.
+  - name: "Report a security vulnerability"
+    url: "https://github.com/jabbott-iii/Agenticforge/security/advisories/new"
+    about: "Report it privately through GitHub's private vulnerability reporting, never in a public issue. SECURITY.md says what happens next."
+  - name: "Propose or fix a rule or skill"
+    url: "https://github.com/jabbott-iii/Doctrina/issues/new/choose"
+    about: "Agenticforge copies Doctrina's rules and skills as they are, so changes to them start in Doctrina."
+  - name: "Documentation"
+    url: "https://github.com/jabbott-iii/Agenticforge/tree/main/docs"
+    about: "The commands and exit codes, the roadmap, and how Agenticforge is designed."

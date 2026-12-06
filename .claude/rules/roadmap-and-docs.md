@@ -65,8 +65,9 @@ so they can fill them in.
   `tests/cli_doc.rs` (task M2.3) also check `docs/cli.md` against the command tree and the exit
   codes, so `cargo test --workspace --locked` fails when they disagree.
 - **Agent guide:** `AGENTS.md`, which `CLAUDE.md` imports.
-- **Update map:** "Documentation" in `AGENTS.md`. `CONTRIBUTING.md` joins it once task M1.8
-  rewrites it for Agenticforge.
+- **Update map:** "Documentation" in `AGENTS.md`, and "Update the documents in the same change"
+  under "Changing the code" in `CONTRIBUTING.md`, which lists the same updates for contributors
+  (task M1.8). A change to one changes the other.
 - **Diagrams:** "none".
 - **Gate evidence:** "none". Each milestone in `docs/roadmap.md` closes with free-form exit
   criteria.

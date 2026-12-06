@@ -1,5 +1,5 @@
-name: Bug report
-description: The grimoire command-line tool (CLI), the catalog or an installed asset doesn't do what its docs say.
+name: "Bug report"
+description: "The agenticforge command, or something it installed, doesn't do what its docs say."
 labels: ["bug"]
 body:
   - type: markdown
@@ -7,121 +7,102 @@ body:
       value: |
         Thanks for taking the time to report a bug.
 
-        - **Don't paste secrets.** Remove tokens, keys and other credentials from everything you paste below, and anything else you don't want public, such as private URLs. This issue is public.
-        - **Security problems don't go here.** Report a vulnerability privately with the [advisory form](https://github.com/jabbott-iii/Grimoire/security/advisories/new), as [SECURITY.md](https://github.com/jabbott-iii/Grimoire/blob/main/SECURITY.md) explains. If you can't use it, use the "Ask for a private contact" form, and don't describe the problem there.
-        - If a client (an AI coding assistant such as Claude Code) changed a file format that Grimoire writes, use the "Client format change" form instead.
+        - **Don't paste secrets.** Remove tokens, keys, and other credentials from everything you paste below, and anything else you don't want public, such as private URLs. This issue is public.
+        - **Security problems don't go here.** Report a vulnerability privately with the [advisory form](https://github.com/jabbott-iii/Agenticforge/security/advisories/new), as [SECURITY.md](https://github.com/jabbott-iii/Agenticforge/blob/main/SECURITY.md) explains. If you can't use it, use the "Ask for a private contact" form, and don't describe the problem there.
+        - A mistake in the text of a rule or skill belongs in [Doctrina](https://github.com/jabbott-iii/Doctrina/issues/new/choose), where Agenticforge's copies come from.
+        - If a client (an AI coding assistant such as Claude Code) changed a file format or location that Agenticforge relies on, use the "Client format change" form instead.
         - For a new feature or a large change, use "Propose a change".
   - type: input
     id: version
     attributes:
-      label: Grimoire version
-      description: The output of grimoire --version.
-      placeholder: grimoire 0.1.0
+      label: "Agenticforge version"
+      description: "The output of `agenticforge --version`, or the commit you built it from."
+      placeholder: "agenticforge 0.1.0"
     validations:
       required: true
-  - type: dropdown
-    id: channel
+  - type: input
+    id: install
     attributes:
-      label: Install channel
-      description: How you installed Grimoire.
-      options:
-        - cargo install
-        - cargo binstall
-        - npm or npx
-        - PyPI (pipx, uv or pip)
-        - Homebrew
-        - Scoop
-        - winget
-        - Install script (install.sh or install.ps1)
-        - Container image
-        - Release archive, unpacked by hand
-        - Built from a checkout of this repository
+      label: "How you installed it"
+      description: "The channel you installed it from, or how you built it."
+      placeholder: "built from a checkout of main at commit 2fc55bc"
     validations:
       required: true
   - type: input
     id: os
     attributes:
-      label: Operating system
-      description: Its name, version and CPU architecture.
-      placeholder: Ubuntu 24.04 on x86_64
+      label: "Operating system"
+      description: "Its name, version, and CPU architecture."
+      placeholder: "Ubuntu 24.04 on x86_64"
     validations:
       required: true
   - type: dropdown
     id: clients
     attributes:
-      label: Clients
-      description: The clients in your grimoire.toml that the bug involves.
+      label: "Clients"
+      description: "The clients the bug involves."
       multiple: true
       options:
-        - claude-code
-        - agents-md
-        - codex
-        - cursor
-        - gemini-cli
-        - copilot
-        - Not specific to a client
+        - "Claude Code"
+        - "OpenAI Codex"
+        - "Cursor"
+        - "Gemini CLI"
+        - "GitHub Copilot"
+        - "Another agent that reads AGENTS.md"
+        - "Not specific to a client"
     validations:
       required: true
   - type: input
-    id: asset
+    id: entry
     attributes:
-      label: Asset and version
-      description: For a bug in an installed asset, its id and the version that grimoire.lock records for it. Leave it empty for a bug in the CLI itself.
-      placeholder: secret-guard 0.1.0
+      label: "Entry"
+      description: "For a problem with a rule, skill, agent, or MCP (Model Context Protocol) server that Agenticforge installed: its number and name. Leave it empty for a bug in the command itself."
     validations:
       required: false
   - type: input
     id: command
     attributes:
-      label: Command
-      description: The exact command you ran, with every option. Write n/a if an installed asset misbehaves inside a client and no grimoire command is involved.
-      placeholder: grimoire apply --no-input
+      label: "Command"
+      description: "The exact command you ran, with every argument. Write n/a if something Agenticforge installed misbehaves inside a client and no agenticforge command is involved."
+      placeholder: "agenticforge --help"
     validations:
       required: true
   - type: input
     id: exit-code
     attributes:
-      label: Exit code
-      description: Run echo $? (or $LASTEXITCODE in PowerShell) right after the command. Grimoire's exit codes are listed in docs/cli.md. Write n/a if no grimoire command is involved.
-      placeholder: "4"
+      label: "Exit code"
+      description: "Run `echo $?` (or `$LASTEXITCODE` in PowerShell) right after the command. docs/cli.md lists Agenticforge's exit codes. Write n/a if no agenticforge command is involved."
+      placeholder: "2"
     validations:
       required: true
   - type: textarea
     id: output
     attributes:
-      label: Output
-      description: Everything the command printed, on standard output and standard error (stdout and stderr). If you can, run it again with --json and paste that too. It prints one JSON document with the exit code, the result and every diagnostic (each error or warning). For an asset that misbehaves inside a client, paste what the client showed instead.
-      render: shell
+      label: "Output"
+      description: "Everything the command printed, on standard output and standard error. For something that misbehaves inside a client, paste what the client showed instead."
+      render: "text"
     validations:
       required: true
   - type: textarea
-    id: config
-    attributes:
-      label: grimoire.toml
-      description: The project's grimoire.toml, if the bug involves a project.
-      render: toml
-    validations:
-      required: false
-  - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
-      description: What you expected to happen, and where the docs say so if they do.
+      label: "Expected behavior"
+      description: "What you expected to happen, and where the docs say so, if they do."
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual behavior
-      description: What happened instead, including any files that were or weren't written.
+      label: "Actual behavior"
+      description: "What happened instead, including any files that were or weren't written."
     validations:
       required: true
   - type: checkboxes
     id: checks
     attributes:
-      label: Before you submit
+      label: "Before you submit"
       options:
-        - label: I removed tokens, keys and other credentials from everything I pasted.
+        - label: "I removed tokens, keys, and other credentials from everything I pasted."
           required: true
-        - label: This is not a security vulnerability.
+        - label: "This is not a security vulnerability."
           required: true

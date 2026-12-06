@@ -5,14 +5,14 @@ is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted r
 line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task M1.4 licensed
 them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check that
 keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, task M1.7 made
-the checks run in CI on Linux, macOS, and Windows and required them to pass before a merge, and
-task M1.9 chose the maintainer's `cargobay-codec` crate to read and write JSON and TOML. In
-milestone M2, task M2.3 gave `agenticforge` its argument parser, `--help`, `--version`, and the
-exit codes that `docs/cli.md` lists, and task M2.5 built the root-confined writes that later
+the checks run in CI on Linux, macOS, and Windows and required them to pass before a merge, task
+M1.8 rewrote the community files for Agenticforge, and task M1.9 chose the maintainer's
+`cargobay-codec` crate to read and write JSON and TOML. In milestone M2, task M2.3 gave
+`agenticforge` its argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` lists, and task M2.5 built the root-confined writes that later
 commands use to change files in a project. In milestone M4, task M4.1 built the JSON and TOML readers and writers
 around `cargobay-codec`, and task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs,
-with no server built in yet. The next task is M1.8 in `docs/roadmap.md`, which rewrites the
-community files for Agenticforge.
+with no server built in yet. The next task is M1.10 in `docs/roadmap.md`, which measures test
+coverage with the toolchain's `llvm-tools`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

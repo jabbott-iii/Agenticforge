@@ -5,40 +5,31 @@ Tick each check you ran that passed, and each item that is true. Delete the sect
 Every box you leave unticked needs a line under "Not run": the check, and why it wasn't run or didn't pass, or why the item doesn't apply.
 -->
 
-## Summary
+## What changed and why
 
-<!-- What does this change, and why? Link the issue it closes, for example "Closes #123". -->
+<!-- The change, and the problem it solves. Link the issue it closes, such as "Closes #123", and name the roadmap task it does, such as "M2.4". -->
 
 ## Checks
 
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo test --workspace --locked` pass.
-- [ ] The title and every commit message follow Conventional Commits. Pull requests land as merge commits, so each commit reaches `main` as written.
-- [ ] Breaking changes are marked with `!` or a `BREAKING CHANGE:` footer. That includes library API breaks and, while Grimoire is 0.x, raises of the MSRV, the minimum supported Rust version (`docs/05-release.md`).
-- [ ] The docs are updated for anything users or contributors will notice.
+- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, and `cargo test --workspace --locked --no-fail-fast` pass.
+- [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` and `cargo +1.100 check --workspace --all-targets --locked`, the MSRV (minimum supported Rust version) check, pass.
+- [ ] `cargo xtask deps` passes: no third-party package, action, tool, or image was added.
+- [ ] `cargo xtask links` passes.
+- [ ] No test was weakened: the two `git diff` checks in "Before finishing" in `.claude/rules/testing.md` print nothing.
+- [ ] The title and every commit message follow Conventional Commits. Pull requests merge with merge commits, so each commit reaches `main` as written.
+- [ ] Breaking changes are marked with `!` or a `BREAKING CHANGE:` footer: any change to "The public API" in `docs/05-release.md`, and, while Agenticforge is 0.x, a raise of the MSRV.
 
 Not run: <!-- each box you left unticked, in any section, and why -->
 
-## Assets
+## Documents
 
-Kind: <!-- rule, skill, agent, tool, mcp-server or bundle -->
-
-- [ ] `cargo xtask validate --base upstream/main` passes, where `upstream` is this repository.
-- [ ] The version is new or bumped, and the asset's `CHANGELOG.md` has an entry for it.
-- [ ] The `[permissions]` in `asset.toml` match what the asset does at runtime, and nothing more.
-- [ ] `README.md` says what the asset does and when to use it, with security notes for each permission.
-- [ ] `evals/` or `tests/` covers the change.
-- [ ] `cargo xtask pack-catalog` and `cargo xtask gen-marketplace` were run and their output committed, with the updated `Cargo.lock` for a new tool or MCP (Model Context Protocol) server.
-- [ ] Each supported client has a `[clients.<client>]` table in `asset.toml`, and `cargo xtask validate` renders it.
-
-## CLI and installer
-
-- [ ] A test in `crates/agent-grimoire/tests/cli.rs` covers any change to planning, applying or removal.
-- [ ] Changed `insta` snapshots were read before they were accepted.
-- [ ] `docs/cli.md` and `docs/diagnostics.md` match the commands, flags, exit codes and diagnostic codes.
-- [ ] A crate whose public API or behavior changed has updated crate docs (the `//!` lines in `src/lib.rs`) and, if it is published, an updated `README.md` (ADR-0012, crate documentation).
-
-## Formats and decisions
-
+- [ ] The documents this change affects are updated, as "Changing the code" in `CONTRIBUTING.md` lists them.
+- [ ] A command, flag, or exit code that changed is in `docs/cli.md`.
 - [ ] Every external format this relies on was re-read at its source, and its `docs/specs.md` entry updated.
-- [ ] A changed model type comes with the regenerated `schemas/` (`cargo xtask schema`).
 - [ ] A significant or hard-to-reverse decision has an architecture decision record (ADR) in `docs/adr/`.
+- [ ] A roadmap task this finishes is ticked in `docs/roadmap.md`, and the status lines agree with it.
+
+## Writes in a project
+
+- [ ] A test in `tests/cli.rs` covers any change to how files are planned, written, updated, or removed.
+- [ ] Every write goes through `src/install/`, and no symbolic link is followed.

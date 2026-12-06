@@ -1,20 +1,21 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.7, M1.9, M2.3, M2.5, M4.1, and M4.2
-are ticked: Grimoire's code and files are gone, the rules and skills this repository follows
+**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.9, M2.3, M2.5, M4.1, and M4.2 are
+ticked: Grimoire's code and files are gone, the rules and skills this repository follows
 match Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and
 API docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks
 the packages, the workflows' actions, and the base images against the dependency policy,
 `cargo xtask links` checks the links and anchors in the Markdown files, the branch ruleset
-requires these checks to pass in CI on Linux, macOS, and Windows, the maintainer's
+requires these checks to pass in CI on Linux, macOS, and Windows, the community files, issue
+forms, pull request template, and code owners describe Agenticforge, the maintainer's
 `cargobay-codec` crate is chosen to read and write JSON and TOML, `agenticforge` parses its
 command line, prints `--help` and `--version`, and exits with the codes `docs/cli.md` lists, the
 library writes files only inside a project's root and refuses any symbolic link on the way, with
 its tests passing on Linux, macOS, and Windows, the library reads and writes JSON and edits a
 TOML file's tables through that crate, within its own limits, and `agenticforge mcp <name>` runs
 the MCP runtime for MCP 2025-11-25 and 2026-07-28, with no server built in yet. None of
-Agenticforge's features is built. The next task is M1.8, which rewrites the community files for
-Agenticforge. (2026-12-05)
+Agenticforge's features is built. The next task is M1.10, which measures test coverage with the
+toolchain's `llvm-tools`. (2026-12-05)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -293,9 +294,26 @@ the checks that keep it that way.
   - Verify: `cargo xtask deps` (expect exit 0); on GitHub, the pull request's CI run passes in
     every job (read the run's summary in the **Actions** tab)
 
-- [ ] **M1.8 — docs: community files for Agenticforge**
+- [x] **M1.8 — docs: community files for Agenticforge**
   - Note (from M1.6): `CONTRIBUTING.md`'s links to Grimoire's deleted files are now plain text or
     code, so `cargo xtask links` passes, but the text still describes Grimoire.
+  - Note: on 2026-12-05 `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, the pull request
+    template, the five issue forms and their `config.yml`, and `CODEOWNERS` were rewritten for
+    Agenticforge, following the `set-up-github` skill. They keep the maintainer's earlier choices:
+    private vulnerability reporting, which is on; acknowledgment within 7 days, with no fixed
+    deadline for a fix; the maintainer as the code owner of every path; the Apache-2.0 license
+    alone, with no contributor license agreement or sign-off; and the Contributor Covenant 3.0,
+    with no address for conduct reports yet (see the note on M6.6).
+  - Note: the "Asset request" form became "Module request", for agents and MCP servers, in
+    `2-module-request.yml`, and `config.yml` sends requests for rules and skills to Doctrina.
+    `CODEOWNERS` lists only security-sensitive paths that exist; M2.1, M2.6, and M6.1 add theirs.
+    The ruleset facts in `CONTRIBUTING.md` were read from GitHub on 2026-12-05: one approving
+    review, a code owner's approval, merge commits only, and 11 required checks. `docs/specs.md`
+    gains GH-COMMUNITY and GH-ADVISORIES, both Partial.
+  - Note: on 2026-12-05 with Rust 1.100.0 on Linux, both `Verify` commands passed. `git grep`
+    printed nothing, and printed nothing with `--untracked` too, which also searches the renamed
+    form until it is committed; `cargo xtask links` passed. `cargo fmt --all --check`, clippy, the
+    412 tests, the API docs, `cargo xtask deps`, and the MSRV check with `+1.100.1` passed too.
   - Depends: M1.7
   - Do:
     - Rewrite `CONTRIBUTING.md`, with a "Changing the code" section that joins the **Update map**,
@@ -369,6 +387,9 @@ reads `AGENTS.md` or Agent Skills can use them.
     and to `.github/workflows/website.yml`, which the copy won't hold, so the sync must leave out
     or rewrite those links, or the check fails. The `…` placeholder in `writing.md` already
     passes.
+  - Note (from M1.8): add `/catalog/` to the security-sensitive paths in `.github/CODEOWNERS`,
+    with a line in its comment, because the catalog holds the instructions that users' agents
+    follow. The file lists a path only once it exists.
   - Depends: M1.7
   - Do: check DOCTRINA in `docs/specs.md`, then build `sync-doctrina` and the YAML front matter
     reader as `docs/subsystems/catalog.md`, "The Doctrina copy", and
@@ -480,6 +501,8 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Note (from M2.5): add `Change::UpdateBlock` to `src/install/plan.rs` with the block editor,
     and its check and write to `check.rs` and `write.rs`. Build each path with `RelPath::fixed`,
     `RelPath::join`, and `RelPath::join_name(name, ".md")`.
+  - Note (from M1.8): add `/src/clients/` to the security-sensitive paths in
+    `.github/CODEOWNERS`, because it decides what each client is given.
   - Depends: M2.2, M2.5
   - Do:
     - Check CC-MEM, CC-SKILL, SKILLS, AGENTSMD, CODEX-SKILLS, CURSOR-SKILLS, GEMINI-SKILLS, and
@@ -670,6 +693,10 @@ with each client a project uses, and runs the servers from its own binary.
     which is empty today. `Server::check` refuses a bad tool name, a repeated name, or an input
     schema that isn't a JSON object schema; the unit test
     `every_built_in_server_passes_its_check_and_has_its_own_name` runs it on every server.
+  - Note (from M1.8): once `cargo xtask new` exists, update "Agents and MCP servers" in
+    `CONTRIBUTING.md` and the "Module request" issue form, and add the module checks to the pull
+    request template: the version bump, the `CHANGELOG.md` entry, and
+    `cargo xtask catalog --check`.
   - Depends: M2.2
   - Do: build the module description, `src/modules.rs` generation, the scaffold templates, and
     the version check against the base branch, as `docs/subsystems/modules.md` describes
@@ -835,6 +862,7 @@ apt, on every platform each channel serves.
     `COPY --from=<image>`, `RUN --mount=from=<image>`, and `ADD <url>` also fetch content, and it
     doesn't catch them: keep them out of the `Dockerfile`, or extend `deps` first. Check
     DOCKERFILE in `docs/specs.md` again, too.
+  - Note (from M1.8): add `/Dockerfile` to the security-sensitive paths in `.github/CODEOWNERS`.
   - Depends: M5.4
   - Do: check OCI-GHCR and ATTEST in `docs/specs.md`, then write the `Dockerfile` and the image
     job, as `docs/subsystems/release.md`, "Channels", describes.
@@ -885,6 +913,10 @@ apt, on every platform each channel serves.
     Debian container with the repository added (expect the version)
 
 - [ ] **M6.6 — docs: install instructions and the user reference**
+  - Note (from M1.8): before the first release, delete the passages between the
+    `before-first-release` markers in `SECURITY.md` and `CODE_OF_CONDUCT.md`. The address for
+    conduct reports that replaces the placeholder is the maintainer's to give. Read GH-ADVISORIES
+    in `docs/specs.md` again, including its one gap.
   - Depends: M6.1, M6.2, M6.3, M6.4, M6.5
   - Do: write the install section of `README.md` for every channel, complete `docs/cli.md`, and
     write the supported versions in `SECURITY.md`.

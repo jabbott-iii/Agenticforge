@@ -1,213 +1,293 @@
-# Contributing to Grimoire
+# Contributing to Agenticforge
 
-Grimoire is a catalog of AI-agent assets and `grimoire`, the Rust command-line tool (CLI) that installs the assets a user picks into their repository. The assets are rules, skills, agents, tools and MCP (Model Context Protocol) servers. Grimoire has one maintainer. This file says how to make a contribution that can be merged.
+Agenticforge is a Rust command-line tool (CLI), `agenticforge`, that will list the rules and
+skills of [Doctrina](https://github.com/jabbott-iii/Doctrina) under numbers that never change and
+copy the ones a user types into a project. It will also install agents and Model Context Protocol
+(MCP) servers, which it carries as modules. MCP is the protocol that AI coding agents use to call
+tools that another program provides. Most of Agenticforge isn't built yet, and the
+[roadmap](docs/roadmap.md) says what is. Agenticforge has one maintainer. This file says how to
+make a contribution that can be merged.
 
-- [`AGENTS.md`](AGENTS.md) holds the working rules for everyone who changes this repository, people and coding agents alike, and the everyday commands.
-- `catalog/README.md` is the reference for assets.
-- [`docs/01-architecture.md`](docs/01-architecture.md) has the design, and [`docs/adr/`](docs/adr/) the decisions with their reasons.
+- [`AGENTS.md`](AGENTS.md) holds the working rules for everyone who changes this repository,
+  people and coding agents alike, with the repository layout and the everyday commands.
+- [`docs/00-overview.md`](docs/00-overview.md) to [`docs/05-release.md`](docs/05-release.md) are
+  the core documents. [`docs/subsystems/`](docs/subsystems/) has a spec for each part of the
+  system, and [`docs/adr/`](docs/adr/) has the decisions, each with its reasons.
 
 ## What to contribute
 
-- **Assets:** new rules, skills, agents, tools, MCP servers and bundles, and fixes to the ones in the catalog.
-- **Bug fixes** in the CLI, its libraries or an asset.
-- **Client format updates.** A client is an AI coding assistant that Grimoire writes files for, such as Claude Code or Cursor. Each client has an adapter, the code that writes that client's files. The supported clients change their file formats often. An adapter fix that follows such a change, with the client's own docs or source as evidence, keeps Grimoire's output right.
-- **Docs** that are wrong, missing or hard to follow.
+- **Bug fixes** in `agenticforge`, in `xtask` (the repository's own checks), in the workflows, or
+  in the docs.
+- **Client format updates.** A client is an AI coding assistant, such as Claude Code or Cursor,
+  that reads the files Agenticforge writes. Clients change their file formats often. A fix that
+  follows such a change, with the client's own docs or source as evidence, keeps Agenticforge's
+  output right ([Verify external formats first](#verify-external-formats-first)).
+- **Agents and MCP servers.** Each one will be a module: one folder under `catalog/agents/` or
+  `catalog/mcp-servers/`, compiled into the binary
+  ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md), agents and MCP servers as modules).
+  Task M4.3 adds the module format and `cargo xtask new`, which scaffolds a module. Until then,
+  propose one with the "Module request" form.
+- **Docs** that are wrong, missing, or hard to follow.
 
-[Open an issue](https://github.com/jabbott-iii/Grimoire/issues/new/choose) with one of the forms: "Bug report", "Asset request", "Client format change" or "Propose a change".
+Two kinds of change don't belong here:
 
-The fifth form, "Ask for a private contact", is only for someone who needs a private channel for a security or conduct report. It must not describe the problem ([Security issues](#security-issues)).
+- **Rules and skills come only from Doctrina.** Agenticforge will carry a copy of Doctrina that
+  only a sync writes (task M2.1), so nobody edits it by hand
+  ([ADR-0006](docs/adr/0006-embedded-doctrina.md), the embedded Doctrina). The rules and skills
+  that this repository follows, in `.claude/` and `.agents/`, are copies too. To add or change
+  one, open an issue or a pull request in
+  [Doctrina](https://github.com/jabbott-iii/Doctrina/issues/new/choose). The one exception is a
+  rule's **Project details** section, which holds this repository's own values.
+- **Third-party code.** Every package, build tool, test tool, and CI action comes from the Rust
+  toolchain, the operating systems, GitHub, or the maintainer's own accounts
+  ([ADR-0002](docs/adr/0002-no-third-party-code.md), no third-party code).
+  [`.claude/rules/dependencies.md`](.claude/rules/dependencies.md) says what counts as a
+  dependency, and [`docs/02-dependency-policy.md`](docs/02-dependency-policy.md) lists the
+  approved exceptions: none.
+
+[Open an issue](https://github.com/jabbott-iii/Agenticforge/issues/new/choose) with one of the
+forms: "Bug report", "Module request", "Client format change", or "Propose a change". The fifth
+form, "Ask for a private contact", is only for someone who needs a private channel for a security
+or conduct report, and it must not describe the problem ([Security issues](#security-issues)).
 
 Issues labeled `good first issue` or `help wanted` are a good place to start.
 
-**Open an issue before you start a large change**, so that you don't spend time on something that can't be merged. Use the "Propose a change" form, or an asset request for a new asset. Large changes include:
-- a new client, asset kind or command;
-- a change to the format of `grimoire.toml`, `grimoire.lock`, `asset.toml` or a bundle;
-- a new tool or MCP server, because each one ships as its own binary in every release;
-- a new dependency, or code that isn't Rust ([language policy](#language-policy));
-- anything that needs an architecture decision record (ADR), a short document in `docs/adr/` that records a significant or hard-to-reverse decision and its reasons.
+**Open an issue before you start a large change**, so that you don't spend time on something that
+can't be merged. Use the "Propose a change" form, or "Module request" for a new agent or MCP
+server. Large changes include:
+
+- a new command or flag, or a change to an exit code;
+- a change to the files Agenticforge writes in a project, or to where it writes them
+  ([ADR-0004](docs/adr/0004-standard-conventions-for-any-llm.md), standard conventions for any
+  LLM);
+- a new client, agent, or MCP server;
+- a new dependency, which the policy above refuses unless it is impossible to avoid;
+- anything that needs an architecture decision record (ADR), a short document in `docs/adr/` that
+  records a significant or hard-to-reverse decision and its reasons.
 
 Small fixes can go straight to a pull request.
 
 ## Setting up
 
-1. **Install Rust with [rustup](https://rustup.rs/)**, the Rust toolchain installer. [`rust-toolchain.toml`](rust-toolchain.toml) pins the toolchain (the compiler and its tools): Rust 1.100.0 with clippy, Rust's linter, and rustfmt, its code formatter. Run `rustup toolchain install` in the checkout to install exactly that, as continuous integration (CI) does.
-2. **Install the MSRV toolchain.** The MSRV (minimum supported Rust version) is the workspace `rust-version` in [`Cargo.toml`](Cargo.toml), 1.96. The workspace is the set of crates (Rust packages) that this repository builds together. Every target (each library, binary, test, benchmark and example) must still build with Rust 1.96. CI checks that with Rust 1.96.0, the `RUST_MSRV` in `ci.yml`, and these commands run the same check:
+1. **Install Rust with [rustup](https://rustup.rs/)**, the Rust toolchain installer.
+   [`rust-toolchain.toml`](rust-toolchain.toml) pins the toolchain: Rust 1.100.0, with clippy,
+   Rust's linter, and rustfmt, its code formatter. In the checkout, run `rustup toolchain install`
+   to install exactly that, as continuous integration (CI) does.
+2. **Install the MSRV toolchain.** The minimum supported Rust version (MSRV) is the workspace
+   `rust-version` in [`Cargo.toml`](Cargo.toml), 1.100, and every target (each library, binary,
+   and test) must still build with it. CI's `MSRV` job reads that value and runs the same check as
+   these commands:
+
    ```bash
-   rustup toolchain install 1.96.0 --profile minimal
-   cargo +1.96.0 check --workspace --all-targets --locked
+   rustup toolchain install 1.100 --profile minimal
+   cargo +1.100 check --workspace --all-targets --locked
    ```
-   Give the full version. rustup reads `1.96` as the latest 1.96 patch release, which is newer than the MSRV.
-3. **Other tools are optional.** CI also runs cargo-deny, cargo-shear, lychee, gitleaks, zizmor, actionlint, ShellCheck, gh-actions-lock and Claude Code (to validate the plugins). [CI](#ci), below, says what each one checks.
-   - To run one locally, use the version that `ci.yml` or `security.yml` pins. Check the download against the SHA-256 pinned there, when there is one.
-   - The tools of the release dry-run, a rehearsal of the release that publishes nothing, are pinned in `release.yml`.
+
+3. **Install nothing else.** Every check runs on the toolchain alone. `cargo xtask` runs the
+   repository's own checks, from [`xtask/`](xtask/)
+   ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md), first-party release and
+   check tooling).
 4. **Fork the repository**, clone your fork, and add this repository as `upstream`:
+
    ```bash
-   git remote add upstream https://github.com/jabbott-iii/Grimoire.git
+   git remote add upstream https://github.com/jabbott-iii/Agenticforge.git
    git fetch upstream
    ```
 
-## Everyday commands
+## Checking a change
 
-[`AGENTS.md`](AGENTS.md#everyday-commands) lists the commands, including the release steps. Most changes need these:
+These are the checks that CI runs today, and each must pass before a pull request merges.
+[`AGENTS.md`](AGENTS.md#everyday-commands) lists every command, with the task that adds each one
+still to come.
 
 ```bash
-cargo fmt --all
+cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked   # the API docs, as CI builds them
-cargo xtask validate                        # validate catalog/
-cargo xtask validate --base upstream/main   # also require version bumps for changed assets
+cargo test --workspace --locked --no-fail-fast
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+cargo +1.100 check --workspace --all-targets --locked
+cargo xtask deps
+cargo xtask links
 ```
 
-- `cargo xtask` is a Cargo alias, set in [`.cargo/config.toml`](.cargo/config.toml), for the repository's own automation in [`xtask/`](xtask/).
-- CI treats warnings as errors. The lints (the compiler's and clippy's checks for suspect code) are set once, in the root `Cargo.toml`. They include `unsafe_code = "forbid"`, which rejects any `unsafe` Rust, and clippy pedantic, clippy's group of stricter lints.
-- **Generated files are checked in, and CI fails when one is out of date.** Regenerate them; never edit them by hand.
-  - Run `cargo xtask schema` after changing a model type: the Rust types for Grimoire's file formats, in `crates/agent-grimoire-model`.
-  - Run `cargo xtask pack-catalog` and `cargo xtask gen-marketplace` after changing anything under `catalog/`.
-  - Each has a `--check` mode, which is what CI runs.
-- **Never weaken a check to get a change through.** Don't relax a lint, test, type check or security control. Fix the cause.
+- A passing run exits with code 0 from every command. The tests print `test result: ok.` for
+  each test binary, and the last two print one line each, starting `cargo xtask deps: passed;`
+  and `cargo xtask links: passed;`.
+- `cargo fmt --all`, without `--check`, formats the code for you.
+- `cargo xtask` is a Cargo alias, set in [`.cargo/config.toml`](.cargo/config.toml).
+  `cargo xtask deps` checks every package, workflow action, and base image against the dependency
+  policy, and `cargo xtask links` checks every relative link and anchor in the Markdown files
+  without going online. A `cargo xtask` command that isn't built yet exits with code 2, so it
+  can't seem to pass.
+- CI treats warnings as errors. The lints are set once, in the root `Cargo.toml`. They include
+  `unsafe_code = "forbid"`, which rejects any `unsafe` Rust
+  ([ADR-0013](docs/adr/0013-no-unsafe-code.md), no `unsafe` code), and clippy pedantic, clippy's
+  group of stricter lints.
+- **Never weaken a check to get a change through.** Don't relax a lint, skip or loosen a test, or
+  turn off a check. Fix the cause. [`.claude/rules/testing.md`](.claude/rules/testing.md), under
+  "Before finishing", gives two `git diff` commands that find a weakened test.
 
-## Adding an asset
+## Changing the code
 
-An asset lives entirely under `catalog/`, in `catalog/<kind>/<id>/`. Tools and MCP servers are Rust crates in their asset directory; the other kinds are data only.
+Read the spec of the part you change, in [`docs/subsystems/`](docs/subsystems/), before you start.
+[`.claude/rules/rust.md`](.claude/rules/rust.md) says how the code is written, and
+[`.claude/rules/testing.md`](.claude/rules/testing.md) how it is tested.
 
-1. **Check that it fits.** An asset request is the quickest way to ask. A tool or an MCP server needs an issue first (above).
-2. **Scaffold it**, that is, generate its starting files:
-   ```bash
-   cargo xtask new <kind> <id> --maintainer <your-github-login>
-   cargo xtask new bundle <id> --maintainer <your-github-login> <asset>...
-   ```
-   `<kind>` is `rule`, `skill`, `agent`, `tool` or `mcp-server`. Every template passes validation as generated, and the tool and MCP server templates build and pass their own tests; CI checks both on every pull request. The exemplars, the finished assets that `catalog/README.md` names, show one of each kind.
-3. **Fill it in**, following `catalog/README.md`. That covers:
-   - the files every asset needs: `asset.toml`, a `README.md` with security notes, a `CHANGELOG.md`, and `evals/` or `tests/`;
-   - the explicit outputs for each client, that is, what the asset writes for that client and where;
-   - the rules in the section "Rules that trip people up".
+- **Write the tests with the code.** Unit tests go beside the code, in a
+  `#[cfg(test)] mod tests`. End-to-end tests, which run the built binary with real arguments, go
+  in [`tests/cli.rs`](tests/cli.rs). A bug fix comes with a test that fails without the fix.
+- **A failing test means the code is wrong.** Never change a test's expectation to match what the
+  code now does, unless the maintainer agrees that the test itself is wrong.
+- **The filesystem is hostile input.** Never follow a symbolic link in a user's project, and
+  write in a project only through `src/install/`, which keeps every write inside the project root
+  ([ADR-0010](docs/adr/0010-writes-confined-to-the-project-root.md), writes confined to the
+  project root). A change to how Agenticforge plans, writes, updates, or removes files in a
+  project needs an end-to-end test in `tests/cli.rs`.
+- **Library code never prints.** The CLI writes through one output module, and an MCP server's
+  standard output carries only protocol messages.
+- **Every outcome has one exit code**, listed in [`docs/cli.md`](docs/cli.md). Each module returns
+  its own error enum, and tests assert on the exact variant.
+- **A new Rust or TOML file, or a new workflow, starts with the Apache-2.0 header** that the other
+  files of its kind carry.
 
-   Declare the permissions the asset needs at runtime, and no others. `cargo xtask validate` checks some of them against what the asset does; review checks the rest.
-4. **Validate it** with `cargo xtask validate`, then `cargo xtask validate --base upstream/main`. Validation renders the asset for each client it declares, through the real adapters. So an adapter refusal fails here, rather than in a user's `grimoire apply`.
-5. **Build and test a tool or MCP server** like any other crate. Its package is `grimoire-tool-<id>` or `grimoire-mcp-<id>`, so `cargo test -p grimoire-tool-<id>` runs its tests alone.
-   - Asset crates must stand alone: for example, they can't depend on Grimoire's core crates. catalog/README.md lists the checks.
-   - MCP servers must serve through `agent-grimoire-mcp`, the shared crate that hardens every MCP server in the catalog (ADR-0007, the decision on server-side MCP authorization and HTTP hardening).
-   - A new tool or MCP server is a new workspace member, so `Cargo.lock` changes. `cargo xtask new` leaves the lock file alone. The next cargo command run without `--locked`, such as `cargo xtask validate` in step 4, updates it. Commit that change: without it, every `--locked` command fails, in CI too.
-6. **Regenerate the embedded catalog and the Claude Code marketplace**, and commit what changed, with `Cargo.lock` for a new tool or MCP server. The embedded catalog is a pack of the catalog's installable content (each asset's `asset.toml`, `README.md`, `CHANGELOG.md` and installed files, and every bundle) built into the `grimoire` binary. The marketplace is the Claude Code plugin marketplace generated from `catalog/`.
-   ```bash
-   cargo xtask pack-catalog
-   cargo xtask gen-marketplace
-   ```
-7. **Bump the version and write the changelog.**
-   - A new asset starts at the template's `0.1.0`, with a `## 0.1.0` entry.
-   - After that, any change to an installed or built file needs a SemVer (semantic versioning) bump in `asset.toml`: a higher major, minor or patch number, depending on the kind of change. It also needs a matching `## <version>` entry in the asset's own `CHANGELOG.md`.
-   - A change only to `README.md`, `CHANGELOG.md`, `evals/` or `tests/` needs neither.
-   - Asset changelogs are written by hand; release-plz, the tool that writes the root changelog ([Commits](#commits)), doesn't touch them.
-8. **Removing an asset takes two changes.** First mark it `maturity = "deprecated"` with a named replacement, then remove it in a later change. [`docs/05-release.md`](docs/05-release.md#versioning) says how long a deprecated asset keeps shipping.
+### Update the documents in the same change
 
-## Changing the CLI or the libraries
+This list and "Documentation" in [`AGENTS.md`](AGENTS.md#documentation) say which documents each
+kind of change updates, so a change to one updates the other. Each change below also updates the
+documents named after it:
 
-- **The installer's guarantees are tested end to end** in `crates/agent-grimoire/tests/cli.rs`. A change to planning, applying or removal needs a test there.
-- **Read snapshot changes before you accept them.** Adapter output, among other things, is covered by `insta` snapshot tests, which compare the output with a stored copy, the snapshot. When a snapshot changes, review the diff with `cargo insta review` (from cargo-insta), or run the tests with `INSTA_UPDATE=always` and read `git diff`. A change you can't explain is a bug.
-- **Keep the user docs in step with the code.**
-  - `docs/cli.md` lists every command, flag and exit code, and `docs/diagnostics.md` every user-facing diagnostic code.
-  - Tests fail when a command, a flag or argument, an exit code or a user-facing diagnostic code is in the code but not in the doc, or the other way round.
-  - Descriptions and the other details, such as each command's own exit codes, are checked only by review, so update the doc in the same change.
-- **Keep each crate's docs in step with its code** (ADR-0012, crate documentation).
-  - A crate's docs are its crate docs, the `//!` lines at the top of `src/lib.rs` that docs.rs shows, and, for a published library crate, its `README.md`, the crate's crates.io page. `AGENTS.md` lists the sections each one has.
-  - A change to a crate's public API or behavior updates both in the same change. A new crate starts in their shape.
-  - `cargo test` fails when a README example stops compiling or a section goes missing: the examples run as doc tests, and `xtask/src/crate_docs.rs` checks the shapes. CI also builds the API docs with warnings denied, so a broken intra-doc link (a ``[`Name`]`` link in a doc comment) fails. The words themselves are checked only by review.
-- **Diagnostics have stable codes**, such as `init/no-client`. A diagnostic is an error or warning that Grimoire reports. Tests assert on codes, not on message text.
-- **Model types reject unknown fields.** Constrained values are newtypes validated while parsing, so errors carry the TOML location. (A newtype is a type that wraps a single value, such as a string, so that only valid values can be built. TOML is the configuration file format of `grimoire.toml` and `asset.toml`.) After changing a model type, run `cargo xtask schema`.
-- **The filesystem is hostile input:** treat what you find there as untrusted. Never follow symbolic links (symlinks) in the catalog or in a user's project. In a user's project, writing through a link would put content somewhere the user didn't expect (ADR-0006, which confines every write to the project root). Use the `RelPath` type, a relative path that can't name anything outside the project root, for every path that is written or installed.
-- **Keep the design documents in step with the code.** A change to a part's behavior or design updates its spec in [`docs/subsystems/`](docs/subsystems/) in the same change. A finished task in [`docs/roadmap.md`](docs/roadmap.md) is ticked there, and the status lines agree with it. `AGENTS.md`, under "Documentation", lists which document each kind of change updates.
-- **Write an ADR** in [`docs/adr/`](docs/adr/) for a significant or hard-to-reverse decision.
+- a change in a part's behavior or design: its spec in `docs/subsystems/`, and the crate docs at
+  the top of `src/lib.rs` when a module's job changes;
+- a decision made or changed: a record in `docs/adr/`, in the shape that
+  [`.claude/rules/roadmap-and-docs.md`](.claude/rules/roadmap-and-docs.md) gives;
+- a command, flag, or exit code: [`docs/cli.md`](docs/cli.md), which the tests in
+  `tests/cli_doc.rs` compare with the code;
+- code written against an external format: that format's entry in
+  [`docs/specs.md`](docs/specs.md);
+- a change to a policy: its core document, which is `docs/02-dependency-policy.md` for
+  dependencies, `docs/03-platforms.md` for platforms, `docs/04-quality.md` for tests and checks,
+  and `docs/05-release.md` for versions and releases;
+- a new module, command, or adopted rule: its row in `AGENTS.md`;
+- a change to the checks, the toolchain, or how to contribute: this file and the pull request
+  template, `.github/pull_request_template.md`;
+- a finished roadmap task: its tick in [`docs/roadmap.md`](docs/roadmap.md), and the status lines
+  that must agree with it: the roadmap's `**Status:**` line, the `**Status:**` line of
+  `docs/05-release.md`, and the `## Status` section of `README.md`.
+
+The root `README.md` uses only absolute links, such as
+`https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md`, because crates.io and the
+release archives show it without the rest of the repository. `cargo xtask links` enforces this.
 
 ## Verify external formats first
 
-The agent ecosystem's formats change monthly. Before you implement or change code against any external format, such as a client's files, MCP, Agent Skills, a registry or a CI tool:
-1. re-read its primary source, not a summary and not your memory;
-2. update its entry in [`docs/specs.md`](docs/specs.md) in the same change, with the version or revision you read, the URL and the date you checked it;
-3. mark anything you couldn't confirm as UNVERIFIED, and don't implement it.
+The agent ecosystem's formats change monthly. Before you implement or change code against any
+external format, such as a client's files, MCP, Agent Skills, a package registry, or a CI service:
 
-If you see a client change but can't fix it yourself, open a client format change issue.
+1. Re-read its primary source, not a summary and not your memory.
+2. Update its entry in [`docs/specs.md`](docs/specs.md) in the same change, with the version or
+   revision you read, the URL, and the date you checked it.
+3. Mark anything you couldn't confirm as UNVERIFIED, and don't implement it.
+
+If you see a client change but can't fix it yourself, open a "Client format change" issue.
 
 ## Commits
 
-- **Use [Conventional Commits](https://www.conventionalcommits.org/)**, a message format that starts with the type of change: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:` or `test:`.
-- **[`.claude/rules/commits.md`](.claude/rules/commits.md) lists the scopes**, such as `cli`, `catalog`, and `xtask`, and the changes that must land in the same commit, such as a model type and its regenerated `schemas/`. [`.claude/rules/writing.md`](.claude/rules/writing.md) covers the text of commit messages, docs, and comments.
-- **release-plz reads them.** It writes the root `CHANGELOG.md` from these messages and picks the next version from them. ADR-0003 chose release-plz for versions and changelogs, and ADR-0009, the release pipeline, limited it to opening the release pull request, which carries the new version and changelog. The release workflow tags and publishes.
-- **Every commit message counts.** Pull requests are merged with merge commits only, so each commit on your branch reaches `main` as you wrote it. Before you ask for review, squash fixups (fold each fix-up commit into the commit it fixes) and reword unclear messages.
-- **Mark every breaking change** with `!` after the type (`feat!:`) or a `BREAKING CHANGE:` footer, as [`docs/05-release.md`](docs/05-release.md#versioning) requires. Two kinds are easy to miss:
-  - **A break in any library crate's public Rust API.** The six published crates depend on each other with `^0.1.0` requirements, which accept any version from 0.1.0 up to, but not including, 0.2.0. So if the break shipped as a patch release, Cargo could build an older CLI against the new library.
-  - **An MSRV bump**, that is, a higher `rust-version`, while Grimoire is 0.x. From 1.0 it is a minor change: a `feat:` commit, not marked breaking (`docs/05-release.md`, the MSRV policy).
-- **Why the mark matters.** While Grimoire is at 0.x, release-plz bumps only the patch version for `feat:` and `fix:` commits. Only a commit marked breaking moves the version to the next 0.y. Nothing else catches an unmarked break: `semver_check`, release-plz's automatic check for API breaks, is off in `release-plz.toml`.
+- **Use [Conventional Commits](https://www.conventionalcommits.org/)**, a message format that
+  starts with the type of change: `feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:`, or
+  `test:`.
+- **[`.claude/rules/commits.md`](.claude/rules/commits.md) has the details**: the scopes, such as
+  `cli`, `install`, `mcp`, and `xtask`; how to name a roadmap task, such as `Refs: M2.4`; and the
+  changes that land in the same commit, such as a command and its entry in `docs/cli.md`.
+  [`.claude/rules/writing.md`](.claude/rules/writing.md) covers the text of commit messages,
+  docs, and comments.
+- **Every commit message counts.** Pull requests merge with merge commits only, so each commit on
+  your branch reaches `main` as you wrote it. Before you ask for review, squash each fix-up commit
+  into the commit it fixes, and reword unclear messages.
+- **Mark every breaking change** with `!` after the type (`feat!:`) or a `BREAKING CHANGE:`
+  footer. A breaking change is one to anything in
+  ["The public API"](docs/05-release.md#the-public-api) in `docs/05-release.md`: the commands,
+  flags, and exit codes; the entry numbers; the files and locations Agenticforge writes in a
+  project; and the MCP servers' tool names and arguments. While Agenticforge is 0.x, an MSRV bump
+  is breaking too.
+- **Why the mark matters.** From task M5.6, `cargo xtask release prepare` will read the marks to
+  choose the next version, and write the root `CHANGELOG.md` from the messages. Nothing else
+  catches an unmarked break.
 
 ## Pull requests
 
-- **Work from a fork.** Only the maintainer has write access to this repository. Push a branch to your fork and open the pull request against `main` here.
-- **Keep it to one change**, as small as it can be while complete. Fill in the template, and delete the sections that don't apply.
-- **Open it as a draft while you're still working.** GitHub doesn't ask code owners, the reviewers that [`.github/CODEOWNERS`](.github/CODEOWNERS) names, to review a draft. Mark it ready for review when it is.
+- **Work from a fork.** Only the maintainer has write access to this repository. Push a branch to
+  your fork, and open the pull request against `main` here.
+- **Keep it to one change**, as small as it can be while complete. Fill in the template, and
+  delete the sections that don't apply.
+- **Open it as a draft while you're still working.** GitHub doesn't ask code owners, the reviewers
+  that [`.github/CODEOWNERS`](.github/CODEOWNERS) names, to review a draft. Mark it ready for
+  review when it is.
 - **Say which checks you ran, and which you didn't.**
 
 ### Review
 
-- The ruleset on every branch, GitHub's set of rules for this repository's branches, requires a pull request, one approving review, and approval from a code owner. [`.github/CODEOWNERS`](.github/CODEOWNERS) names the maintainer for every path. So a pull request from anyone else can't merge without the maintainer's approval, short of the bypass below.
-- A push that changes the diff dismisses earlier approvals. So can a change to `main` that alters the merge base, the newest commit that your branch and `main` share. The pull request then needs approving again.
-- GitHub doesn't let authors approve their own pull requests, so the maintainer's own pull requests merge through the ruleset's bypass.
-- The repository admin role and some GitHub Apps can bypass the ruleset, which also lets them push to `main` without a pull request. **Not every change on `main` has been reviewed by a second person.**
+- The ruleset on every branch, `BestBranch`, requires a pull request, one approving review, and
+  approval from a code owner. [`.github/CODEOWNERS`](.github/CODEOWNERS) names the maintainer for
+  every path, so a pull request from anyone else can't merge without the maintainer's approval.
+- A push that changes the pull request dismisses earlier approvals, and it then needs approving
+  again.
+- GitHub doesn't let authors approve their own pull requests, so the maintainer's own pull
+  requests merge through the ruleset's bypass.
+- The repository admin role and some GitHub Apps, Dependabot among them, can bypass the ruleset,
+  which also lets them push to `main` without a pull request. **Not every change on `main` has
+  been reviewed by a second person.**
 
 ### CI
 
-These workflows run on every pull request:
-- **CI** (`ci.yml`): rustfmt; clippy; the tests on Linux, macOS and Windows; the MSRV build; the catalog checks (schemas, validation, the embedded pack, the marketplace and the version bumps); the scaffold templates; Claude Code plugin validation; unused dependencies (cargo-shear); and an offline check of the documentation's links (lychee).
-- **Security** (`security.yml`):
-  - cargo-deny, which checks the dependencies' licenses, security advisories, bans and sources;
-  - a gitleaks scan of every commit, for leaked secrets;
-  - zizmor and actionlint, which check the workflows for security and correctness problems;
-  - ShellCheck, a shell-script linter, on the workflow scripts;
-  - a check, with gh-actions-lock, that `actions.lock` (the lock file for the GitHub Actions the workflows use) is complete and current.
-- **Release** (`release.yml`): a dry-run of the release. It builds four of the six release targets and generates the channel files for them: the npm packages, the PyPI wheels, the Homebrew formula, the Scoop and winget manifests and the install scripts. It runs the install tests, and builds, checks and scans the container image. Its `release checks` job fails unless every dry-run job passed.
-- **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)): CodeQL, GitHub's code analysis engine, runs its `security-extended` queries on every pull request to `main`, every push to `main`, and weekly. Its results reach a pull request as the `CodeQL` check.
+These workflows run on every pull request to `main` and every push to `main`:
 
-The ruleset requires none of these checks (read on 2026-11-24). Adding the CI, Security, and Release checks is a maintainer step in `docs/05-release.md`, the repository settings. A pull request is still expected to pass all of them before it is merged.
+- **CI** ([`ci.yml`](.github/workflows/ci.yml)), with one job for each check in
+  [Checking a change](#checking-a-change): `rustfmt`, `clippy`, `test (ubuntu-24.04)`,
+  `test (macos-15)`, `test (windows-2025)`, `MSRV`, `API docs`, `deps`, and `links`.
+- **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)): CodeQL, GitHub's code analysis
+  engine, runs its `security-extended` queries on the workflows, as `Analyze (actions)`, and on
+  the Rust code, as `Analyze (rust)`. It also runs every week.
 
-The ruleset's pull-request rule still refuses the commit that release-plz makes on its `release-plz-*` branch. Run 45513260333 on 2026-11-24 failed with "Changes must be made through a pull request", so no release pull request exists yet (`docs/05-release.md`).
+The ruleset requires all 11 jobs to pass before a pull request merges. A branch doesn't need to be
+up to date with `main` first. Dependabot proposes updates to the actions, the crates, and the
+pinned toolchain each week, and its pull requests run the same checks. `docs/04-quality.md` says
+what each check covers, and the tasks that will add more.
 
-## Language policy
+## Coding agents
 
-Rust is the default for all code (ADR-0010, the language-policy exceptions). Rust gives the project one toolchain, one lint policy and one test harness. A few pieces can't be Rust: they run before any Grimoire binary is on the machine, inside a tool that reads only its own language, or in another repository that has no Rust toolchain.
+Contributions written with a coding agent are held to the same standard as any other. Every agent
+must verify formats first, report only what it ran, never handle credentials, never weaken checks,
+and keep changes small.
 
-The only exceptions are:
-- the two install scripts;
-- the npm launcher;
-- the generated Homebrew formula;
-- the shell steps in GitHub Actions workflows;
-- the Homebrew tap and Scoop bucket sync workflows;
-- `.github/scripts/image-tags.sh`, the container image's registry steps, which ADR-0011, the container image decision, added.
+- [`AGENTS.md`](AGENTS.md) is the agent guide: it says when each rule applies and how agents load
+  it. Claude Code imports it through [`CLAUDE.md`](CLAUDE.md).
+- Claude Code and OpenAI Codex follow the same rules, in [`.claude/rules/`](.claude/rules/).
+- The skills in [`.claude/skills/`](.claude/skills/), with a copy for Codex in
+  [`.agents/skills/`](.agents/skills/), start only when someone types them, such as
+  `/next-task`.
 
-Each has a stated scope and checks of its own. Any other code that isn't Rust needs a new ADR. Data files that `cargo xtask` generates, such as JSON and YAML manifests, aren't code. YAML is a configuration file format.
-
-## AI-assisted contributions
-
-Contributions written with a coding agent are held to the same standard as any other. Every
-agent must verify formats first, report only what it ran, never handle credentials, never
-weaken checks, and keep changes small. Claude Code and Codex follow the same rules in
-[`.claude/rules/`](.claude/rules/).
-
-The agent guide explains when each rule applies and how agents load it. See [`AGENTS.md`](AGENTS.md).
-Claude Code imports it through [`CLAUDE.md`](CLAUDE.md).
-
-The skills in [`.claude/skills/`](.claude/skills/) are Claude Code slash commands, such as
-`/next-task`, that start only when someone types them. You are responsible for every line you
-submit, so read it all and run the checks yourself.
+You are responsible for every line you submit, so read it all and run the checks yourself.
 
 ## Security issues
 
-**Never report a vulnerability in a public issue or pull request.** Report it privately with GitHub's [private vulnerability reporting](https://github.com/jabbott-iii/Grimoire/security/advisories/new). [`SECURITY.md`](SECURITY.md) explains the process. If you can't use that form, the "Ask for a private contact" issue form asks the maintainer for a private channel. Say nothing there about the problem itself.
+**Never report a vulnerability in a public issue or pull request.** Report it privately with
+GitHub's
+[private vulnerability reporting](https://github.com/jabbott-iii/Agenticforge/security/advisories/new).
+[`SECURITY.md`](SECURITY.md) explains the process. If you can't use that form, the "Ask for a
+private contact" issue form asks the maintainer for a private channel. Say nothing there about the
+problem itself.
 
 ## License
 
-Agenticforge is licensed under the [Apache License 2.0](LICENSE) only ([ADR-0003](docs/adr/0003-apache-2-license.md)). There is no contributor license agreement and no Developer Certificate of Origin (DCO) sign-off.
+Agenticforge is licensed under the [Apache License 2.0](LICENSE) only
+([ADR-0003](docs/adr/0003-apache-2-license.md)). There is no contributor license agreement and no
+Developer Certificate of Origin (DCO) sign-off.
 
-When you submit a contribution, you license it under the same terms, `Apache-2.0`, with no extra conditions, as section 5 of the license says. Submit only work that you have the right to license this way.
+When you submit a contribution, you license it under the same terms, `Apache-2.0`, with no extra
+conditions, as section 5 of the license says. Submit only work that you have the right to license
+this way.
 
 ## Code of conduct
 
-Everyone who takes part in Grimoire follows its code of conduct. [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) says what it covers and how to report a problem.
+Everyone who takes part in Agenticforge follows its code of conduct.
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) says what it covers and how to report a problem.

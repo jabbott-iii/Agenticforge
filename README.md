@@ -24,8 +24,9 @@ and TOML readers and writers, around that crate, that later commands use to edit
 configuration. Task M4.2 built the runtime for Model Context Protocol (MCP)
 servers, which `agenticforge mcp <name>` runs over standard input and output; no server is built
 in yet. Task M1.7 set up CI, which runs the checks on Linux, macOS, and Windows, and the
-repository requires them to pass before a pull request merges. The next task, M1.8, rewrites the
-community files for Agenticforge. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+repository requires them to pass before a pull request merges. Task M1.8 rewrote the contributor
+guide, the security policy, and the code of conduct for Agenticforge. The next task, M1.10,
+measures test coverage. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does

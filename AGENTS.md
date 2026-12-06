@@ -105,7 +105,7 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5) and `links` (M1.6); the other commands are planned, M1.10 to M5.6 |
 | `.github/workflows/` | CI (`ci.yml`), CodeQL's scan (`codeql.yml`), the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | `ci.yml` (M1.7) and `codeql.yml` present; the sync and release workflows planned, M3.4 and M5.3 |
 | `Dockerfile` | The container image, `FROM scratch` ([ADR-0011](docs/adr/0011-targets-and-channels.md)) | Planned, M6.1 |
-| `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | `README.md` written; the others rewritten in M1.8 |
+| `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | Written; the last three rewritten for Agenticforge in M1.8 |
 
 ## Everyday commands
 
@@ -164,7 +164,12 @@ cargo xtask release plan --event <event> --ref <ref>   # M5.1; then `release bui
   - a change to a policy updates its core document: dependencies in
     `docs/02-dependency-policy.md`, platforms in `docs/03-platforms.md`, tests and checks in
     `docs/04-quality.md`, versions and releases in `docs/05-release.md`;
-  - code written against an external format updates that format's entry in `docs/specs.md`.
+  - code written against an external format updates that format's entry in `docs/specs.md`;
+  - a change to the checks, the toolchain, or how to contribute updates `CONTRIBUTING.md` and
+    the pull request template, `.github/pull_request_template.md`.
+
+  "Update the documents in the same change" in `CONTRIBUTING.md` lists the same updates for
+  contributors, so a change to this list changes that one too.
 - **The user reference follows the code.** From task M2.3, a change to a command, flag, or exit
   code updates `docs/cli.md`, and a test fails when the two disagree.
 - **The crate docs follow the code.** `src/lib.rs` opens with crate docs that say what the package

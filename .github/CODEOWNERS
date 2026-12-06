@@ -7,44 +7,30 @@
 # Security-sensitive paths, listed on their own so that adding a co-maintainer to the
 # line above doesn't also hand them these by accident. The last matching pattern wins,
 # so these lines must stay below `*`. Give someone one of these paths only on purpose.
+# List a path here only once it exists.
 #
-# - .github/: the workflows, their lockfile and scripts, Dependabot, the issue forms and this file
-# - Dockerfile and .grype.yaml: the container image and its vulnerability gate (ADR-0011)
-# - deny.toml: the advisory, ban, licence and source policy for dependencies
-# - packaging/: install scripts, the npm launcher and the tap and bucket workflows (ADR-0010)
-# - xtask/ and .cargo/: the release logic (builds, archives, checksums, channel files and
-#   release notes) and the `cargo xtask` alias that CI and the release workflow call (ADR-0009)
-# - crates/agent-grimoire-install/: the code that writes to a user's project (ADR-0006)
-# - crates/agent-grimoire-resolve/: version resolution and permission consent
-# - crates/agent-grimoire-adapters/: what each client is given, such as an agent's tool list,
-#   an MCP server's command and environment, and hooks
-# - crates/agent-grimoire-mcp/: MCP server transport, limit and authorization defaults (ADR-0007)
-# - catalog/skills/, catalog/tools/ and catalog/mcp-servers/: code that runs on users'
-#   machines (a skill can bundle scripts)
-# - plugins/ and .claude-plugin/: the Claude Code marketplace, which users add from this
-#   repository, not from a release
-# - .claude/, AGENTS.md, and CLAUDE.md: the rules, skills, and instructions that coding agents
-#   follow when they work on this repository
+# - .github/: the workflows, Dependabot, the issue forms, and this file
+# - xtask/ and .cargo/: the dependency and link checks, the release commands to come, and
+#   the `cargo xtask` alias that CI calls (ADR-0012)
+# - Cargo.toml, Cargo.lock, and rust-toolchain.toml: which crates and which compiler build
+#   the binary (ADR-0002)
+# - src/install/: the code that writes in a user's project (ADR-0010)
+# - src/formats/: the readers and writers of the client configuration files it edits
+# - src/mcp/: the MCP runtime, which reads messages from a client on standard input
+# - .claude/, .agents/, AGENTS.md, and CLAUDE.md: the rules, skills, and instructions that
+#   coding agents follow when they work on this repository
 # - SECURITY.md: where vulnerability reports go, and what reporters are promised
-# - release-plz.toml: what release-plz writes into the release pull request (ADR-0009)
 /.github/ @jabbott-iii
-/Dockerfile @jabbott-iii
-/.grype.yaml @jabbott-iii
-/deny.toml @jabbott-iii
-/packaging/ @jabbott-iii
 /xtask/ @jabbott-iii
 /.cargo/ @jabbott-iii
-/crates/agent-grimoire-install/ @jabbott-iii
-/crates/agent-grimoire-resolve/ @jabbott-iii
-/crates/agent-grimoire-adapters/ @jabbott-iii
-/crates/agent-grimoire-mcp/ @jabbott-iii
-/catalog/skills/ @jabbott-iii
-/catalog/tools/ @jabbott-iii
-/catalog/mcp-servers/ @jabbott-iii
-/plugins/ @jabbott-iii
-/.claude-plugin/ @jabbott-iii
+/Cargo.toml @jabbott-iii
+/Cargo.lock @jabbott-iii
+/rust-toolchain.toml @jabbott-iii
+/src/install/ @jabbott-iii
+/src/formats/ @jabbott-iii
+/src/mcp/ @jabbott-iii
 /.claude/ @jabbott-iii
+/.agents/ @jabbott-iii
 /AGENTS.md @jabbott-iii
 /CLAUDE.md @jabbott-iii
 /SECURITY.md @jabbott-iii
-/release-plz.toml @jabbott-iii

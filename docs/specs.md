@@ -44,6 +44,8 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, and the keys `ci.yml` uses | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 | M1.5, M1.7, M3.4, M5.3 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
 | DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
+| GH-COMMUNITY | GitHub's issue forms and their `config.yml`, the pull request template, and `CODEOWNERS` | docs fetched 2026-12-05 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms | Partial, 2026-12-05 | M1.8 |
+| GH-ADVISORIES | Private vulnerability reporting, repository security advisories, CVE IDs, and the GitHub Advisory Database's ecosystems | docs fetched 2026-12-05 | https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories | Partial, 2026-12-05 | M1.8, M6.6 |
 | RUSTUP | rustup: the toolchain file, `+<toolchain>`, and `rustup toolchain install` | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21) | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-04 | M1.7, M1.10 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
@@ -752,6 +754,81 @@ supported-ecosystems page; Cargo's part is Partial.
   the `cargo-registry` type. Not found on the two pages: which manifest and lock files Dependabot
   reads for Cargo, how it treats a workspace under `directory: "/"`, and whether crates.io is the
   default registry.
+
+### GH-COMMUNITY: issue forms, the pull request template, and `CODEOWNERS`
+
+Read on 2026-12-05 from five pages that show no version or date: the issue form syntax (the
+register's URL), GitHub's form schema
+(https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-githubs-form-schema),
+configuring issue templates
+(https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository),
+the pull request template
+(https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository),
+and code owners
+(https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).
+Status: Partial. Issue forms are in public preview and may change, and the form schema page was
+read only in part, so the `dropdown` attributes below come from a summary of the rest. The forms
+in `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md`, and `.github/CODEOWNERS` (M1.8)
+rely on it.
+
+- An issue form is a YAML file in `.github/ISSUE_TEMPLATE/` that begins with `name`,
+  `description`, and `body`; `labels`, `title`, `assignees`, `projects`, and `type` are
+  optional. `name` must differ from every other template's and be more than three characters
+  long.
+- A label that doesn't exist in the repository isn't added to the issue; the form never creates
+  one.
+- The body's element types include `markdown`, `input`, `textarea`, `dropdown`, and
+  `checkboxes`. Each `id` uses only letters, digits, `-`, and `_`, and is unique in its form.
+  `input` and `textarea` take a `placeholder`, and `textarea`'s `render` puts the submitted text
+  in a code block, for a language GitHub knows. `dropdown` takes a nonempty `options` list of
+  distinct choices, and `multiple` (Partial: from the summary).
+- `validations.required`, and the `required` of a `checkboxes` option, apply only in public
+  repositories.
+- With `blank_issues_enabled: false` in `config.yml`, people with read or triage access see only
+  the templates; people with write, maintain, or admin access still see a blank issue, marked for
+  maintainers only. The example gives each of `contact_links` a `name`, `url`, and `about`; the
+  page doesn't say whether each is required.
+- The pull request template can be `.github/pull_request_template.md`, and a template is offered
+  only once it is on the default branch.
+- GitHub looks for `CODEOWNERS` in `.github/`, the root, and `docs/`, in that order, and uses the
+  first it finds. The last pattern that matches a file decides its owners. Each owner needs
+  explicit write access. `!` negation, `[ ]` ranges, and escaping `#` with `\` don't work, and
+  GitHub skips a line with invalid syntax. The file must be under 3 MB, and review requests use
+  the copy on the pull request's base branch. Code owners aren't requested automatically on a
+  draft pull request.
+
+### GH-ADVISORIES: private reporting, repository advisories, and the Advisory Database
+
+Read on 2026-12-05 from pages that show no version or date: about repository security advisories
+(the register's URL); privately reporting a vulnerability
+(https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability);
+managing, creating, and publishing an advisory
+(https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/manage-vulnerability-reports,
+https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/create-repository-advisory,
+and
+https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/fix-reported-vulnerabilities/publish-repository-advisory);
+collaborating in a temporary private fork
+(https://docs.github.com/en/code-security/tutorials/fix-reported-vulnerabilities/collaborate-in-a-fork);
+and about the GitHub Advisory Database
+(https://docs.github.com/en/code-security/security-advisories/working-with-global-security-advisories-from-the-github-advisory-database/about-the-github-advisory-database).
+Status: Partial. Its one gap: no page read says that the report form needs a signed-in GitHub
+account, which `SECURITY.md` still says. `SECURITY.md` (M1.8) relies on it, and M6.6 checks it
+again when it writes the supported versions.
+
+- Private reporting works in a public repository that turns it on. A private report arrives as a
+  proposed advisory with the status Triage, and GitHub adds the reporter to it as a collaborator
+  and a credited user. Accepting the report makes it a draft advisory, which is still private.
+- Integrations, CI included, can't reach an advisory's temporary private fork, and status checks
+  don't run on pull requests there. Publishing the advisory deletes the fork.
+- GitHub is a CVE Numbering Authority. It usually reviews a request for a CVE ID within 72 hours,
+  and publishes the CVE after the advisory is public.
+- Each credited person is invited to accept, and their username shows in the published advisory
+  only if they accept.
+- GitHub reviews each published advisory, adds it to the GitHub Advisory Database, and may send
+  Dependabot alerts to affected repositories; this can take up to 72 hours.
+- The database's ecosystems are Composer, Erlang, Go, GitHub Actions, Maven, npm, NuGet, pip, Pub,
+  RubyGems, Rust, and Swift. None covers container images, Homebrew, Scoop, winget, Debian
+  packages, or files attached to a GitHub Release.
 
 ### ATTEST: artifact attestations
 

@@ -1,69 +1,70 @@
-name: Client format change
-description: A supported client changed a file format or location that Grimoire writes.
+name: "Client format change"
+description: "A client changed a file format or location that Agenticforge relies on."
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Client formats change often. Each Grimoire adapter, the code that writes one client's files, is written against a format recorded in [docs/specs.md](https://github.com/jabbott-iii/Grimoire/blob/main/docs/specs.md), with its version, source and the date it was checked. Use this form when a client's official docs, changelog or source show a change to one of those formats, so that the adapter and its specs.md entry can be checked again.
+        Client formats change often. Agenticforge writes each client's files against a format recorded in [docs/specs.md](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/specs.md), with its version, its source, and the date it was checked, and [docs/subsystems/clients.md](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/subsystems/clients.md) says which file goes where. Use this form when a client's official docs, changelog, or source show a change to one of those formats, so that the layout and its specs.md entry can be checked again.
 
-        Link the client's own docs, changelog or source. Adapters change only against a primary source.
+        Link the client's own docs, changelog, or source. Agenticforge changes what it writes only against a primary source.
   - type: dropdown
     id: client
     attributes:
-      label: Client
+      label: "Client or standard"
       options:
-        - claude-code
-        - agents-md
-        - codex
-        - cursor
-        - gemini-cli
-        - copilot
+        - "Claude Code"
+        - "OpenAI Codex"
+        - "Cursor"
+        - "Gemini CLI"
+        - "GitHub Copilot"
+        - "AGENTS.md"
+        - "Agent Skills"
+        - "Model Context Protocol (MCP)"
     validations:
       required: true
   - type: input
     id: client-version
     attributes:
-      label: Client version
-      description: The first client version with the change, or the version where you saw it. Write unknown if you can't tell.
+      label: "Version"
+      description: "The first version with the change, or the version where you saw it. Write unknown if you can't tell."
       placeholder: "1.2.3"
     validations:
       required: true
   - type: input
     id: source
     attributes:
-      label: Official source
-      description: A URL of the client's official docs, changelog, release notes or source code that shows the change.
-      placeholder: https://
+      label: "Official source"
+      description: "A URL of the official docs, changelog, release notes, or source code that shows the change."
+      placeholder: "https://"
     validations:
       required: true
   - type: textarea
     id: change
     attributes:
-      label: What changed
-      description: The old and the new format or location. Quote only the lines that matter.
+      label: "What changed"
+      description: "The old and the new format or location. Quote only the lines that matter."
     validations:
       required: true
   - type: dropdown
     id: outputs
     attributes:
-      label: Affected Grimoire output
+      label: "Affected output"
       multiple: true
       options:
-        - Rules
-        - Skills
-        - Agents
-        - MCP server configuration
-        - Hooks
-        - Instruction files such as AGENTS.md or GEMINI.md
-        - Client detection by grimoire init and grimoire doctor
-        - Not sure
+        - "Rules"
+        - "Skills"
+        - "Agents"
+        - "MCP server configuration"
+        - "The block in AGENTS.md, or another instruction file such as GEMINI.md"
+        - "How Agenticforge finds which clients a project uses"
+        - "Not sure"
     validations:
       required: true
   - type: textarea
     id: details
     attributes:
-      label: Files and details
-      description: The files Grimoire writes that the change affects, and anything you saw go wrong, such as a client ignoring or rejecting them.
+      label: "Files and details"
+      description: "The files the change affects, and anything you saw go wrong, such as a client ignoring or rejecting them."
     validations:
       required: false

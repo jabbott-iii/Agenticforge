@@ -1,0 +1,72 @@
+name: "Module request"
+description: "Propose a new agent or MCP (Model Context Protocol) server for Agenticforge to carry."
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to ask for a module, or to check that one fits before you write it. A module is an agent or an MCP server: one folder under catalog/agents/ or catalog/mcp-servers/, compiled into the agenticforge binary ([ADR-0007](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0007-agent-and-mcp-server-modules.md)). The [modules spec](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/subsystems/modules.md) says what each one holds, and [CONTRIBUTING.md](https://github.com/jabbott-iii/Agenticforge/blob/main/CONTRIBUTING.md) explains how to contribute.
+
+        - **Rules and skills don't go here.** Agenticforge copies them from Doctrina as they are, so propose one in [Doctrina](https://github.com/jabbott-iii/Doctrina/issues/new/choose).
+        - A module's code is Rust with no third-party crates, and it runs with no network access ([ADR-0002](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0002-no-third-party-code.md), [ADR-0006](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0006-embedded-doctrina.md)). Say how it can work within those limits.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: "Kind"
+      options:
+        - "agent"
+        - "mcp-server"
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: "Proposed name"
+      description: "1 to 64 characters of a-z, 0-9, and hyphens, with no hyphen at either end and no two hyphens in a row."
+      placeholder: "rust-reviewer"
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: "What it does and why"
+      description: "What the agent does, or which tools the server offers, who needs it, and why Agenticforge should carry it."
+    validations:
+      required: true
+  - type: textarea
+    id: reach
+    attributes:
+      label: "What it needs to touch"
+      description: "The files it reads or writes, the programs it runs, and the tools an agent may use. Name any environment variables it reads, but never paste their values."
+    validations:
+      required: true
+  - type: dropdown
+    id: clients
+    attributes:
+      label: "Clients"
+      description: "The clients (AI coding assistants) it should work with. An agent is installed only for the clients that can hold it to its tool list."
+      multiple: true
+      options:
+        - "Claude Code"
+        - "OpenAI Codex"
+        - "Cursor"
+        - "Gemini CLI"
+        - "GitHub Copilot"
+    validations:
+      required: true
+  - type: dropdown
+    id: maintain
+    attributes:
+      label: "Would you write it?"
+      options:
+        - "I'll write it"
+        - "I'm asking someone else to write it"
+    validations:
+      required: true
+  - type: textarea
+    id: prior-art
+    attributes:
+      label: "Prior art"
+      description: "Similar agents or MCP servers elsewhere, and the client docs it relies on."
+    validations:
+      required: false
