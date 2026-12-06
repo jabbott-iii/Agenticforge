@@ -646,7 +646,8 @@ reads `AGENTS.md` or Agent Skills can use them.
     (`MAX_SHARED_FILE`); a marker line counts only on a line of its own; a new block goes after a
     blank line; and a marker counts only under its exact name, compared with the names
     `read_dir` returns, so `claude.md` isn't `CLAUDE.md` on any file system. `Change::content`
-    went away, because the text a block edit writes depends on the file.
+    went away, because the text a block edit writes depends on the file; the maintainer agreed on
+    2026-12-06 to drop it and the assertion in `plan.rs` that tested it.
   - Note: the client entries in `docs/specs.md` were read again on 2026-12-06. Claude Code
     doesn't read `.agents/`, so its skill bridge stays. Cursor's docs now redirect to
     docs.grok.com ("Cursor is now Grok Build"), whose Terminal UI reads `.grok/skills/`, which
