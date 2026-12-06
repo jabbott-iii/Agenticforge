@@ -1,19 +1,20 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.6, M1.9, M2.3, M4.1, and M4.2 are
-ticked: Grimoire's code and files are gone, the rules and skills this repository follows match
-Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and API
-docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the
-packages, the workflows' actions, and the base images against the dependency policy,
+**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.6, M1.9, M2.3, M2.5, M4.1, and M4.2
+are ticked: Grimoire's code and files are gone, the rules and skills this repository follows
+match Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and
+API docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks
+the packages, the workflows' actions, and the base images against the dependency policy,
 `cargo xtask links` checks the links and anchors in the Markdown files, the maintainer's
 `cargobay-codec` crate is chosen to read and write JSON and TOML, `agenticforge` parses its
 command line, prints `--help` and `--version`, and exits with the codes `docs/cli.md` lists, the
-library reads and writes JSON and edits a TOML file's tables through that crate, within its own
-limits, and `agenticforge mcp <name>` runs the MCP runtime for MCP 2025-11-25 and 2026-07-28,
-with no server built in yet. None of Agenticforge's features is built. The next task is M1.7,
-whose workflow is written and waits on its first run on a pull request on GitHub. M2.5's
-root-confined writes are written and pass on Linux, and wait on that run for macOS and Windows;
-every other task waits on one of the two. (2026-12-05)
+library writes files only inside a project's root and refuses any symbolic link on the way, with
+its tests passing on Linux, macOS, and Windows, the library reads and writes JSON and edits a
+TOML file's tables through that crate, within its own limits, and `agenticforge mcp <name>` runs
+the MCP runtime for MCP 2025-11-25 and 2026-07-28, with no server built in yet. None of
+Agenticforge's features is built. The next task is M1.7, whose CI passed on a pull request and
+waits on the maintainer's change to the branch ruleset, which must require its checks; every
+other task waits on it. (2026-12-05)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -269,9 +270,14 @@ the checks that keep it that way.
     `1.100` channel gives on the runners, because the `1.100` toolchain isn't installed here.
     clippy also passed for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`; the tests haven't
     run on macOS or Windows yet.
-  - ⏳ needs GitHub: the first CI run on a pull request, in which every job of `ci.yml` and
-    `codeql.yml` passes, and the maintainer's ruleset change (`docs/05-release.md`, "Maintainer
-    steps").
+  - Note: the first CI run on a pull request passed on 2026-12-04. On Dependabot's pull request
+    #9, at `c1072f8`, every job of `ci.yml` passed (run 47444612074), and so did
+    `Analyze (actions)` and `Analyze (rust)` in `codeql.yml` (run 47444612034). On 2026-12-05
+    the push to `main` at `a9591de` passed every job of both workflows too (runs 47562819270 and
+    47562819222), with 412 tests on Linux, 411 on macOS, and 400 on Windows, all passing; the
+    others are compiled only for Unix or only for Linux. On 2026-12-05 the branch ruleset,
+    `BestBranch`, required no status checks.
+  - ⏳ needs GitHub: the maintainer's ruleset change (`docs/05-release.md`, "Maintainer steps").
   - Depends: M1.5, M1.6
   - Do:
     - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:
@@ -428,7 +434,7 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Verify: `cargo test --workspace --locked list`; `cargo test --workspace --locked show` (expect
     pass); `cargo run --quiet -- list` (expect every Doctrina rule and skill, each with its number)
 
-- [ ] **M2.5 — install: root-confined writes**
+- [x] **M2.5 — install: root-confined writes**
   - Note: on 2026-12-04 `src/install/` was built: `RelPath` in `path.rs`; `Plan`, `Change`, and
     `Expected` in `plan.rs`; the checks before writing in `check.rs`; the writer in `write.rs`;
     and `fnv1a` in `hash.rs`, from RFC 9923 (FNV in `docs/specs.md`, new). `Project::check` runs
@@ -449,9 +455,13 @@ reads `AGENTS.md` or Agent Skills can use them.
     of a taken temporary name, `create_new`, and the removal of a failed temporary file) made at
     least one test fail. No test covers a failure while writing or syncing the temporary file,
     which needs a full disk. The Unix-only tests of permissions assume they don't run as root.
-  - ⏳ needs macOS and Windows: the hostile-input tests in CI. On Windows, the tests create
-    symbolic links with `symlink_dir` and `symlink_file`, which need the administrator rights or
-    Developer Mode that the runners have.
+  - Note: on 2026-12-05 the maintainer chose to tick this task on CI's run for the push to `main`
+    at `a9591de` (run 47562819270), which wasn't a pull request. The install tests passed on
+    `macos-15` (61 of 61) and on `windows-2025` (53; the 8 marked `#[cfg(unix)]`, for sockets and
+    permissions, aren't compiled there). Windows ran every `rejects_…` test and every
+    `install_refuses_…` test except the one with a socket, so `symlink_dir` and `symlink_file`
+    work on its runner. The same day, with Rust 1.100.0 on Linux,
+    `cargo test --workspace --locked install` passed 61 tests.
   - Depends: M1.3
   - Do: build paths, plans, the checks before writing, and the writer, as
     `docs/subsystems/install.md` describes

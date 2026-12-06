@@ -7,11 +7,12 @@ them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the 
 keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, and task M1.9
 chose the maintainer's `cargobay-codec` crate to read and write JSON and TOML. In milestone M2,
 task M2.3 gave `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that
-`docs/cli.md` lists. In milestone M4, task M4.1 built the JSON and TOML readers and writers around
-`cargobay-codec`, and task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no
-server built in yet. The next task is M1.7 in `docs/roadmap.md`. Task M2.5's root-confined writes
-are written and wait on M1.7's CI run for macOS and Windows, and every other task waits on one of
-the two.
+`docs/cli.md` lists, and task M2.5 built the root-confined writes that later commands use to
+change files in a project. In milestone M4, task M4.1 built the JSON and TOML readers and writers
+around `cargobay-codec`, and task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs,
+with no server built in yet. The next task is M1.7 in `docs/roadmap.md`, whose CI passed on a
+pull request and waits on the maintainer's change to the branch ruleset; every other task waits
+on it.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

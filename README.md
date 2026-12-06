@@ -18,11 +18,13 @@ added `cargo xtask links`, the check of the links in the Markdown files. Task M1
 maintainer's `cargobay-codec` crate to read and write JSON and TOML. Task M2.3 gave
 `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that the
 [command reference](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/cli.md) lists.
-Task M4.1 built the JSON and TOML readers and writers, around that crate, that later commands use
-to edit each client's configuration. Task M4.2 built the runtime for Model Context Protocol (MCP)
+Task M2.5 built the code that writes files in your project for later commands; it refuses any
+path that leads outside the project and any symbolic link on the way. Task M4.1 built the JSON
+and TOML readers and writers, around that crate, that later commands use to edit each client's
+configuration. Task M4.2 built the runtime for Model Context Protocol (MCP)
 servers, which `agenticforge mcp <name>` runs over standard input and output; no server is built
-in yet. The next task, M1.7, will run the checks in CI on Linux,
-macOS, and Windows. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+in yet. The checks run in CI on Linux, macOS, and Windows, and the next task, M1.7, ends once
+the repository requires them to pass. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
