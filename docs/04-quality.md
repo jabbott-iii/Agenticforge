@@ -34,8 +34,12 @@ Every test tool is written here or comes with the toolchain
   removes it afterward, without following the symbolic links in it (M2.5). The hostile-input tests
   build their projects with it while they run, because a symbolic link committed to Git becomes a
   plain file on a Windows checkout.
-- **Coverage:** the `llvm-tools` component of the Rust toolchain, through a `cargo xtask`
-  command (M1.10).
+- **Coverage:** `cargo xtask coverage`, which runs every test on a dated nightly toolchain with
+  its `llvm-tools` component, because branch coverage needs an unstable compiler option
+  ([ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md), coverage is measured on a pinned
+  nightly). It prints line, branch, region, and function coverage for each file and in total,
+  writes a line-by-line HTML report, and fails below the **Coverage floor** in `testing.md`
+  (M1.10). `docs/subsystems/xtask.md` describes it.
 
 ## Automated checks
 
@@ -60,12 +64,14 @@ Every test tool is written here or comes with the toolchain
 
 `.github/workflows/ci.yml` (task M1.7) runs the checks above that exist so far on every pull
 request to `main` and every push to `main`: the tests on `ubuntu-24.04`, `macos-15`, and
-`windows-2025`, and formatting, lints, the API docs, the MSRV, `cargo xtask deps`, and
-`cargo xtask links` on `ubuntu-24.04`. Each check is a job of its own, so one failure doesn't hide
-another, and each job installs the toolchain that `rust-toolchain.toml` pins with rustup, which
-every runner image includes. The MSRV job reads the version from the workspace `rust-version`, so
-the two can't disagree. Each task that adds a check above also adds its job to `ci.yml`, and the
-release dry run (task M5.3) builds all six targets on every pull request too.
+`windows-2025`, and formatting, lints, the API docs, the MSRV, `cargo xtask deps`,
+`cargo xtask links`, and `cargo xtask coverage` on `ubuntu-24.04`. Each check is a job of its
+own, so one failure doesn't hide another, and each job installs the toolchain that
+`rust-toolchain.toml` pins with rustup, which every runner image includes. The MSRV job reads the
+version from the workspace `rust-version`, so the two can't disagree, and the coverage job reads
+the nightly it installs from `TOOLCHAIN` in `xtask/src/coverage/mod.rs`, for the same reason. Each
+task that adds a check above also adds its job to `ci.yml`, and the release dry run (task M5.3)
+builds all six targets on every pull request too.
 
 The branch ruleset requires every job of `ci.yml` and `codeql.yml` to pass, as reported by GitHub
 Actions, before a pull request merges. It names each job, so a new job is required only once the

@@ -102,8 +102,8 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `catalog/numbers.txt` | The number register: one number per entry, never reused ([ADR-0005](docs/adr/0005-stable-entry-numbers.md)) | Planned, M2.2 |
 | `catalog/agents/<name>/`, `catalog/mcp-servers/<name>/` | The agent and MCP server modules ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md)) | Planned, M4.3 |
 | `tests/` | Integration and end-to-end tests, shared helpers in `tests/common/`, and fixture projects in `tests/fixtures/` | `cli.rs`, the end-to-end tests of the built binary, and `cli_doc.rs`, the check of `docs/cli.md`, present (M2.3); `mcp.rs`, the MCP conversation tests, present (M4.2); the client configuration files that the `formats` tests edit, in `tests/fixtures/formats/`, present (M4.1); the helpers and fixture projects planned, M2.6 and M2.7 |
-| `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5) and `links` (M1.6); the other commands are planned, M1.10 to M5.6 |
-| `.github/workflows/` | CI (`ci.yml`), CodeQL's scan (`codeql.yml`), the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | `ci.yml` (M1.7) and `codeql.yml` present; the sync and release workflows planned, M3.4 and M5.3 |
+| `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5), `links` (M1.6), and `coverage` (M1.10); the other commands are planned, M2.1 to M5.6 |
+| `.github/workflows/` | CI (`ci.yml`), CodeQL's scan (`codeql.yml`), the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | `ci.yml` (M1.7, with the coverage job from M1.10) and `codeql.yml` present; the sync and release workflows planned, M3.4 and M5.3 |
 | `Dockerfile` | The container image, `FROM scratch` ([ADR-0011](docs/adr/0011-targets-and-channels.md)) | Planned, M6.1 |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | Written; the last three rewritten for Agenticforge in M1.8 |
 
@@ -120,7 +120,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked   # M1.3: th
 cargo +<MSRV> check --workspace --all-targets --locked                # M1.7: the minimum supported Rust version (MSRV), the workspace rust-version
 cargo xtask deps                     # M1.5: every package, action, and base image against dependencies.md
 cargo xtask links                    # M1.6: every relative link and anchor, and the README's absolute links
-cargo xtask coverage                 # M1.10: line and branch coverage with the toolchain's llvm-tools
+cargo xtask coverage                 # M1.10: line and branch coverage on a pinned nightly (ADR-0017)
 cargo xtask sync-doctrina --from ../Doctrina   # M2.1: copy Doctrina into catalog/doctrina/; --check compares
 cargo xtask catalog                  # M2.2: assign numbers and write the generated index; --check in CI
 cargo xtask bench                    # M2.8: fail when `agenticforge list` is over its budget

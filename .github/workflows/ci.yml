@@ -160,3 +160,28 @@ jobs:
         run: rustup toolchain install
       - name: Check the links in the Markdown files
         run: cargo xtask links
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      # Branch coverage needs a nightly compiler (ADR-0017). `cargo xtask coverage` names the
+      # dated nightly it runs as `TOOLCHAIN` in xtask/src/coverage/mod.rs. Reading it from there
+      # means this job can't install a different one.
+      - name: Install the coverage toolchain
+        run: |
+          toolchain="$(sed -n 's/^const TOOLCHAIN: &str = "\(nightly-[0-9-]*\)";$/\1/p' xtask/src/coverage/mod.rs)"
+          test -n "$toolchain"
+          echo "Coverage toolchain: $toolchain"
+          rustup toolchain install "$toolchain" --profile minimal --component llvm-tools
+      - name: Measure coverage
+        run: cargo xtask coverage

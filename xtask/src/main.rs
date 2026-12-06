@@ -16,11 +16,13 @@
 //! The repository's development tool, run as `cargo xtask <command>` through the alias in
 //! `.cargo/config.toml`.
 //!
-//! Its commands so far are `deps`, the dependency check in [`deps`], and `links`, the link check
-//! in [`links`]. `docs/subsystems/xtask.md` lists the planned commands, each with the task that
-//! adds it. Any other command line is a usage error, so that a planned check such as
-//! `cargo xtask coverage` can't appear to pass before it exists.
+//! Its commands so far are `coverage`, the coverage measurement in [`coverage`], `deps`, the
+//! dependency check in [`deps`], and `links`, the link check in [`links`].
+//! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
+//! other command line is a usage error, so that a planned check such as `cargo xtask bench` can't
+//! appear to pass before it exists.
 
+mod coverage;
 mod deps;
 mod links;
 mod repo;
@@ -50,9 +52,10 @@ fn run(
 ) -> u8 {
     let problem = match args.next() {
         Some(command) => match (command.to_str(), args.next()) {
+            (Some("coverage"), None) => return coverage::run(stdout, stderr),
             (Some("deps"), None) => return deps::run(stdout, stderr),
             (Some("links"), None) => return links::run(stdout, stderr),
-            (Some(name @ ("deps" | "links")), Some(extra)) => {
+            (Some(name @ ("coverage" | "deps" | "links")), Some(extra)) => {
                 format!("unexpected argument `{}` after `{name}`", extra.display())
             }
             _ => format!("unknown command `{}`", command.display()),
@@ -65,8 +68,9 @@ fn run(
         "cargo xtask: {problem}\n\
          usage: cargo xtask <command>\n\
          commands:\n\
-         \x20 deps   check the packages, actions, and base images against dependencies.md\n\
-         \x20 links  check the links and anchors in the Markdown files\n\
+         \x20 coverage  measure the tests' line and branch coverage with a pinned nightly\n\
+         \x20 deps      check the packages, actions, and base images against dependencies.md\n\
+         \x20 links     check the links and anchors in the Markdown files\n\
          docs/subsystems/xtask.md lists the planned commands"
     );
     USAGE_ERROR
@@ -90,8 +94,9 @@ mod tests {
             "cargo xtask: {problem}\n\
              usage: cargo xtask <command>\n\
              commands:\n\
-             \x20 deps   check the packages, actions, and base images against dependencies.md\n\
-             \x20 links  check the links and anchors in the Markdown files\n\
+             \x20 coverage  measure the tests' line and branch coverage with a pinned nightly\n\
+             \x20 deps      check the packages, actions, and base images against dependencies.md\n\
+             \x20 links     check the links and anchors in the Markdown files\n\
              docs/subsystems/xtask.md lists the planned commands\n"
         )
     }
@@ -104,8 +109,16 @@ mod tests {
     #[test]
     fn rejects_a_planned_command_as_unknown() {
         assert_eq!(
-            run_on(vec!["coverage".into()]),
-            (2, message("unknown command `coverage`"))
+            run_on(vec!["bench".into()]),
+            (2, message("unknown command `bench`"))
+        );
+    }
+
+    #[test]
+    fn rejects_an_argument_after_coverage() {
+        assert_eq!(
+            run_on(vec!["coverage".into(), "--check".into()]),
+            (2, message("unexpected argument `--check` after `coverage`"))
         );
     }
 

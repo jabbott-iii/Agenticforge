@@ -38,7 +38,8 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-04 | M1.5, M1.9 |
 | CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
-| LLVM-COV | Rust's instrumentation-based coverage and the `llvm-tools` component | | https://doc.rust-lang.org/rustc/instrument-coverage.html | UNVERIFIED | M1.10 |
+| CARGO-TEST | `cargo test`, Cargo's JSON messages, and the variables that pass flags to `rustc` and `rustdoc` | the Cargo Book pages, fetched 2026-12-05; Cargo 1.100.0 and 1.102.0-nightly | https://doc.rust-lang.org/cargo/reference/external-tools.html | Verified 2026-12-05 | M1.10 |
+| LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
 | GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, and the keys `ci.yml` uses | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 | M1.5, M1.7, M3.4, M5.3 |
@@ -46,7 +47,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
 | GH-COMMUNITY | GitHub's issue forms and their `config.yml`, the pull request template, and `CODEOWNERS` | docs fetched 2026-12-05 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms | Partial, 2026-12-05 | M1.8 |
 | GH-ADVISORIES | Private vulnerability reporting, repository security advisories, CVE IDs, and the GitHub Advisory Database's ecosystems | docs fetched 2026-12-05 | https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories | Partial, 2026-12-05 | M1.8, M6.6 |
-| RUSTUP | rustup: the toolchain file, `+<toolchain>`, and `rustup toolchain install` | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21) | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-04 | M1.7, M1.10 |
+| RUSTUP | rustup: the toolchain file, `+<toolchain>`, `rustup toolchain install`, `rustup run`, toolchain names, and the `llvm-tools` component | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21); the Toolchains and Components chapters, fetched 2026-12-05 | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-05 | M1.7, M1.10 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
 | OCI-GHCR | OCI images, multi-platform builds with buildx, and GHCR | | https://github.com/opencontainers/image-spec | UNVERIFIED; Docker's version on the runners is in RUNNERS | M6.1 |
@@ -534,6 +535,57 @@ the record of installed entries (M2.7) stores its values. Status: Verified.
 - **Security (Section 6):** "No assertion of suitability for cryptographic applications is made
   for the FNV hash algorithms", so Agenticforge uses it only to notice edits.
 
+## Coverage
+
+### LLVM-COV: instrumentation-based coverage
+
+Read on 2026-12-05 from the rustc book's "Instrumentation-based Code Coverage" and the unstable
+book's `coverage-options` page, on the beta channel, neither of which names a Rust version; and
+from LLVM's command guides for `llvm-cov` and `llvm-profdata`, which name no version for the page
+(the site's release notes link reads 24.0.0git). Checked against `nightly-2026-12-04` (rustc
+1.102.0-nightly `5989b83b1`, LLVM 23.1.7) and Rust 1.100.0 (LLVM 23.1.5). Status: Partial: the
+facts marked "Observed" come from runs, not from a document. `cargo xtask coverage` (M1.10;
+[ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md)) relies on it.
+
+- **Instrumentation:** `-C instrument-coverage` is a stable flag, with the values `yes` (the
+  default), `no`, and `all`, an alias of `yes` that the book doesn't recommend. It "also
+  automatically enables `-C symbol-mangling-version=v0`".
+- **Branches:** `-Z coverage-options=<options>` is unstable. Its levels are `block`, the default;
+  `branch`, which "In addition to block coverage, also enables branch coverage instrumentation";
+  and `condition`. Rust 1.100.0 refuses it: "the option `Z` is only accepted on the nightly
+  compiler". Observed: a guard in `matches!(…, P if …)` and a `let … else` each count as a branch,
+  and `assert_eq!` adds none.
+- **Doctests:** the rustc book gives `rustdoc` `-C instrument-coverage -Z unstable-options
+  --persist-doctests <dir>`, and says the last two flags are "required, to save the test binaries
+  (with their coverage maps) for `llvm-cov`". Observed with edition 2024: `rustdoc` kept the
+  merged doctests in `<dir>/merged_doctest_2024_0/`, whose program is `rust_out`, beside their
+  generated source and an rlib.
+- **Profiles:** each instrumented program writes a raw profile to the path in
+  `LLVM_PROFILE_FILE`, by default `default_%m_%p.profraw`, where `%p` is the process ID and `%m`
+  the binary's signature. A missing folder in the path is created.
+- **`llvm-tools`:** the book says that processing the raw profiles "may require exactly the LLVM
+  version used by the compiler", so the tools must come from the compiler's own toolchain. It
+  calls the component `llvm-tools-preview`, which rustup now names `llvm-tools` (RUSTUP).
+  Observed: the programs are in `<sysroot>/lib/rustlib/<host>/bin/`, among them `llvm-profdata`
+  and `llvm-cov`.
+- **`llvm-profdata merge`:** `--sparse` leaves out records with no counts, `-o` names the output,
+  and with the default `--failure-mode=any` the merge fails if any profile is invalid.
+- **`llvm-cov export`:** `llvm-cov export [options] -instr-profile PROFILE [BIN] [-object BIN]...
+  [-sources] [SOURCE]...`, where the positional arguments after the first are source files.
+  `-format=text` is JSON, and `-summary-only` exports "only summary information for each file".
+  The page doesn't describe the JSON. Observed with LLVM 23.1.7: `type` is
+  `llvm.coverage.json.export` and `version` is `3.1.0`; `data` holds one entry, with `files`, each
+  with an absolute `filename` and a `summary`, and `totals`. Each summary has `lines`,
+  `functions`, `instantiations`, `regions`, `branches`, and `mcdc`, each with `count`, `covered`,
+  and `percent`. Observed: a folder given as a source limits the export to the files under it; the
+  page doesn't say a source can be a folder.
+- **`llvm-cov show`:** `-format=html` with `-output-dir`, which it creates,
+  `-show-branches=count`, and `-show-line-counts-or-regions`. Observed: it writes `index.html` at
+  the top of the folder.
+- **Generic code:** observed: `llvm-cov` counts a generic function's regions and branches in each
+  instantiation, so an instantiation that no test runs lowers the totals even when another one
+  runs every line.
+
 ## Registries, runners, and channels
 
 Each entry says whether it was verified for Agenticforge or carried over.
@@ -578,6 +630,35 @@ Status: Verified.
 - `packages` includes "all feature-enabled dependencies unless --no-deps is used", and without
   `--filter-platform` "the resolve includes all targets". `--locked` fails if `Cargo.lock` is
   missing or would change.
+
+### CARGO-TEST: `cargo test`, its JSON messages, and the flag variables
+
+Read on 2026-12-05 from the Cargo Book's "External tools", "Environment variables",
+"Configuration" (`build.rustflags`), and `cargo test` pages, which name no Cargo version, and
+checked against Cargo 1.100.0 and the Cargo of `nightly-2026-12-04`. Status: Verified.
+`cargo xtask coverage` (M1.10) relies on it.
+
+- **Messages:** with `--message-format=json`, Cargo prints one JSON object on each line of
+  standard output. "For every compilation step, a "compiler-artifact" message is emitted", whose
+  `executable` is "A string of the path to the executable that was created, or null if this step
+  did not generate an executable". A `build-finished` message, with `success`, ends the build.
+  `--message-format=json-render-diagnostics` has Cargo render rustc's diagnostics itself instead
+  of putting them in the messages.
+- **`cargo test`:** `--no-run` compiles the tests without running them, `--no-fail-fast` runs
+  every test program even after one fails, and `--target-dir` is the folder "for all generated
+  artifacts and intermediate files". Observed with Cargo 1.100.0 and 1.102.0-nightly: Cargo
+  builds a test program at `<target-dir>/[<target>/]debug/build/<package>/<hash>/out/<name>-<hash>`,
+  not in `deps/`, so a tool takes the path from the `executable` field.
+- **Flags:** `CARGO_ENCODED_RUSTFLAGS` and `CARGO_ENCODED_RUSTDOCFLAGS` hold flags separated by
+  `0x1f`, the ASCII unit separator, so a flag can hold a space. The first of these that is set
+  wins: `CARGO_ENCODED_RUSTFLAGS`, `RUSTFLAGS`, the `target.<tuple>.rustflags` and
+  `target.<cfg>.rustflags` settings, and `build.rustflags`; the same holds for the `rustdoc`
+  flags. `RUSTFLAGS` is "split by whitespace".
+- **Programs:** `RUSTC` and `RUSTDOC` name a compiler and a `rustdoc` that Cargo runs instead of
+  `rustc` and `rustdoc`.
+- **Host programs:** "Without `--target`, the flags will be passed to all compiler invocations
+  (including build scripts and proc macros)"; with `--target`, "Things being built for the host,
+  such as build scripts or proc macros, will not receive the args."
 
 ### CRATES-TP: crates.io trusted publishing
 
@@ -625,6 +706,21 @@ from the help of rustup 1.29.3, the version on the runner images, and from rustu
   active toolchain", with `--profile <minimal|default|complete>`.
 - Since rustup 1.28.1, "Automatic install is enabled by default", so running `cargo` also installs
   a missing pinned toolchain; `RUSTUP_AUTO_INSTALL=0` turns that off.
+
+Added on 2026-12-05 for `cargo xtask coverage` (M1.10), from the Toolchains and Components
+chapters, which show no version, and the help of rustup 1.29.3:
+
+- A toolchain is named `<channel>[-<date>][-<host>]`, with the date as `YYYY-MM-DD`, as in
+  `nightly-2014-12-18`.
+- `rustup run [--install] <TOOLCHAIN> <COMMAND>...` runs "a command with an environment configured
+  for a given toolchain"; `--install` installs the toolchain if needed. The help says
+  `cargo +nightly build` and `rustup run --install nightly cargo build` are equivalent. Observed
+  with rustup 1.29.3: the command's environment has `RUSTUP_TOOLCHAIN` set to the toolchain, which
+  wins over `rust-toolchain.toml` in the order above, so the `rustc` that a `cargo` run this way
+  calls comes from the same toolchain.
+- The component is named `llvm-tools`. The Components chapter says it "has not been stabilized
+  and may change in the future and is provided as-is". The rustc book still calls it
+  `llvm-tools-preview` (LLVM-COV); rustup 1.29.3 lists only `llvm-tools`.
 
 ### DOCKERFILE: the Dockerfile reference
 

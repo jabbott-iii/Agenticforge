@@ -86,7 +86,12 @@ Small fixes can go straight to a pull request.
 3. **Install nothing else.** Every check runs on the toolchain alone. `cargo xtask` runs the
    repository's own checks, from [`xtask/`](xtask/)
    ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md), first-party release and
-   check tooling).
+   check tooling). The one exception is `cargo xtask coverage`, which also needs a dated nightly
+   toolchain from rustup, with its `llvm-tools` component, because branch coverage needs an
+   unstable compiler option
+   ([ADR-0017](docs/adr/0017-coverage-on-a-pinned-nightly.md), coverage is measured on a pinned
+   nightly). When that nightly is missing, the command prints the `rustup` command that installs
+   it.
 4. **Fork the repository**, clone your fork, and add this repository as `upstream`:
 
    ```bash
@@ -108,17 +113,22 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo +1.100 check --workspace --all-targets --locked
 cargo xtask deps
 cargo xtask links
+cargo xtask coverage
 ```
 
 - A passing run exits with code 0 from every command. The tests print `test result: ok.` for
-  each test binary, and the last two print one line each, starting `cargo xtask deps: passed;`
-  and `cargo xtask links: passed;`.
+  each test binary, and the `cargo xtask` commands each end with a line that starts
+  `cargo xtask deps: passed;`, `cargo xtask links: passed;`, or
+  `cargo xtask coverage: passed;`.
 - `cargo fmt --all`, without `--check`, formats the code for you.
 - `cargo xtask` is a Cargo alias, set in [`.cargo/config.toml`](.cargo/config.toml).
   `cargo xtask deps` checks every package, workflow action, and base image against the dependency
   policy, and `cargo xtask links` checks every relative link and anchor in the Markdown files
-  without going online. A `cargo xtask` command that isn't built yet exits with code 2, so it
-  can't seem to pass.
+  without going online. `cargo xtask coverage` runs every test again, instrumented, prints the
+  line, branch, region, and function coverage of each file, and fails when a total is below its
+  floor in [`.claude/rules/testing.md`](.claude/rules/testing.md). Its HTML report,
+  `target/coverage/html/index.html`, marks each line and branch that no test ran. A `cargo xtask`
+  command that isn't built yet exits with code 2, so it can't seem to pass.
 - CI treats warnings as errors. The lints are set once, in the root `Cargo.toml`. They include
   `unsafe_code = "forbid"`, which rejects any `unsafe` Rust
   ([ADR-0013](docs/adr/0013-no-unsafe-code.md), no `unsafe` code), and clippy pedantic, clippy's
@@ -243,12 +253,14 @@ These workflows run on every pull request to `main` and every push to `main`:
 
 - **CI** ([`ci.yml`](.github/workflows/ci.yml)), with one job for each check in
   [Checking a change](#checking-a-change): `rustfmt`, `clippy`, `test (ubuntu-24.04)`,
-  `test (macos-15)`, `test (windows-2025)`, `MSRV`, `API docs`, `deps`, and `links`.
+  `test (macos-15)`, `test (windows-2025)`, `MSRV`, `API docs`, `deps`, `links`, and `coverage`.
 - **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)): CodeQL, GitHub's code analysis
   engine, runs its `security-extended` queries on the workflows, as `Analyze (actions)`, and on
   the Rust code, as `Analyze (rust)`. It also runs every week.
 
-The ruleset requires all 11 jobs to pass before a pull request merges. A branch doesn't need to be
+The ruleset requires 11 of these jobs to pass before a pull request merges: every one but
+`coverage`, which task M1.10 added and which is required once the maintainer adds it to the
+ruleset. A branch doesn't need to be
 up to date with `main` first. Dependabot proposes updates to the actions, the crates, and the
 pinned toolchain each week, and its pull requests run the same checks. `docs/04-quality.md` says
 what each check covers, and the tasks that will add more.

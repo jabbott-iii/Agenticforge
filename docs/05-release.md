@@ -6,13 +6,15 @@ line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, ta
 them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check that
 keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, task M1.7 made
 the checks run in CI on Linux, macOS, and Windows and required them to pass before a merge, task
-M1.8 rewrote the community files for Agenticforge, and task M1.9 chose the maintainer's
-`cargobay-codec` crate to read and write JSON and TOML. In milestone M2, task M2.3 gave
+M1.8 rewrote the community files for Agenticforge, task M1.9 chose the maintainer's
+`cargobay-codec` crate to read and write JSON and TOML, and task M1.10 added
+`cargo xtask coverage`, which measures test coverage on a pinned nightly toolchain and fails below
+its floors. Every task of M1 is ticked, and its exit criteria wait for the maintainer. In milestone M2, task M2.3 gave
 `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` lists, and task M2.5 built the root-confined writes that later
 commands use to change files in a project. In milestone M4, task M4.1 built the JSON and TOML readers and writers
 around `cargobay-codec`, and task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs,
-with no server built in yet. The next task is M1.10 in `docs/roadmap.md`, which measures test
-coverage with the toolchain's `llvm-tools`.
+with no server built in yet. The next task is M2.1 in `docs/roadmap.md`, which copies Doctrina's
+rules and skills into `catalog/doctrina/` with `cargo xtask sync-doctrina`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -121,7 +123,7 @@ These need the maintainer's accounts, and no workflow can do them:
 - Turn on secret scanning and push protection.
 - When a task adds a job to a workflow that runs on pull requests, add the job's name to the
   required status checks in the branch ruleset, `BestBranch`, with GitHub Actions as its source.
-  GitHub requires only the checks the ruleset names.
+  GitHub requires only the checks the ruleset names. Task M1.10 added `coverage` to `ci.yml`.
 - Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
   has no pending publisher (`docs/specs.md`, CRATES-TP).
 - Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release

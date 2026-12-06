@@ -21,7 +21,7 @@ listed in ADR-0012.
 | --- | --- | --- |
 | `deps` | Checks the package tree, the workflows' actions, and the base images against `dependencies.md` | M1.5 |
 | `links` | Checks every relative link and anchor in the repository's Markdown files, and that the root `README.md` uses only absolute links to this repository that resolve | M1.6 |
-| `coverage` | Measures line and branch coverage with the toolchain's `llvm-tools` and prints a report | M1.10 |
+| `coverage` | Measures line, branch, region, and function coverage with a pinned nightly's `llvm-tools`, prints a report, and fails below the floors | M1.10 |
 | `sync-doctrina --from <checkout>`, `--check` | Copies Doctrina into `catalog/doctrina/`, or checks the copy ([`catalog.md`](catalog.md)) | M2.1 |
 | `catalog`, `--check` | Assigns numbers and writes the generated index ([`catalog.md`](catalog.md)) | M2.2 |
 | `bench` | Times `agenticforge list` and fails above the budget in `docs/00-overview.md` | M2.8 |
@@ -165,12 +165,61 @@ that goes unchecked:
 On 2026-12-04, the anchors it made for the 210 Markdown files with headings in this repository and
 in Doctrina matched the 2,626 anchors that GitHub rendered for them, file by file.
 
+## `coverage`
+
+Built in M1.10 as described here, in `xtask/src/coverage/`
+([ADR-0017](../adr/0017-coverage-on-a-pinned-nightly.md), coverage is measured on a pinned
+nightly toolchain). It measures how much of the workspace the tests run, and fails when a total
+is below its floor. It exits with code 0 when every total meets its floor, with code 1 when one
+doesn't or the measuring fails, and with code 2 when the command line has anything after
+`coverage`.
+
+Branch coverage needs `-Z coverage-options=branch`, which only a nightly compiler accepts
+(LLVM-COV in `docs/specs.md`). So `coverage` runs everything through `rustup run <TOOLCHAIN>`,
+where `TOOLCHAIN` in `xtask/src/coverage/mod.rs` names one dated nightly, `nightly-2026-12-04`.
+The pinned stable toolchain still builds and tests everything else. The nightly must be installed
+with its `llvm-tools` component; when it isn't, `coverage` fails with the `rustup` command that
+installs it.
+
+1. Reads the host's target from `rustc -vV` and the sysroot from `rustc --print sysroot`, and
+   finds `llvm-profdata` and `llvm-cov` in `<sysroot>/lib/rustlib/<host>/bin/`.
+2. Removes the profiles, doctest programs, and HTML report of the last run, under
+   `target/coverage/`, so stale files can't change the counts. It keeps the build in
+   `target/coverage/build/`, so the next run compiles only what changed.
+3. Builds the tests with `cargo test --workspace --locked --no-run`, for the host's target, and
+   reads the path of each program from Cargo's JSON messages (CARGO-TEST). Naming the target keeps
+   build scripts and procedural macros uninstrumented. `CARGO_ENCODED_RUSTFLAGS` gives the
+   compiler `-C instrument-coverage -Z coverage-options=branch`, and `CARGO_ENCODED_RUSTDOCFLAGS`
+   gives `rustdoc` the same flags and keeps the doctest programs in `target/coverage/doctests/`.
+   The encoded variables win over `RUSTFLAGS` and Cargo's configuration, and `coverage` removes
+   `RUSTC` and `RUSTDOC` from the environment, so that the nightly's own programs run.
+4. Runs the tests with `--no-fail-fast` and `LLVM_PROFILE_FILE` set to
+   `target/coverage/profiles/%m_%p.profraw`, with their output on standard error. A failing test
+   fails the command, with no report.
+5. Merges the profiles with `llvm-profdata merge --sparse`, then reads the counts with
+   `llvm-cov export --format=text --summary-only`, giving it every test program, the
+   `agenticforge` binary that `tests/cli.rs` runs, and each doctest program, and limiting it to
+   `src/`, `xtask/src/`, and `tests/`. Test code counts too, and nothing is excluded.
+6. Writes a line-by-line HTML report with `llvm-cov show --format=html`, in
+   `target/coverage/html/`, which marks each line and branch that no test ran.
+7. Prints a table on standard output, with a row for each file and one for the totals, and for
+   each measure the count covered, the count, and the percent, rounded down to hundredths so that
+   99.996% never shows as 100.00%. Then it compares each total with its floor: lines 98%, branches
+   85%, regions 97%, and functions 98%, the totals after M1.10 rounded down, the maintainer's
+   choice on 2026-12-05 and, for branches, 2026-12-06. Each total below its floor is named on
+   standard error.
+
+`measure` takes the programs it runs as `dyn Programs`, so the tests can stand in for `rustup`,
+Cargo, and the LLVM tools. That keeps one copy of its code: `llvm-cov` counts each instantiation
+of a generic function on its own, so a copy that only the real run uses would show as unrun.
+
 ## Invariants
 
 1. A third-party package, action, or base image fails `deps`.
 2. A broken relative link or anchor fails `links`.
-3. No `xtask` command changes a file unless its job is to write one, and every such command has a
-   `--check` mode that writes nothing.
+3. No `xtask` command changes a file outside `target/` unless its job is to write one, and every
+   such command has a `--check` mode that writes nothing.
+4. `coverage` fails when any total is below its floor, or when a test fails.
 
 ## Tests
 
@@ -178,4 +227,5 @@ in Doctrina matched the 2,626 anchors that GitHub rendered for them, file by fil
 | --- | --- |
 | 1 | unit tests beside the code in `xtask/src/deps/`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5); the JSON reader's tests are in `src/formats/json.rs` (M4.1) |
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
-| 3 | each command's tests run its `--check` mode on a clean and a changed fixture (M2.1, M2.2) |
+| 3 | each command's tests run its `--check` mode on a clean and a changed fixture (M2.1, M2.2); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
+| 4 | unit tests beside the code in `xtask/src/coverage/`, with a fake for `rustup`, Cargo, and the LLVM tools: the exact command lines, every error, the totals at, above, and below each floor, and the report's text; the parsers' tests run on Cargo's messages and `llvm-cov`'s JSON, valid and malformed (M1.10) |

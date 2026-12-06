@@ -15,6 +15,7 @@ Every box you leave unticked needs a line under "Not run": the check, and why it
 - [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` and `cargo +1.100 check --workspace --all-targets --locked`, the MSRV (minimum supported Rust version) check, pass.
 - [ ] `cargo xtask deps` passes: no third-party package, action, tool, or image was added.
 - [ ] `cargo xtask links` passes.
+- [ ] `cargo xtask coverage` passes: every coverage total meets its floor.
 - [ ] No test was weakened: the two `git diff` checks in "Before finishing" in `.claude/rules/testing.md` print nothing.
 - [ ] The title and every commit message follow Conventional Commits. Pull requests merge with merge commits, so each commit reaches `main` as written.
 - [ ] Breaking changes are marked with `!` or a `BREAKING CHANGE:` footer: any change to "The public API" in `docs/05-release.md`, and, while Agenticforge is 0.x, a raise of the MSRV.

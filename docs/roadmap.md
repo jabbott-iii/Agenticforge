@@ -1,8 +1,8 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.9, M2.3, M2.5, M4.1, and M4.2 are
-ticked: Grimoire's code and files are gone, the rules and skills this repository follows
-match Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and
+**Status:** milestones M1, M2, and M4 under way, with every task of M1 ticked and its exit
+criteria for the maintainer to check. M1.1 to M1.10, M2.3, M2.5, M4.1, and M4.2 are ticked:
+Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and
 API docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks
 the packages, the workflows' actions, and the base images against the dependency policy,
 `cargo xtask links` checks the links and anchors in the Markdown files, the branch ruleset
@@ -13,9 +13,11 @@ command line, prints `--help` and `--version`, and exits with the codes `docs/cl
 library writes files only inside a project's root and refuses any symbolic link on the way, with
 its tests passing on Linux, macOS, and Windows, the library reads and writes JSON and edits a
 TOML file's tables through that crate, within its own limits, and `agenticforge mcp <name>` runs
-the MCP runtime for MCP 2025-11-25 and 2026-07-28, with no server built in yet. None of
-Agenticforge's features is built. The next task is M1.10, which measures test coverage with the
-toolchain's `llvm-tools`. (2026-12-05)
+the MCP runtime for MCP 2025-11-25 and 2026-07-28, with no server built in yet, and
+`cargo xtask coverage` measures line, branch, region, and function coverage on a pinned nightly
+toolchain and fails below its floors. None of Agenticforge's features is built. The next task is
+M2.1, which copies Doctrina's rules and skills into `catalog/doctrina/` with
+`cargo xtask sync-doctrina`. (2026-12-06)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -356,7 +358,28 @@ the checks that keep it that way.
   - Verify: `cargo xtask deps` (expect exit 0); `cargo tree --workspace --edges normal,build,dev --target all --prefix none`
     (expect only workspace packages and crates on the first-party list)
 
-- [ ] **M1.10 — ci: measure coverage with the toolchain's `llvm-tools`**
+- [x] **M1.10 — ci: measure coverage with the toolchain's `llvm-tools`**
+  - Note: LLVM-COV and RUSTUP were read on 2026-12-05, and CARGO-TEST, for `cargo test` and
+    Cargo's JSON messages, is new in `docs/specs.md`. Branch coverage needs
+    `-Z coverage-options=branch`, which the pinned Rust 1.100.0 refuses as a nightly-only option.
+  - Note: on 2026-12-05 the maintainer chose to measure on a pinned nightly, `nightly-2026-12-04`
+    (rustc 1.102.0-nightly, LLVM 23.1.7), over line and region coverage only on the stable
+    toolchain and over `RUSTC_BOOTSTRAP=1`, and chose floors at the totals rounded down
+    ([ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md), coverage is measured on a pinned
+    nightly). `TOOLCHAIN` in `xtask/src/coverage/mod.rs` names the nightly, and the CI job reads
+    it from there; bump it by hand, because Dependabot reads only `rust-toolchain.toml`.
+  - Note: the report counts `src/`, `xtask/src/`, and `tests/`, test code included. Before this
+    task's code, the totals were lines 98.16%, regions 97.66%, functions 98.04%, and branches
+    86.22%. Its new tests added 11 assertion guards, `matches!(…, P if …)` and `let … else`,
+    whose failing side never runs, which took branches to 85.87%, so on 2026-12-06 the
+    maintainer chose 85% for branches. The floors are lines 98%, branches 85%, regions 97%, and
+    functions 98%.
+  - Note: on 2026-12-06 on Linux, `cargo xtask coverage` ran 451 tests, the 7 doctests included,
+    and passed: lines 8,823 of 8,972 (98.33%), branches 675 of 786 (85.87%), regions 10,336 of
+    10,570 (97.78%), and functions 1,082 of 1,103 (98.09%). `run` and the real-program side of
+    `coverage` can't run under its own tests, which would start it again, so they stay unrun.
+  - Note: the `coverage` job in `ci.yml` hasn't run on GitHub yet. It becomes a required check
+    once the maintainer adds it to `BestBranch`.
   - Depends: M1.7
   - Do: check LLVM-COV in `docs/specs.md`, build `cargo xtask coverage` (`docs/04-quality.md`),
     run it in CI, set the **Coverage command** in `.claude/rules/testing.md`, and propose a

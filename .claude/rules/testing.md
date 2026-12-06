@@ -25,10 +25,17 @@ branches".
 
 - **Test commands:** `cargo test --workspace --locked --no-fail-fast`, as CI runs it from task
   M1.7, so one failing test binary can't hide failures in the others.
-- **Coverage command:** "none" until task M1.10 adds one built on the `llvm-tools` component of
-  the Rust toolchain.
-- **Coverage floor:** not measured yet, because the **Coverage command** is "none". Until one
-  exists, cover every line and branch you add or change, and check that by reading the tests.
+- **Coverage command:** `cargo xtask coverage` (task M1.10). It runs every test, the doctests
+  included, on the dated nightly that `xtask/src/coverage/mod.rs` names, because branch coverage
+  needs a nightly compiler (ADR-0017), and prints line, branch, region, and function coverage for
+  `src/`, `xtask/src/`, and `tests/`, test code included. When the nightly is missing, the
+  command prints the `rustup` command that installs it. The HTML report in
+  `target/coverage/html/` shows each line and branch that no test ran.
+- **Coverage floor:** lines 98%, branches 85%, regions 97%, and functions 98% of the totals,
+  which `cargo xtask coverage` enforces: the totals after task M1.10 rounded down, the
+  maintainer's choice on 2026-12-05 and, for branches, 2026-12-06. Above the floor, still cover
+  every line and branch you add or change. A test that checks an enum variant with `matches!` and
+  a guard, or with `let … else`, adds a branch that only a failing test takes (ADR-0017).
 - **Coverage exclusions:** "none".
 - **Mutation command:** "none". Mutation tools are third party; the backlog in `docs/roadmap.md`
   says what would schedule a first-party one.
@@ -41,11 +48,12 @@ branches".
   M4.1). CodeQL and GitHub's secret scanning cover the repository, and `cargo xtask deps` (task
   M1.5) checks every package, action, and base image against `dependencies.md`.
 - **CI:** `.github/workflows/ci.yml` (task M1.7) runs rustfmt, clippy, the tests on Linux,
-  macOS, and Windows, the API docs, the MSRV check, `cargo xtask deps`, and `cargo xtask links`,
-  each as a job of its own, on every pull request and every push to `main`; `codeql.yml` scans
-  the workflows and the Rust code. The branch ruleset, `BestBranch`, requires every job of both
-  workflows to pass before a pull request merges (2026-12-05). A new job is required only once
-  the maintainer adds it there, so treat it as required from the start.
+  macOS, and Windows, the API docs, the MSRV check, `cargo xtask deps`, `cargo xtask links`, and
+  `cargo xtask coverage` (task M1.10, on Linux), each as a job of its own, on every pull request
+  and every push to `main`; `codeql.yml` scans the workflows and the Rust code. The branch
+  ruleset, `BestBranch`, requires every job of both workflows to pass before a pull request merges
+  (2026-12-05). A new job is required only once the maintainer adds it there, so treat it as
+  required from the start.
 
 ## A failing test means the code is wrong
 
