@@ -439,6 +439,11 @@ reads `AGENTS.md` or Agent Skills can use them.
     49 tests. The workspace's 514 tests and the other checks in "Everyday commands" that exist
     so far passed. Coverage rose from lines 98.33%, branches 85.87%, regions 97.78%, and
     functions 98.09% to 98.64%, 88.05%, 98.03%, and 98.39%.
+  - Note: on 2026-12-06, CI's test jobs on macOS and Windows failed in the `sync_doctrina` tests
+    `refuses_a_bad_name` and `prints_why_a_run_failed`, which wrote `rules/Rust.md` beside the
+    fixture's `rules/rust.md`. Both file systems ignore case by default, so the write replaced
+    `rules/rust.md`, and the sync found no bad name. Both tests now write `rules/Go.md`, which
+    no fixture file shares; the next push runs them on macOS and Windows.
   - Note (from M1.3): add `/catalog/**` to the `include` list in the root `Cargo.toml`, so the
     published crate carries the Doctrina copy, as M5.5 checks.
   - Note (from M1.4): the root has no `NOTICE`, the maintainer's choice on 2026-12-03, because
@@ -486,6 +491,11 @@ reads `AGENTS.md` or Agent Skills can use them.
     `catalog` job in `ci.yml` checks out with `fetch-depth: 0`, so `origin/main` exists; it is a
     new job, so the maintainer adds `catalog` to the required checks of the branch ruleset
     (`docs/05-release.md`, "Maintainer steps").
+  - Note: on 2026-12-06, `xtask`'s tests didn't compile on Windows, so CI's Windows test job
+    failed: `reports_an_index_it_cannot_write` in `xtask/src/catalog/mod.rs` calls
+    `std::os::unix::fs::symlink`, and the `#[cfg(unix)]` meant for it sat twice on the test above
+    it. The test is now Unix only, so the other `catalog` tests first run on Windows with the next
+    push.
   - Note (from M2.1): read a skill's `description` with `front_matter::parse` in
     `xtask/src/front_matter.rs`, which returns each value as `Text`, `List`, or `Map`. The copy's
     README differs from Doctrina's only in the three links that leave the copy, so its "Rules"

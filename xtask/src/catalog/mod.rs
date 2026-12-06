@@ -1349,7 +1349,6 @@ pub static RETIRED: &[Retired] = &[];
     }
 
     #[cfg(unix)]
-    #[cfg(unix)]
     #[test]
     fn reports_an_index_it_cannot_look_at() {
         let fixture = Fixture::new("look-error");
@@ -1363,6 +1362,10 @@ pub static RETIRED: &[Retired] = &[];
         );
     }
 
+    // Unix only, like the test above: on Windows, making a symbolic link needs Developer Mode or
+    // an administrator, and no run there has shown that a link to nothing stops `src/catalog/`
+    // from being made.
+    #[cfg(unix)]
     #[test]
     fn reports_an_index_it_cannot_write() {
         let fixture = Fixture::new("write-error");

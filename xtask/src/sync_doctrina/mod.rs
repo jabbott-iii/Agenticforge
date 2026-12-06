@@ -1077,11 +1077,13 @@ mod tests {
     #[test]
     fn refuses_a_bad_name() {
         let fixture = Fixture::new("bad-name");
-        fixture.write("rules/Rust.md", "# Rust\n");
+        // Not `rules/Rust.md`: on a file system that ignores case, as macOS's and Windows's do by
+        // default, that would replace the fixture's `rules/rust.md` instead.
+        fixture.write("rules/Go.md", "# Go\n");
         fixture.commit();
         assert_eq!(
             fixture.sync(Mode::Sync).unwrap_err(),
-            Error::BadName("rules/Rust.md".to_owned())
+            Error::BadName("rules/Go.md".to_owned())
         );
     }
 
@@ -1218,7 +1220,7 @@ mod tests {
     #[test]
     fn prints_why_a_run_failed() {
         let fixture = Fixture::new("print-error");
-        fixture.write("rules/Rust.md", "# Rust\n");
+        fixture.write("rules/Go.md", "# Go\n");
         fixture.commit();
         let checkout = fixture.checkout().display().to_string();
         let (code, stdout, stderr) = fixture.run(&["--from", &checkout]);
@@ -1227,7 +1229,7 @@ mod tests {
             (
                 1,
                 String::new(),
-                "cargo xtask sync-doctrina: the catalog can't hold rules/Rust.md: it holds \
+                "cargo xtask sync-doctrina: the catalog can't hold rules/Go.md: it holds \
                  rules/<name>.md and skills/<name>/ with its SKILL.md, where every folder and \
                  file name is lowercase ASCII letters, digits, and `-`, with an optional \
                  extension\n"
