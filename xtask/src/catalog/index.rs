@@ -17,11 +17,12 @@
 //! `docs/subsystems/catalog.md` describes.
 //!
 //! The text is laid out the way rustfmt lays it out, so `cargo fmt --check` accepts it unchanged
-//! and nobody has to format a generated file. Three of rustfmt's choices depend on the content,
+//! and nobody has to format a generated file. Four of rustfmt's choices depend on the content,
 //! and [`render`] makes the same ones: an empty array is `&[]`; an array of one struct opens the
-//! struct on the array's line, `&[File {`; and an `include_str!` line longer than 100 columns,
-//! rustfmt's `max_width`, puts the path on a line of its own. rustfmt never breaks a string
-//! literal, so a long summary stays on one line.
+//! struct on the array's line, `&[File {`; an `include_str!` line longer than 100 columns,
+//! rustfmt's `max_width`, puts the path on a line of its own; and an array of strings, a rule's
+//! `paths`, takes one of three layouts, which [`Value::Strings`] describes. rustfmt never breaks a
+//! string literal, so a long summary stays on one line.
 
 use std::fmt::Write as _;
 
@@ -61,6 +62,15 @@ use super::{Entry, File, Kind, Retired};
 /// The longest line that rustfmt keeps whole, its default `max_width`.
 const MAX_WIDTH: usize = 100;
 
+/// The widest that rustfmt keeps the items of an array of several items on one line, joined by
+/// `, `: its `array_width`, 60% of [`MAX_WIDTH`] under the default `use_small_heuristics`.
+const ARRAY_WIDTH: usize = 60;
+
+/// The widest item, a string literal with its quotes, that rustfmt counts as short: its
+/// `short_array_element_width_threshold`. Only an array of short items is packed several to a
+/// line.
+const SHORT_ITEM: usize = 10;
+
 /// The path from `src/catalog/`, where the index is, to the repository root.
 const TO_ROOT: &str = "../../";
 
@@ -74,6 +84,15 @@ enum Value {
     Struct(&'static str, Vec<(&'static str, Value)>),
     /// A reference to an array, `&[…]`, of struct literals.
     Array(Vec<Value>),
+    /// A reference to an array, `&[…]`, of string literals, laid out as rustfmt 1.11 lays them
+    /// out:
+    ///
+    /// - on one line, when the array has one item, or when its items joined by `, ` fit in
+    ///   [`ARRAY_WIDTH`], and the line fits in [`MAX_WIDTH`];
+    /// - otherwise, when every item is at most [`SHORT_ITEM`] columns, packed as many to a line
+    ///   as fit in [`MAX_WIDTH`];
+    /// - otherwise, one item to a line.
+    Strings(Vec<String>),
 }
 
 /// Returns the text of the index for `commit`, the Doctrina commit; `license`, the path of
@@ -111,6 +130,7 @@ pub(super) fn write(
                     ),
                     ("name", Value::Plain(format!("{:?}", line.name))),
                     ("summary", Value::Plain(format!("{:?}", found.summary))),
+                    ("paths", Value::Strings(found.paths.clone())),
                     ("files", Value::Array(files)),
                 ],
             )
@@ -221,7 +241,42 @@ fn render(out: &mut String, indent: usize, prefix: &str, value: &Value, suffix: 
                 let _ = writeln!(out, "{pad}]{suffix}");
             }
         },
+        Value::Strings(items) => render_strings(out, &pad, prefix, items, suffix),
     }
+}
+
+/// Appends `items` to `out` as an array of string literals, as [`Value::Strings`] describes,
+/// with `pad` before each line, `prefix` before the array, and `suffix` after it.
+fn render_strings(out: &mut String, pad: &str, prefix: &str, items: &[String], suffix: &str) {
+    let literals: Vec<String> = items.iter().map(|item| format!("{item:?}")).collect();
+    let joined = literals.join(", ");
+    let line = format!("{pad}{prefix}&[{joined}]{suffix}");
+    let one_line = literals.len() == 1 || joined.len() <= ARRAY_WIDTH;
+    // Writing to a `String` can't fail.
+    if literals.is_empty() || (one_line && line.len() <= MAX_WIDTH) {
+        let _ = writeln!(out, "{line}");
+        return;
+    }
+    let _ = writeln!(out, "{pad}{prefix}&[");
+    let inner = format!("{pad}    ");
+    if literals.iter().all(|literal| literal.len() <= SHORT_ITEM) {
+        let mut current = String::new();
+        for literal in &literals {
+            // The line with this item next, and the comma after it.
+            let wider = inner.len() + current.len() + literal.len() + 1;
+            if !current.is_empty() && wider > MAX_WIDTH {
+                let _ = writeln!(out, "{inner}{}", current.trim_end());
+                current.clear();
+            }
+            let _ = write!(current, "{literal}, ");
+        }
+        let _ = writeln!(out, "{inner}{}", current.trim_end());
+    } else {
+        for literal in &literals {
+            let _ = writeln!(out, "{inner}{literal},");
+        }
+    }
+    let _ = writeln!(out, "{pad}]{suffix}");
 }
 
 #[cfg(test)]
@@ -242,6 +297,7 @@ mod tests {
     fn found(summary: &str, files: &[(&str, &str)]) -> Found {
         Found {
             summary: summary.to_owned(),
+            paths: Vec::new(),
             files: files
                 .iter()
                 .map(|(path, source)| ((*path).to_owned(), (*source).to_owned()))
@@ -288,10 +344,11 @@ pub static RETIRED: &[Retired] = &[];
     #[test]
     fn opens_the_only_struct_of_an_array_on_the_array_s_line() {
         let rule = line(1, Status::Active, Kind::Rule, "rust");
-        let rust = found(
+        let mut rust = found(
             "how to write \"Rust\" \\ well — on Node.js",
             &[("rust.md", "catalog/doctrina/rules/rust.md")],
         );
+        rust.paths = vec!["**/*.rs".to_owned(), "**/Cargo.toml".to_owned()];
         let old = line(2, Status::Retired, Kind::Skill, "old");
         let index = write(
             "0123abc",
@@ -309,6 +366,7 @@ pub static ENTRIES: &[Entry] = &[Entry {{
     kind: Kind::Rule,
     name: \"rust\",
     summary: \"how to write \\\"Rust\\\" \\\\ well — on Node.js\",
+    paths: &[\"**/*.rs\", \"**/Cargo.toml\"],
     files: &[File {{
         path: \"rust.md\",
         text: include_str!(\"../../catalog/doctrina/rules/rust.md\"),
@@ -360,6 +418,7 @@ pub static ENTRIES: &[Entry] = &[
         kind: Kind::Rule,
         name: \"rust\",
         summary: \"Rust\",
+        paths: &[],
         files: &[File {{
             path: \"rust.md\",
             text: include_str!(\"../../catalog/doctrina/rules/rust.md\"),
@@ -370,6 +429,7 @@ pub static ENTRIES: &[Entry] = &[
         kind: Kind::Skill,
         name: \"next-task\",
         summary: \"Next\",
+        paths: &[],
         files: &[
             File {{
                 path: \"SKILL.md\",
@@ -425,5 +485,161 @@ pub static RETIRED: &[Retired] = &[
             ]
         );
         assert_eq!(lines[0].len(), 100);
+    }
+
+    /// Renders `items` as the `paths` field of an entry, indented by `indent` spaces, and returns
+    /// the lines.
+    fn strings(indent: usize, items: &[&str]) -> Vec<String> {
+        let mut out = String::new();
+        let items = items.iter().map(|item| (*item).to_owned()).collect();
+        render(&mut out, indent, "paths: ", &Value::Strings(items), ",");
+        out.lines().map(str::to_owned).collect()
+    }
+
+    // Each layout below is what rustfmt 1.11.0 wrote for the same array, at the same indent.
+
+    #[test]
+    fn writes_an_empty_array_of_strings_as_two_characters() {
+        assert_eq!(strings(8, &[]), ["        paths: &[],"]);
+    }
+
+    #[test]
+    fn keeps_strings_whose_items_fit_in_the_array_width_on_one_line() {
+        // `"…27…", "…27…"` is 60 columns: the array width.
+        let (a, b) = ("a".repeat(27), "b".repeat(27));
+        assert_eq!(
+            strings(8, &[&a, &b]),
+            [format!("        paths: &[\"{a}\", \"{b}\"],")]
+        );
+        // 61 columns: one over, so one item to a line, though the line would fit in 100.
+        let b = "b".repeat(28);
+        assert_eq!(
+            strings(8, &[&a, &b]),
+            [
+                "        paths: &[".to_owned(),
+                format!("            \"{a}\","),
+                format!("            \"{b}\","),
+                "        ],".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn puts_strings_wider_than_the_array_width_one_to_a_line() {
+        // On one line, these four would make a line of 98 columns.
+        assert_eq!(
+            strings(
+                8,
+                &[
+                    "**/*.kt",
+                    "**/AndroidManifest.xml",
+                    "**/src/*/res/**",
+                    "**/proguard-rules.pro"
+                ]
+            ),
+            [
+                "        paths: &[",
+                "            \"**/*.kt\",",
+                "            \"**/AndroidManifest.xml\",",
+                "            \"**/src/*/res/**\",",
+                "            \"**/proguard-rules.pro\",",
+                "        ],",
+            ]
+        );
+    }
+
+    #[test]
+    fn keeps_one_string_on_one_line_while_the_line_fits() {
+        // A single item ignores the array width: 79 characters make a line of 100.
+        let fits = "a".repeat(79);
+        assert_eq!(
+            strings(8, &[&fits]),
+            [format!("        paths: &[\"{fits}\"],")]
+        );
+        assert_eq!(strings(8, &[&fits])[0].len(), 100);
+        let over = "a".repeat(80);
+        assert_eq!(
+            strings(8, &[&over]),
+            [
+                "        paths: &[".to_owned(),
+                format!("            \"{over}\","),
+                "        ],".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn packs_short_strings_as_many_to_a_line_as_fit() {
+        // Every item is at most 10 columns with its quotes, so they share lines, and the first
+        // line ends at exactly 100 columns.
+        let mut items = vec!["**/*.cc"; 7];
+        items.push("**/*.ccc");
+        items.push("**/*.c");
+        let lines = strings(8, &items);
+        assert_eq!(
+            lines,
+            [
+                "        paths: &[",
+                "            \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.ccc\",",
+                "            \"**/*.c\",",
+                "        ],",
+            ]
+        );
+        assert_eq!(lines[1].len(), 100);
+    }
+
+    #[test]
+    fn counts_escapes_in_the_width_of_a_short_string() {
+        // `"a\\b\"c"` is 9 columns as Rust text, so it is still short.
+        let mut items = vec!["a\\b\"c"];
+        items.extend(["**/*.cc"; 8]);
+        assert_eq!(
+            strings(8, &items),
+            [
+                "        paths: &[",
+                "            \"a\\\\b\\\"c\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\",",
+                "            \"**/*.cc\",",
+                "        ],",
+            ]
+        );
+    }
+
+    #[test]
+    fn puts_strings_one_to_a_line_when_one_is_not_short() {
+        // `"**/*.cccc"` is 11 columns, one over the limit for short items.
+        let mut items = vec!["**/*.cccc"];
+        items.extend(["**/*.ccc"; 8]);
+        let lines = strings(8, &items);
+        assert_eq!(lines.len(), 11);
+        assert_eq!(lines[1], "            \"**/*.cccc\",");
+        assert_eq!(lines[9], "            \"**/*.ccc\",");
+    }
+
+    #[test]
+    fn breaks_strings_that_fit_the_array_width_but_not_the_line() {
+        // Deep in a block, items that fit in the array width still make a line over 100, so the
+        // short ones are packed and the others go one to a line.
+        assert_eq!(
+            strings(44, &["**/*.cc"; 5]),
+            [
+                format!("{}paths: &[", " ".repeat(44)),
+                format!(
+                    "{}\"**/*.cc\", \"**/*.cc\", \"**/*.cc\", \"**/*.cc\",",
+                    " ".repeat(48)
+                ),
+                format!("{}\"**/*.cc\",", " ".repeat(48)),
+                format!("{}],", " ".repeat(44)),
+            ]
+        );
+        let (a, b) = ("a".repeat(21), "b".repeat(29));
+        assert_eq!(
+            strings(44, &[&a, &b]),
+            [
+                format!("{}paths: &[", " ".repeat(44)),
+                format!("{}\"{a}\",", " ".repeat(48)),
+                format!("{}\"{b}\",", " ".repeat(48)),
+                format!("{}],", " ".repeat(44)),
+            ]
+        );
     }
 }

@@ -231,7 +231,8 @@ run failed, and 2 for a command line it can't use, such as a missing `--from`.
 Built in M2.2, in `xtask/src/catalog/`, as "Entries and numbers", "Summaries", and "The generated
 index" in [`catalog.md`](catalog.md) describe. `cargo xtask catalog` reads the Doctrina copy and
 `catalog/numbers.txt`, numbers each new entry, retires each one that left, and writes the
-register and `src/catalog/index.rs`, each only when it differs. `--rename <old> <new>` keeps the
+register and `src/catalog/index.rs`, each only when it differs. The index also carries each
+rule's `paths` front matter (task M2.6). `--rename <old> <new>` keeps the
 number of a renamed entry. `--check` writes nothing; it fails when either file differs from
 what the command would write, or when a number in the register on `origin/main`, which it reads
 with `git show`, is gone or belongs to another entry. The register's format and the numbering

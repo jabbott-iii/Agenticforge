@@ -83,6 +83,16 @@ pub enum Change {
         /// What it must hold now.
         expected: Expected,
     },
+    /// Puts `block` between the marker lines of Agenticforge's block in a shared file, such as
+    /// `AGENTS.md`, and keeps every byte outside them. A file without the block gets it at its
+    /// end, after a blank line, and a file that doesn't exist yet is created with the block alone.
+    /// The marker lines are `<!-- agenticforge:begin -->` and `<!-- agenticforge:end -->`.
+    UpdateBlock {
+        /// The shared file.
+        path: RelPath,
+        /// The lines between the markers, each ending with `\n`. They hold no marker line.
+        block: String,
+    },
 }
 
 impl Change {
@@ -90,14 +100,9 @@ impl Change {
     #[must_use]
     pub const fn path(&self) -> &RelPath {
         match self {
-            Self::CreateFile { path, .. } | Self::ReplaceFile { path, .. } => path,
-        }
-    }
-
-    /// What the file holds afterward.
-    pub(crate) fn content(&self) -> &str {
-        match self {
-            Self::CreateFile { content, .. } | Self::ReplaceFile { content, .. } => content,
+            Self::CreateFile { path, .. }
+            | Self::ReplaceFile { path, .. }
+            | Self::UpdateBlock { path, .. } => path,
         }
     }
 }
@@ -177,13 +182,42 @@ mod tests {
     }
 
     #[test]
-    fn a_change_gives_its_path_and_content() {
-        let change = Change::ReplaceFile {
-            path: RelPath::fixed("AGENTS.md").unwrap(),
-            content: "text\n".to_owned(),
-            expected: Expected::Anything,
+    fn each_kind_of_change_gives_its_path() {
+        let path = || RelPath::fixed("AGENTS.md").unwrap();
+        let changes = [
+            Change::CreateFile {
+                path: path(),
+                content: "text\n".to_owned(),
+            },
+            Change::ReplaceFile {
+                path: path(),
+                content: "text\n".to_owned(),
+                expected: Expected::Anything,
+            },
+            Change::UpdateBlock {
+                path: path(),
+                block: "text\n".to_owned(),
+            },
+        ];
+        for change in changes {
+            assert_eq!(change.path().as_str(), "AGENTS.md", "{change:?}");
+        }
+    }
+
+    #[test]
+    fn finds_a_block_edit_that_overlaps_another_change() {
+        let plan = Plan {
+            changes: vec![
+                create("agents.md"),
+                Change::UpdateBlock {
+                    path: RelPath::fixed("AGENTS.md").unwrap(),
+                    block: String::new(),
+                },
+            ],
         };
-        assert_eq!(change.path().as_str(), "AGENTS.md");
-        assert_eq!(change.content(), "text\n");
+        assert_eq!(
+            plan.overlap().map(|(a, b)| (a.as_str(), b.as_str())),
+            Some(("agents.md", "AGENTS.md"))
+        );
     }
 }

@@ -21,13 +21,13 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | ID | Spec or source | Version checked | Primary URL | Status | Checked again in |
 | --- | --- | --- | --- | --- | --- |
 | DOCTRINA | Doctrina's layout, license, and conventions | commit `1f21b083548f1e26b11ade42908654e72549abd6` (2026-12-06) | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-06 | M2.2, M3.4 |
-| CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327 | https://code.claude.com/docs/en/ | Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
-| SKILLS | Agent Skills specification | unversioned; spec file at `217be54873` (2026-08-04); page read again 2026-12-06 | https://agentskills.io/specification | Front matter Verified 2026-12-06; the rest Carried over, 2026-11-16 | M2.6 |
-| AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10) | https://agents.md | Carried over, 2026-11-16 | M2.6 |
-| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04) | https://github.com/openai/codex | Carried over, 2026-11-16; TOML version Partial, 2026-12-04 | M2.6, M4.6, M4.7 |
-| CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor | IDE 3.27 and CLI v2026.10.22 | https://cursor.com/docs/ | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
-| GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10) | https://github.com/google-gemini/gemini-cli | Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
-| COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0 | https://docs.github.com/en/copilot | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
+| CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, settings, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327; memory, settings, and skills pages read again 2026-12-06, when the changelog's newest version was 2.1.337 | https://code.claude.com/docs/en/ | CC-MEM Verified 2026-12-06; CC-SKILL Partial, 2026-12-06; CC-AGENT and CC-MCP Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
+| SKILLS | Agent Skills specification and its guide for clients | unversioned; spec file at `217be54873` (2026-08-04); the specification and the guide read again 2026-12-06 | https://agentskills.io/specification | Verified 2026-12-06 | M2.6 |
+| AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10), unchanged on 2026-12-06 | https://agents.md | Verified 2026-12-06 | M2.6 |
+| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04); the docs read again 2026-12-06, when the newest release was the pre-release `rust-v0.176.0-alpha.27` | https://github.com/openai/codex | CODEX-AGENTS Verified 2026-12-06; CODEX-CONFIG and CODEX-SKILLS Partial, 2026-12-06; CODEX-SUBAGENTS Carried over, 2026-11-16 | M2.6, M4.6, M4.7 |
+| CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP and CURSOR-AGENTS Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
+| GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10); context, settings, and skills read again for v0.72.0 (2026-12-02) | https://github.com/google-gemini/gemini-cli | GEMINI-CONTEXT and GEMINI-SKILLS Verified 2026-12-06; GEMINI-SETTINGS Partial, 2026-12-06; GEMINI-AGENTS Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
+| COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04) | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-06; COPILOT-MCP Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
 | MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05 | M4.2 |
 | MCP-CLIENTS | The MCP versions that Codex, Gemini CLI, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Gemini CLI v0.72.0; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05 | M4.2 |
 | JSONRPC | JSON-RPC 2.0 | the specification page, undated, fetched 2026-12-05 | https://www.jsonrpc.org/specification | Verified 2026-12-05 | M4.2 |
@@ -91,24 +91,42 @@ its README. The rules and `LICENSE` didn't change.
   summary comes from its bullet and none from its first paragraph. Each of the 13 skills has a
   `description` that `xtask/src/front_matter.rs` reads as text.
 
-## Claude Code (carried over)
+## Claude Code
 
 Read from the live docs for Claude Code CLI 2.1.326 on 2026-11-16, with `.mcp.json` checked again
-for 2.1.327 on 2026-11-17.
+for 2.1.327 on 2026-11-17. For task M2.6, the memory, settings, and skills pages were read again on
+2026-12-06 (https://code.claude.com/docs/en/memory, `settings`, and `skills`), when the newest
+version in the changelog was 2.1.337. CC-AGENT and CC-MCP are still carried over.
 
-### CC-MEM: memory and rules
+### CC-MEM: memory, rules, and settings
+
+Verified 2026-12-06.
 
 - `./CLAUDE.md` or `./.claude/CLAUDE.md` loads at launch; `@path` imports another file, at most
   four hops deep.
 - Every `.md` file under `.claude/rules/` is found recursively. A rule without `paths` loads at
-  launch; with `paths` (a YAML list or a comma-separated string of globs), it loads when a tool
-  touches a matching file. Invalid YAML makes the rule load unscoped.
-- `AGENTS.md` is read natively from v2.1.277, but in the default mode only when no `CLAUDE.md`,
-  `.claude/CLAUDE.md`, or `CLAUDE.local.md` exists. `.agents/` isn't read.
+  launch, with the same priority as `.claude/CLAUDE.md`. With `paths`, a YAML list or a
+  comma-separated string of glob patterns, it loads when Claude reads, writes, or edits a
+  matching file. When the front matter doesn't parse as YAML, Claude Code ignores it and loads
+  the rule as if it had no `paths`.
+- `AGENTS.md` is read natively from v2.1.277, by default only when no `CLAUDE.md` exists in the
+  working folder or above it; `CLAUDE.local.md` and `.claude/CLAUDE.md` count as one. Claude Code
+  doesn't read `AGENTS.local.md`, `AGENTS.override.md`, or anything under `.agents/`. The newest
+  part of the changelog, from 2.1.335 to 2.1.337, has no entry about `AGENTS.md`; the rest wasn't
+  searched.
+- `.claude/settings.json` holds a project's shared settings, committed to Git.
+  `.claude/settings.local.json` holds one person's settings, and Claude Code keeps it out of Git
+  when it creates the file. ADR-0018 (clients detected by markers) uses both as markers.
 
 ### CC-SKILL: skills
 
-- Project skills are in `.claude/skills/<name>/SKILL.md`. Unknown front matter is ignored.
+Partial, 2026-12-06.
+
+- Project skills are in `.claude/skills/<name>/SKILL.md` (Verified 2026-12-06). A
+  `.claude/skills/` folder in a subfolder loads the first time Claude reads or edits a file in
+  that subfolder.
+- Unknown front matter is ignored: carried over from 2026-11-16. On 2026-12-06 it came only from
+  a summary of the page, not its text, so it wasn't verified again.
 
 ### CC-AGENT: subagents
 
@@ -128,42 +146,61 @@ for 2.1.327 on 2026-11-17.
   working directory isn't documented (UNVERIFIED).
 - Interactive sessions ask before using a project's `.mcp.json` servers.
 
-## Agent Skills and `AGENTS.md` (carried over)
+## Agent Skills and `AGENTS.md`
 
 ### SKILLS: Agent Skills specification
+
+Verified 2026-12-06: the front matter for task M2.1, and the rest for task M2.6.
 
 - A skill is a folder containing at least `SKILL.md`, with optional `scripts/`, `references/`,
   `assets/`, and other files.
 - Front matter: `name` (required; 1 to 64 characters of lowercase `a-z`, `0-9`, and `-`; no
   leading, trailing, or double hyphen; must match the folder's name) and `description`
-  (required, 1 to 1,024 characters); optional `license`, `compatibility`, `metadata`, and
-  `allowed-tools`. Read again on 2026-12-06 for task M2.1 (Verified): `metadata` is a "map from
+  (required, 1 to 1,024 characters); optional `license`, `compatibility` (at most 500
+  characters), `metadata`, and `allowed-tools` (marked experimental). `metadata` is a "map from
   string keys to string values", and `license` holds a license name or the name of a bundled
-  license file. The rest of this entry is still carried over.
-- The specification doesn't fix where skills live; its guidance for clients suggests
-  `<project>/.<client>/skills/` and `<project>/.agents/skills/`, "a widely-adopted convention for
-  cross-client skill sharing".
+  license file. The text around the table also speaks of "unicode lowercase alphanumeric
+  characters", so the limits on `name` are looser in one place than in the table.
+- The specification doesn't fix where skills live. Its guide for clients,
+  https://agentskills.io/client-implementation/adding-skills-support, suggests
+  `<project>/.<client>/skills/` as a client's own location and `<project>/.agents/skills/` for
+  sharing between clients, "a widely-adopted convention for cross-client skill sharing". It adds
+  that some clients also scan `.claude/skills/`.
 
 ### AGENTSMD: `AGENTS.md`
 
+Verified 2026-12-06.
+
 - Plain Markdown at the repository root, with no required fields. "The closest AGENTS.md to the
   edited file wins."
-- The site listed 23 supporting tools, including Codex, Cursor, Gemini CLI (through
-  `context.fileName`), the GitHub Copilot coding agent, VS Code, Aider, Zed, Windsurf, and Devin.
+- The site lists 23 supporting tools, including Codex, Cursor, Gemini CLI (through
+  `context.fileName` in `.gemini/settings.json`), the GitHub Copilot coding agent, VS Code, Aider,
+  Zed, Windsurf, and Devin. Its "View all supported agents" link wasn't followed.
 
-## OpenAI Codex (carried over)
+## OpenAI Codex
 
-Read for `rust-v0.169.0` on 2026-11-16.
+Read for `rust-v0.169.0` on 2026-11-16. For task M2.6, on 2026-12-06, the docs at
+developers.openai.com answered with permanent redirects to the same pages at learn.chatgpt.com,
+which were read. The newest release then was the pre-release `rust-v0.176.0-alpha.27`, of
+December 6; the first page of releases showed only pre-releases, and none marked as the latest.
+CODEX-SUBAGENTS is still carried over.
 
 ### CODEX-AGENTS: `AGENTS.md` discovery
 
-- From the Git root down to the current folder, at most one file per folder:
-  `AGENTS.override.md`, then `AGENTS.md`. The combined size is capped by `project_doc_max_bytes`,
-  32 KiB by default. Project files aren't loaded in untrusted projects.
+Verified 2026-12-06, at https://learn.chatgpt.com/docs/agent-configuration/agents-md.
+
+- From the project root, usually the Git root, down to the current folder, at most one file per
+  folder: `AGENTS.override.md`, then `AGENTS.md`, then the names in
+  `project_doc_fallback_filenames`. The combined size is capped by `project_doc_max_bytes`,
+  32 KiB by default. ADR-0018 uses `AGENTS.override.md` as a marker of Codex.
+- Project files aren't loaded in untrusted projects: carried over from 2026-11-16.
 
 ### CODEX-CONFIG: `config.toml` and MCP
 
-- Project configuration is `.codex/config.toml`, for trusted projects only.
+- Project configuration is `.codex/config.toml`, and Codex loads a project's `.codex/` folder
+  only when the user trusts the project (Verified 2026-12-06, at
+  https://learn.chatgpt.com/docs/config-file/config-basic). The MCP keys below are still carried
+  over.
 - A stdio server is a `[mcp_servers.<id>]` table with `command` (required), `args`, `env`,
   `env_vars`, and `cwd`.
 - **TOML version** (read on 2026-12-04 for `rust-v0.174.0`, released December 4, from
@@ -180,8 +217,12 @@ Read for `rust-v0.169.0` on 2026-11-16.
 
 ### CODEX-SKILLS: skills
 
-- `.agents/skills` in every folder from the current one up to the repository root. An optional
-  `agents/openai.yaml` in a skill holds `policy.allow_implicit_invocation` and other settings.
+Partial, 2026-12-06: read from a summary of https://learn.chatgpt.com/docs/build-skills, because
+the page was cut off.
+
+- `.agents/skills` in the current folder, in its parent inside a Git repository, and at the
+  repository root. The page doesn't list `.codex/skills`. An optional `agents/openai.yaml` in a
+  skill holds `policy.allow_implicit_invocation` (true by default) and other settings.
 
 ### CODEX-SUBAGENTS: custom agents
 
@@ -190,14 +231,22 @@ Read for `rust-v0.169.0` on 2026-11-16.
   (`features.shell_tool` and others), and an agent file can't override the session's sandbox,
   approval policy, or MCP servers.
 
-## Cursor (carried over, Partial)
+## Cursor (Partial)
 
-Read on 2026-11-16, for IDE 3.27 and CLI v2026.10.22.
+Read on 2026-11-16, for IDE 3.27 and CLI v2026.10.22. For task M2.6, on 2026-12-06, the pages
+under cursor.com/docs/ answered with permanent redirects to docs.grok.com/build/, and Cursor's
+changelog says "Cursor is now Grok Build". The changelog names no version; its newest entry is
+dated November 6, 2026. CURSOR-MCP and CURSOR-AGENTS are still carried over.
 
 ### CURSOR-RULES: rules and instruction files
 
-- Cursor reads `AGENTS.md`, at the root and nested, and also `CLAUDE.md`, always applied. Its own
-  rules are `.mdc` files in `.cursor/rules/`.
+Partial, 2026-12-06, at https://docs.grok.com/build/agents-window/rules.
+
+- `AGENTS.md` is read in the project root and in subfolders. Project rules in `.cursor/rules/`
+  must have the `.mdc` extension: the Agents Window ignores a `.md` file there, which the Terminal
+  UI reads.
+- `CLAUDE.md`, always applied: carried over from 2026-11-16. The page read on 2026-12-06 doesn't
+  mention it, so it is UNVERIFIED.
 
 ### CURSOR-MCP
 
@@ -206,47 +255,66 @@ Read on 2026-11-16, for IDE 3.27 and CLI v2026.10.22.
 
 ### CURSOR-SKILLS and CURSOR-AGENTS
 
-- Skills: `.agents/skills/` and `.cursor/skills/`, and `.claude/skills/` and `.codex/skills/` for
-  compatibility.
+- Skills (Verified 2026-12-06, at https://docs.grok.com/build/agents-window/skills):
+  `.agents/skills/` and `.cursor/skills/`, and `.claude/skills/` and `.codex/skills/` for
+  compatibility, including such folders in subfolders. The Terminal UI reads `.grok/skills/`
+  instead.
 - Agents: `.cursor/agents/`, `.claude/agents/`, and `.codex/agents/`. The fields are `name`,
   `description`, `model`, `readonly`, and `is_background`; `readonly` is the only limit, with no
   list of allowed tools.
 
-## Gemini CLI (carried over)
+## Gemini CLI
 
-Read from the v0.68.0 source and docs on 2026-11-16, and checked again on 2026-11-17.
+Read from the v0.68.0 source and docs on 2026-11-16, and checked again on 2026-11-17. For task
+M2.6, on 2026-12-06, the docs on `main` (`docs/cli/gemini-md.md`, `docs/cli/skills.md`, and
+`docs/reference/configuration.md`) were read again, when v0.72.0, of December 2, was the latest
+release. GEMINI-AGENTS is still carried over.
 
 ### GEMINI-CONTEXT
+
+Verified 2026-12-06.
 
 - The context file name is `GEMINI.md` unless `context.fileName` sets a string or a list, such as
   `["AGENTS.md", "GEMINI.md"]`.
 
 ### GEMINI-SETTINGS
 
-- Project settings are `.gemini/settings.json`. `mcpServers.<name>` takes `command`, `args`,
-  `env`, `cwd`, and other fields. Avoid `_` in server names, because tools are named
+- Project settings are `.gemini/settings.json`, in the project's root folder (Verified
+  2026-12-06). The rest of this entry is carried over: `mcpServers.<name>` takes `command`,
+  `args`, `env`, `cwd`, and other fields. Avoid `_` in server names, because tools are named
   `mcp_<alias>_<tool>`. Without `cwd`, a stdio server inherits the CLI's working folder.
 
 ### GEMINI-SKILLS and GEMINI-AGENTS
 
-- Skills: `.gemini/skills/` or `.agents/skills/`, with `.agents` winning.
+- Skills (Verified 2026-12-06): `.gemini/skills/` or its alias `.agents/skills/`, and within one
+  tier, such as the workspace, `.agents/skills/` wins.
 - Agents: `.gemini/agents/*.md`, with `name` and `description` required and `tools` optional;
   marked "a preview feature".
 
-## GitHub Copilot (carried over, Partial)
+## GitHub Copilot (Partial)
 
-Read on 2026-11-16, for Copilot CLI v1.0.112 and VS Code 1.146.0.
+Read on 2026-11-16, for Copilot CLI v1.0.112 and VS Code 1.146.0. For task M2.6, on 2026-12-06,
+the pages on instructions, skills, and agents were read again, when Copilot CLI v1.0.121, of
+December 4, was the latest release. COPILOT-MCP is still carried over.
 
 ### COPILOT-INSTR: instructions
 
-- The cloud agent and the CLI read `AGENTS.md`; in VS Code, the Copilot harness reads
-  `.github/copilot-instructions.md` or `AGENTS.md`.
+Verified 2026-12-06, at
+https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions
+and https://docs.github.com/en/copilot/reference/custom-instructions-support.
+
+- A repository's instructions are `.github/copilot-instructions.md`, files named
+  `NAME.instructions.md` in `.github/instructions/` with an `applyTo` front matter key, and
+  `AGENTS.md` anywhere in the repository, where the nearest one wins.
+- The cloud agent and the CLI read `AGENTS.md`, `CLAUDE.md`, and `GEMINI.md`; Copilot Chat in VS
+  Code reads `AGENTS.md`.
 
 ### COPILOT-SKILLS and COPILOT-AGENTS
 
-- Skills: `.github/skills/`, `.claude/skills/`, and `.agents/skills/`.
-- Agents: `.github/agents/NAME.agent.md`, with `description` required and `tools` optional
-  (omitted means every tool); VS Code also reads `.claude/agents/`.
+- Skills (Verified 2026-12-06): `.github/skills/`, `.claude/skills/`, and `.agents/skills/`.
+- Agents: `.github/agents/`, each a Markdown file named `.agent.md` or `.md` for the CLI
+  (Verified 2026-12-06). Carried over from 2026-11-16: `description` is required and `tools`
+  optional (omitted means every tool), and VS Code also reads `.claude/agents/`.
 
 ### COPILOT-MCP
 

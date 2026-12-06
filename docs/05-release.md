@@ -16,11 +16,12 @@ also generates the index that compiles them into the library, task M2.3 gave `ag
 argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` lists, task M2.4 added
 `agenticforge list`, which prints every rule and skill with its number, and
 `agenticforge show <number>`, which prints one, and named the Doctrina commit in `--version`, and
-task M2.5 built the root-confined writes that later commands use to change files in a project. In
-milestone M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and
+task M2.5 built the root-confined writes that later commands use to change files in a project,
+and task M2.6 built the plan of where each client reads rules and skills, with clients found by
+their marker files, and the edit of the block in `AGENTS.md`. In milestone M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and
 task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
-The next task is M2.6 in `docs/roadmap.md`, which plans where each client reads rules and skills,
-and writes the block in `AGENTS.md`.
+The next task is M2.7 in `docs/roadmap.md`, which adds `agenticforge add`, the number prompt, and
+the record of installed entries.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

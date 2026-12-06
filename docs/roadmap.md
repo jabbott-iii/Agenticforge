@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** milestones M1, M2, and M4 under way, with every task of M1 ticked and its exit
-criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.5, M4.1, and M4.2 are ticked:
+criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.6, M4.1, and M4.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -21,9 +21,10 @@ and function coverage on a pinned nightly toolchain and fails below its floors, 
 numbered them 1 to 38 in `catalog/numbers.txt` and generated the index that compiles them into
 the library, which a CI job checks against the register on `main`, and `agenticforge list` prints
 every rule and skill with its number, `agenticforge show <number>` prints one, and `--version`
-names the Doctrina commit. Nothing is installed in a project yet. The next task is M2.6, which
-plans where each client reads rules and skills, and writes the block in `AGENTS.md`.
-(2026-12-06)
+names the Doctrina commit, and the library finds the clients a project uses by their marker
+files, plans where each one reads rules and skills, and edits the block in `AGENTS.md` without
+changing the text around it. Nothing is installed in a project yet. The next task is M2.7, which
+adds `agenticforge add`, the number prompt, and the record of installed entries. (2026-12-06)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -630,7 +631,39 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Verify: `cargo test --workspace --locked install` (expect pass); on GitHub, the CI run passes
     on macOS and Windows
 
-- [ ] **M2.6 — clients: the standard layout for rules and skills, and the `AGENTS.md` block**
+- [x] **M2.6 — clients: the standard layout for rules and skills, and the `AGENTS.md` block**
+  - Note: on 2026-12-06, before any code, the maintainer made two choices. The generated index
+    carries each rule's `paths` front matter as `Entry::paths`, which `cargo xtask catalog` reads
+    and checks, so the block can show each rule's scope. And a project uses a client when it has
+    one of the client's marker files, recorded as
+    [ADR-0018](adr/0018-clients-detected-by-markers.md), which replaces the folders in ADR-0004:
+    Agenticforge itself creates `.claude/`, and most repositories on GitHub have `.github/`.
+  - Note: on 2026-12-06 `src/clients/` was built: `Client` with its markers, `detect`, `plan`,
+    and `block`, the text between the markers. `src/install/` gained `block.rs`, the editor
+    between the marker lines; `Change::UpdateBlock`, with its check and write; `Project::contains`;
+    and the errors `TooLarge`, `NotUtf8`, and `Markers`. Choices the spec left open, now in
+    `docs/subsystems/install.md` and `clients.md`: a shared file is read up to 1 MiB
+    (`MAX_SHARED_FILE`); a marker line counts only on a line of its own; a new block goes after a
+    blank line; and a marker counts only under its exact name, compared with the names
+    `read_dir` returns, so `claude.md` isn't `CLAUDE.md` on any file system. `Change::content`
+    went away, because the text a block edit writes depends on the file.
+  - Note: the client entries in `docs/specs.md` were read again on 2026-12-06. Claude Code
+    doesn't read `.agents/`, so its skill bridge stays. Cursor's docs now redirect to
+    docs.grok.com ("Cursor is now Grok Build"), whose Terminal UI reads `.grok/skills/`, which
+    nothing here writes; that Cursor reads `CLAUDE.md` is now UNVERIFIED. Copilot's CLI and cloud
+    agent also read `CLAUDE.md` and `GEMINI.md`.
+  - Note: the fixture projects are built in temporary folders by `TempProject` in
+    `src/clients/tests.rs`, because `TempProject` is compiled only for the library's tests;
+    `tests/fixtures/` gets its first projects in M2.7.
+  - Note: on 2026-12-06 with Rust 1.100.0 on Linux, `cargo test --workspace --locked clients`
+    passed (19 tests), and the workspace's 688 tests and the other checks in "Everyday commands"
+    passed, the MSRV check with `+1.100.1`. Clippy also passed for `aarch64-apple-darwin` and
+    `x86_64-pc-windows-msvc`. Coverage went from lines 98.88%, branches 88.62%, regions 98.31%,
+    and functions 98.48% to 98.95%, 87.86%, 98.41%, and 98.59%. Every new line and function is
+    covered. The branch total fell because the new tests' `matches!` guards add branches that
+    only a failing test takes (ADR-0017); the new regions no test reaches are a failed
+    `RelPath::fixed` on the module's own constant paths and an error while listing a folder's
+    entries. The tests haven't run on macOS or Windows yet; CI runs them after a push.
   - Note (from M2.5): add `Change::UpdateBlock` to `src/install/plan.rs` with the block editor,
     and its check and write to `check.rs` and `write.rs`. Build each path with `RelPath::fixed`,
     `RelPath::join`, and `RelPath::join_name(name, ".md")`.
@@ -665,6 +698,13 @@ reads `AGENTS.md` or Agent Skills can use them.
     `Expected::Anything`. The record stores `install::fnv1a`.
     `TempProject` is compiled only for the library's tests, so `tests/cli.rs` can't use it as it
     is; `tests/common/` needs its own copy or a `#[path]` to `src/temp_project.rs`.
+  - Note (from M2.6): `clients::detect` returns the clients a project's markers show, and
+    `--client` adds to that set, with the values of `Client::name`. `clients::plan` returns a
+    `CreateFile` for every file and one `UpdateBlock` for `AGENTS.md`; this task turns a file that
+    the record lists into a `ReplaceFile` with `Expected::Hash`. The block lists only the entries
+    passed to `plan`, so `add` passes every installed entry from the record, not only the new
+    ones, or the block forgets the earlier ones. `Project::contains` finds a file under its exact
+    name, without following a symbolic link.
   - Depends: M2.4, M2.6
   - Do: build `add`, the number syntax, the prompt, and the record of installed entries, as
     `docs/subsystems/cli.md` and `install.md`, "The record of installed entries", describe; add the

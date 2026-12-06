@@ -4,8 +4,8 @@ Where each kind of entry goes, so that any LLM coding agent can use it: a standa
 every agent can follow through `AGENTS.md`, Agent Skills, and MCP, plus bridges for the five
 clients whose own locations differ ([ADR-0004](../adr/0004-standard-conventions-for-any-llm.md),
 standard conventions for any LLM). This module turns entries into a plan of changes for
-[`install.md`](install.md) to check and apply. Nothing here is built yet: tasks M2.6, M4.6, and
-M4.7 build it.
+[`install.md`](install.md) to check and apply. Task M2.6 built it in `src/clients/` for rules,
+skills, and the `AGENTS.md` block; tasks M4.6 and M4.7 add MCP servers and agents.
 
 ## Why a standard layout plus bridges
 
@@ -21,24 +21,45 @@ them the scope.
 ## Which clients a project uses
 
 When `add` runs, a client counts as used if the project has one of its markers, or if `--client`
-names it. Markers are files a user or the client creates, never ones Agenticforge writes, so a
-first `add` doesn't switch on a bridge by itself:
+names it ([ADR-0018](../adr/0018-clients-detected-by-markers.md), clients detected by markers).
+Markers are files a user or the client creates, never ones Agenticforge writes for a project that
+doesn't use the client, so an `add` doesn't switch on a bridge by itself:
 
 | Client | `--client` | Markers |
 | --- | --- | --- |
-| Claude Code | `claude-code` | `CLAUDE.md`, `.claude/settings.json`, `.claude/settings.local.json` |
-| Codex | `codex` | `.codex/` |
+| Claude Code | `claude-code` | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.claude/settings.json`, `.claude/settings.local.json` |
+| Codex | `codex` | `.codex/`, `AGENTS.override.md` |
 | Cursor | `cursor` | `.cursor/` |
 | Gemini CLI | `gemini-cli` | `.gemini/`, `GEMINI.md` |
 | GitHub Copilot | `copilot` | `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`, `.github/skills/` |
 
+Built in M2.6 as `Client`, `Client::markers`, and `detect` in `src/clients/mod.rs`, which looks
+for each marker with `Project::contains` in `src/install/`:
+
+- A marker counts only under its exact name, in the same case, so a project is read the same way
+  on Linux, macOS, and Windows. `claude.md` isn't a marker.
+- A marker can be a file, a folder, or a symbolic link; the link counts, and isn't followed. A
+  marker inside a folder that is a symbolic link or a file doesn't count, because Agenticforge
+  never looks through a link.
+- Each marker was checked against its client's documentation on 2026-12-06 (CC-MEM, CODEX-AGENTS,
+  CODEX-CONFIG, CURSOR-SKILLS, GEMINI-CONTEXT, GEMINI-SETTINGS, COPILOT-INSTR, and COPILOT-SKILLS
+  in [`docs/specs.md`](../specs.md)).
+
 The record of installed entries keeps the set of clients, and later commands add to it, never
-remove from it (removing a client is in the backlog). The markers are to check in M2.6.
+remove from it (removing a client is in the backlog); `--client` and the record come in M2.7.
 
 ## The layout
 
-Planned. Each row names the register entries in [`docs/specs.md`](../specs.md) it relies on, which
-the task checks again before writing the code.
+Each row names the register entries in [`docs/specs.md`](../specs.md) it relies on, which the task
+checks again before writing the code. The rows for rules, skills, and the block are built, in M2.6,
+as `plan` in `src/clients/mod.rs`, except the Gemini CLI bridge for the block, which needs the JSON
+writer and comes with M4.6. `plan` takes the entries and the clients, and returns a `CreateFile`
+for each file and an `UpdateBlock` for `AGENTS.md`, last, so the block is written after the files
+it lists. It plans each entry once, in the order of the numbers, and each skill's files in the
+order of their paths, in `.agents/skills/` first, then in `.claude/skills/`. Choosing `ReplaceFile`
+for a file an earlier `add` wrote needs the record, from M2.7. On 2026-12-06 the register entries
+for rules and skills still held: Claude Code reads neither `.agents/skills/` nor anything else
+under `.agents/`, so its skill bridge stays.
 
 | Kind | Standard location | Bridges | Register | Task |
 | --- | --- | --- | --- | --- |
@@ -50,28 +71,41 @@ the task checks again before writing the code.
 
 ## The `AGENTS.md` block
 
-The block tells any agent what is installed and how to use it. A sketch; M2.6 settles the
-wording:
+The block tells any agent what is installed and how to use it. Built in M2.6 as `block` in
+`src/clients/block.rs`, for rules and skills; this is the block for the rules `rust` and
+`writing` and the skills `fix-doc-drift` and `next-task`:
 
 ```markdown
 <!-- agenticforge:begin -->
 ## Installed by Agenticforge
 
-Read every rule below before you plan, edit, or run project checks. A rule with "Applies to"
-patterns applies only when your work touches a file that matches one of them.
+Read every rule below before you plan, edit, or run project checks. Follow a rule that applies to
+every file throughout the task. Follow a rule with patterns only when your work touches a file
+that one of them matches, including files added to the task later.
 
 | Rule | File | Applies to |
 | --- | --- | --- |
+| `rust` | `.claude/rules/rust.md` | `**/*.rs`, `**/Cargo.toml` |
 | `writing` | `.claude/rules/writing.md` | every file |
-| `rust` | `.claude/rules/rust.md` | `**/*.rs`, `**/Cargo.toml`, … |
 
-Skills are in `.agents/skills/`: `next-task`, `fix-doc-drift`.
-Agents: `security-reviewer`, in `.claude/agents/security-reviewer.md`.
-MCP servers: `doctrina`, started with `agenticforge mcp doctrina`.
+Skills are in `.agents/skills/`: `fix-doc-drift`, `next-task`.
 <!-- agenticforge:end -->
 ```
 
-The "Applies to" patterns come from each rule's `paths` front matter.
+- The "Applies to" patterns are each rule's `paths` front matter, in the rule's order. The catalog
+  index carries them as `Entry::paths` ([`catalog.md`](catalog.md), "The generated index"), so
+  nothing reads front matter at run time. `cargo xtask catalog` refuses a pattern that the table
+  can't show as it is: one that is empty, starts or ends with a space, or holds a character other
+  than printable ASCII, or a backtick or `|`.
+- Rules come first, then skills, each in the order of their numbers, and each entry once. A kind
+  with nothing installed is left out, and with nothing installed at all the block says "Nothing is
+  installed."
+- The text is in English, for agents to read. It ends with `\n`, and holds no marker line.
+- Planned: a line for agents, such as "Agents: `security-reviewer`, in
+  `.claude/agents/security-reviewer.md`." (M4.7), and one for MCP servers, such as "MCP servers:
+  `doctrina`, started with `agenticforge mcp doctrina`." (M4.6).
+
+[`install.md`](install.md), "Managed blocks", says how the block is put into `AGENTS.md`.
 
 ## Rendering an agent
 
@@ -117,7 +151,7 @@ For a client Agenticforge doesn't write, `add` prints the command and its argume
 
 | Invariant | Test |
 | --- | --- |
-| 1 | end-to-end tests that compare the block with the record after `add`, `update`, and `remove` (M2.7, M3.3) |
-| 2, 3 | end-to-end tests on a fixture project for each client, and for none (M2.6, M4.7) |
+| 1 | `installs_every_catalog_entry_for_every_client` and `plans_each_file_s_text_and_the_block_of_every_entry` in `src/clients/tests.rs`, and the tests in `src/clients/block.rs` (M2.6); end-to-end tests that compare the block with the record after `add`, `update`, and `remove` (M2.7, M3.3) |
+| 2, 3 | `plans_exactly_the_layout_for_a_project_with_each_client_s_markers_and_with_none`, `detects_each_client_by_each_of_its_markers`, `detects_no_client_from_the_files_agenticforge_writes`, and `no_marker_is_a_path_that_agenticforge_writes` in `src/clients/tests.rs`, on temporary projects (M2.6); for agents, M4.7 |
 | 4 | unit tests on configuration files that hold other servers and settings, which must come back unchanged (M4.6) |
 | 5 | a review step: each task that changes the layout updates `docs/specs.md` in the same change |

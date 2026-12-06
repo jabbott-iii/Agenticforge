@@ -19,22 +19,30 @@
 //! over the target, so a reader sees the old file or the new one, never half of one. Folders are
 //! created one at a time, and each existing one is looked at again first.
 
+use std::borrow::Cow;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use super::check::{Entry, inspect};
+use super::check::{Entry, inspect, spliced};
 use super::{Action, Change, Error, RelPath};
 
 /// How many temporary names the writer tries for one file before it gives up. A name is taken
 /// only by a run that was stopped before it could clean up, or by another run at the same time.
 pub(crate) const TEMPORARY_NAMES: u32 = 16;
 
-/// Applies `change` to the project at `root`.
+/// Applies `change` to the project at `root`. A block edit reads the shared file again, so the
+/// block goes into the text the file holds now.
 pub(crate) fn write(root: &Path, change: &Change) -> Result<(), Error> {
     let path = change.path();
     let folder = make_folders(root, path)?;
-    replace(&folder, path, change.content().as_bytes())
+    let content = match change {
+        Change::CreateFile { content, .. } | Change::ReplaceFile { content, .. } => {
+            Cow::Borrowed(content.as_str())
+        }
+        Change::UpdateBlock { block, .. } => Cow::Owned(spliced(root, path, block)?),
+    };
+    replace(&folder, path, content.as_bytes())
 }
 
 /// Creates each folder of `path` that is missing, from the root down, and returns the last one.
@@ -176,6 +184,89 @@ mod tests {
             "{error:?}"
         );
         assert_eq!(project.tree(), ["a: "]);
+    }
+
+    #[test]
+    fn edits_the_block_in_the_text_the_shared_file_holds_when_it_writes() {
+        let project = TempProject::new();
+        project.write("AGENTS.md", "# Changed after the checks\n");
+        let change = Change::UpdateBlock {
+            path: path("AGENTS.md"),
+            block: "rules\n".to_owned(),
+        };
+        write(project.root(), &change).unwrap();
+        assert_eq!(
+            project.tree(),
+            [
+                "AGENTS.md: # Changed after the checks\n\n<!-- agenticforge:begin -->\nrules\n\
+              <!-- agenticforge:end -->\n"
+            ]
+        );
+    }
+
+    #[test]
+    fn refuses_a_link_or_a_folder_that_appears_at_a_shared_file() {
+        let change = Change::UpdateBlock {
+            path: path("a/AGENTS.md"),
+            block: "rules\n".to_owned(),
+        };
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("AGENTS.md", "theirs\n");
+        project.folder("a");
+        project.link_file("a/AGENTS.md", &outside.path("AGENTS.md"));
+        let error = write(project.root(), &change).unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "a/AGENTS.md"),
+            "{error:?}"
+        );
+        assert_eq!(outside.tree(), ["AGENTS.md: theirs\n"]);
+
+        let project = TempProject::new();
+        project.folder("a/AGENTS.md");
+        let error = write(project.root(), &change).unwrap_err();
+        assert!(
+            matches!(&error, Error::NotAFile(path) if path.as_str() == "a/AGENTS.md"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn refuses_misplaced_markers_that_appear_after_the_checks() {
+        let project = TempProject::new();
+        project.write("AGENTS.md", "<!-- agenticforge:begin -->\n");
+        let change = Change::UpdateBlock {
+            path: path("AGENTS.md"),
+            block: "rules\n".to_owned(),
+        };
+        let error = write(project.root(), &change).unwrap_err();
+        assert!(
+            matches!(&error, Error::Markers(path) if path.as_str() == "AGENTS.md"),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["AGENTS.md: <!-- agenticforge:begin -->\n"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_shared_file_it_can_not_look_at() {
+        let project = TempProject::new();
+        project.folder("a");
+        project.set_mode("a", 0o644);
+        let change = Change::UpdateBlock {
+            path: path("a/AGENTS.md"),
+            block: "rules\n".to_owned(),
+        };
+        let error = write(project.root(), &change).unwrap_err();
+        project.set_mode("a", 0o755);
+        assert!(
+            matches!(
+                &error,
+                Error::Io { action: Action::Inspect, path, source }
+                    if path == "a/AGENTS.md" && source.kind() == io::ErrorKind::PermissionDenied
+            ),
+            "{error:?}"
+        );
     }
 
     #[test]

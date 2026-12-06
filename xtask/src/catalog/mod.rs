@@ -66,11 +66,13 @@ enum Mode {
     Check,
 }
 
-/// What the catalog holds for an entry: its summary, and its files, each as its path in the
-/// entry and its path from the repository root.
+/// What the catalog holds for an entry: its summary; for a rule, the patterns of its `paths`
+/// front matter; and its files, each as its path in the entry and its path from the repository
+/// root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Found {
     summary: String,
+    paths: Vec<String>,
     files: Vec<(String, String)>,
 }
 
@@ -92,11 +94,13 @@ pub(crate) enum Error {
     Missing(String),
     /// `SOURCE` isn't Doctrina's URL and a commit hash on one line.
     Source,
-    /// A skill's front matter is outside the subset that [`front_matter`] reads.
+    /// A rule's or a skill's front matter is outside the subset that [`front_matter`] reads.
     FrontMatter {
         file: String,
         source: front_matter::Error,
     },
+    /// A rule's `paths` front matter isn't a list of patterns that the `AGENTS.md` block can show.
+    Paths { file: String, problem: PathsProblem },
     /// An entry has no summary.
     Summary { kind: Kind, name: String },
     /// A register isn't one that [`Register::parse`] reads.
@@ -140,6 +144,19 @@ impl fmt::Display for Error {
             Error::FrontMatter { file, .. } => {
                 write!(f, "couldn't read the front matter of {file}")
             }
+            Error::Paths { file, problem } => match problem {
+                PathsProblem::NotAList => write!(
+                    f,
+                    "the `paths` front matter of {file} isn't a list; write each glob pattern as \
+                     an item of its own"
+                ),
+                PathsProblem::Pattern(pattern) => write!(
+                    f,
+                    "the `AGENTS.md` block can't show the `paths` pattern {pattern:?} in {file}: \
+                     a pattern holds printable ASCII other than a backtick and `|`, and doesn't \
+                     start or end with a space"
+                ),
+            },
             Error::Summary { kind, name } => write!(
                 f,
                 "{kind} {name} has no summary: a rule needs text after the colon of its bullet in \
@@ -178,6 +195,7 @@ impl std::error::Error for Error {
             | Error::NotUtf8(_)
             | Error::Missing(_)
             | Error::Source
+            | Error::Paths { .. }
             | Error::Summary { .. }
             | Error::Register { .. }
             | Error::Rename(_) => None,
@@ -490,14 +508,23 @@ fn catalog_of(texts: &BTreeMap<String, String>) -> Result<(String, Catalog), Err
                     .get(name)
                     .cloned()
                     .unwrap_or_else(|| summary::first_sentence(&summary::first_paragraph(text)));
+                let paths = rule_paths(&source, text)?;
                 let files = vec![((*file).to_owned(), source)];
-                catalog.insert((Kind::Rule, name.to_owned()), Found { summary, files });
+                catalog.insert(
+                    (Kind::Rule, name.to_owned()),
+                    Found {
+                        summary,
+                        paths,
+                        files,
+                    },
+                );
             }
             ["skills", skill, inner] => {
                 let found = catalog
                     .entry((Kind::Skill, (*skill).to_owned()))
                     .or_insert_with(|| Found {
                         summary: String::new(),
+                        paths: Vec::new(),
                         files: Vec::new(),
                     });
                 if *inner == "SKILL.md" {
@@ -532,13 +559,65 @@ fn parse_source(text: &str) -> Result<String, Error> {
         .ok_or(Error::Source)
 }
 
+/// Returns the patterns of the `paths` front matter of `text`, the rule at `file`, in the order
+/// the rule gives them, or none when it has no `paths`.
+///
+/// The `AGENTS.md` block shows each pattern in a code span in a Markdown table, so a pattern must
+/// be printable ASCII with no backtick or `|`, and can't start or end with a space. Claude Code
+/// also reads `paths` as one string of patterns separated by commas, which Doctrina doesn't use,
+/// so a string is refused.
+fn rule_paths(file: &str, text: &str) -> Result<Vec<String>, Error> {
+    let refuse = |problem| Error::Paths {
+        file: file.to_owned(),
+        problem,
+    };
+    let parsed = parse_front_matter(file, text)?;
+    let patterns = match parsed.as_ref().and_then(|parsed| parsed.get("paths")) {
+        None => return Ok(Vec::new()),
+        Some(Value::List(patterns)) => patterns,
+        Some(Value::Text(_) | Value::Map(_)) => return Err(refuse(PathsProblem::NotAList)),
+    };
+    match patterns.iter().find(|pattern| !shows_in_the_block(pattern)) {
+        Some(pattern) => Err(refuse(PathsProblem::Pattern(pattern.clone()))),
+        None => Ok(patterns.clone()),
+    }
+}
+
+/// Whether `pattern` can be shown in a code span in a Markdown table cell as it is: it isn't
+/// empty; it holds only printable ASCII other than a backtick, which would end the span, and
+/// `|`, which would end the cell; and it doesn't start or end with a space, which a code span
+/// can drop.
+fn shows_in_the_block(pattern: &str) -> bool {
+    !pattern.is_empty()
+        && !pattern.starts_with(' ')
+        && !pattern.ends_with(' ')
+        && pattern
+            .bytes()
+            .all(|byte| matches!(byte, b' '..=b'~') && !matches!(byte, b'`' | b'|'))
+}
+
+/// Why a rule's `paths` front matter was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PathsProblem {
+    /// `paths` is a string or a map, not a list.
+    NotAList,
+    /// This pattern is empty, starts or ends with a space, or holds a character that the
+    /// `AGENTS.md` block can't show.
+    Pattern(String),
+}
+
+/// Reads the front matter of `text`, the file at `file`.
+fn parse_front_matter(file: &str, text: &str) -> Result<Option<front_matter::FrontMatter>, Error> {
+    front_matter::parse(text).map_err(|source| Error::FrontMatter {
+        file: file.to_owned(),
+        source,
+    })
+}
+
 /// Returns the first sentence of the `description` in the front matter of `text`, the skill's
 /// `SKILL.md` at `file`, or nothing when it has none.
 fn skill_summary(file: &str, text: &str) -> Result<String, Error> {
-    let parsed = front_matter::parse(text).map_err(|source| Error::FrontMatter {
-        file: file.to_owned(),
-        source,
-    })?;
+    let parsed = parse_front_matter(file, text)?;
     Ok(
         match parsed.as_ref().and_then(|parsed| parsed.get("description")) {
             Some(Value::Text(description)) => summary::first_sentence(description),
@@ -795,6 +874,7 @@ pub static ENTRIES: &[Entry] = &[
         kind: Kind::Rule,
         name: \"rust\",
         summary: \"These rules cover Rust\",
+        paths: &[\"**/*.rs\"],
         files: &[File {
             path: \"rust.md\",
             text: include_str!(\"../../catalog/doctrina/rules/rust.md\"),
@@ -805,6 +885,7 @@ pub static ENTRIES: &[Entry] = &[
         kind: Kind::Rule,
         name: \"writing\",
         summary: \"how to write\",
+        paths: &[],
         files: &[File {
             path: \"writing.md\",
             text: include_str!(\"../../catalog/doctrina/rules/writing.md\"),
@@ -815,6 +896,7 @@ pub static ENTRIES: &[Entry] = &[
         kind: Kind::Skill,
         name: \"next-task\",
         summary: \"Work the next task\",
+        paths: &[],
         files: &[
             File {
                 path: \"SKILL.md\",
@@ -1085,6 +1167,7 @@ pub static RETIRED: &[Retired] = &[];
         kind: Kind::Rule,
         name: \"writing\",
         summary: \"how to write\",
+        paths: &[],
         files: &[File {
             path: \"writing.md\",
             text: include_str!(\"../../catalog/doctrina/rules/writing.md\"),
@@ -1301,6 +1384,94 @@ pub static RETIRED: &[Retired] = &[];
     }
 
     #[test]
+    fn refuses_a_rule_s_front_matter_it_cannot_read() {
+        let fixture = Fixture::new("rule-front-matter");
+        fixture.write("catalog/doctrina/rules/rust.md", "---\npaths:\n");
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::FrontMatter {
+                file: "catalog/doctrina/rules/rust.md".to_owned(),
+                source: front_matter::Error {
+                    line: 1,
+                    problem: front_matter::Problem::Unclosed,
+                },
+            }
+        );
+    }
+
+    #[test]
+    fn reads_a_rule_s_paths_in_their_order_and_none_without_them() {
+        let read = |text: &str| rule_paths("rules/a.md", text).unwrap();
+        assert_eq!(read("# A\n"), Vec::<String>::new());
+        assert_eq!(read("---\nname: a\n---\n# A\n"), Vec::<String>::new());
+        assert_eq!(
+            read("---\npaths:\n  - \"src/**\"\n  - \"*.md\"\n  - \"a b/~!\"\n---\n"),
+            ["src/**", "*.md", "a b/~!"]
+        );
+        assert_eq!(read("---\npaths: [\"z\", \"a\"]\n---\n"), ["z", "a"]);
+    }
+
+    #[test]
+    fn refuses_paths_that_are_not_a_list() {
+        for text in [
+            "---\npaths: \"**/*.rs, **/*.toml\"\n---\n",
+            "---\npaths:\n  rust: \"**/*.rs\"\n---\n",
+        ] {
+            assert_eq!(
+                rule_paths("rules/a.md", text).unwrap_err(),
+                Error::Paths {
+                    file: "rules/a.md".to_owned(),
+                    problem: PathsProblem::NotAList,
+                },
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_the_first_pattern_the_block_cannot_show() {
+        // Each pattern as YAML text in double quotes, then as the reader decodes it.
+        for (yaml, pattern) in [
+            ("", ""),
+            (" a", " a"),
+            ("a ", "a "),
+            ("a`b", "a`b"),
+            ("a|b", "a|b"),
+            ("caf\u{e9}", "caf\u{e9}"),
+            ("a\\tb", "a\tb"),
+            ("a\\nb", "a\nb"),
+            ("a\u{7f}", "a\u{7f}"),
+        ] {
+            let text = format!("---\npaths:\n  - \"**/*.rs\"\n  - \"{yaml}\"\n  - \"|\"\n---\n");
+            assert_eq!(
+                rule_paths("rules/a.md", &text).unwrap_err(),
+                Error::Paths {
+                    file: "rules/a.md".to_owned(),
+                    problem: PathsProblem::Pattern(pattern.to_owned()),
+                },
+                "{yaml:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_catalog_refuses_a_rule_whose_paths_the_block_cannot_show() {
+        let fixture = Fixture::new("bad-paths");
+        fixture.write(
+            "catalog/doctrina/rules/rust.md",
+            "---\npaths:\n  - \"`*.rs`\"\n---\n\n# Rust\n\nRust.\n",
+        );
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::Paths {
+                file: "catalog/doctrina/rules/rust.md".to_owned(),
+                problem: PathsProblem::Pattern("`*.rs`".to_owned()),
+            }
+        );
+        assert!(!fixture.root().join(NUMBERS).exists(), "nothing written");
+    }
+
+    #[test]
     fn refuses_a_copy_that_is_a_file() {
         let fixture = Fixture::new("copy-file");
         fs::remove_dir_all(fixture.root().join(COPY)).unwrap();
@@ -1474,6 +1645,35 @@ pub static RETIRED: &[Retired] = &[];
                 },
                 "couldn't write src/catalog/index.rs",
                 true,
+            ),
+        ];
+        for (error, message, has_source) in cases {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(std::error::Error::source(&error).is_some(), has_source);
+        }
+    }
+
+    #[test]
+    fn describes_each_problem_with_a_rule_s_paths() {
+        let cases = [
+            (
+                Error::Paths {
+                    file: "catalog/doctrina/rules/rust.md".to_owned(),
+                    problem: PathsProblem::NotAList,
+                },
+                "the `paths` front matter of catalog/doctrina/rules/rust.md isn't a list; write \
+                 each glob pattern as an item of its own",
+                false,
+            ),
+            (
+                Error::Paths {
+                    file: "catalog/doctrina/rules/rust.md".to_owned(),
+                    problem: PathsProblem::Pattern("a|b".to_owned()),
+                },
+                "the `AGENTS.md` block can't show the `paths` pattern \"a|b\" in \
+                 catalog/doctrina/rules/rust.md: a pattern holds printable ASCII other than a \
+                 backtick and `|`, and doesn't start or end with a space",
+                false,
             ),
         ];
         for (error, message, has_source) in cases {

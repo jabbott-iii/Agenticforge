@@ -73,6 +73,11 @@ pub struct Entry {
     pub name: &'static str,
     /// One sentence on one line that says what the entry is for.
     pub summary: &'static str,
+    /// The glob patterns of a rule's `paths` front matter, in the order the rule gives them: the
+    /// rule applies only to work on a file that one of them matches. Empty for a rule without
+    /// `paths`, which applies to every file, and for a skill. Each pattern is printable ASCII
+    /// with no backtick or `|`, which `cargo xtask catalog` checks.
+    pub paths: &'static [&'static str],
     /// The entry's files, in the order of their paths.
     pub files: &'static [File],
 }
@@ -184,6 +189,7 @@ mod tests {
             kind: Kind::Rule,
             name: "rust",
             summary: "Rust",
+            paths: &[],
             files: &[],
         },
         Entry {
@@ -191,6 +197,7 @@ mod tests {
             kind: Kind::Skill,
             name: "next-task",
             summary: "Next",
+            paths: &[],
             files: &[],
         },
     ];
@@ -268,6 +275,7 @@ mod tests {
             kind: Kind::Skill,
             name: "next-task",
             summary: "Next",
+            paths: &[],
             files: FILES,
         };
         assert_eq!(skill.main_file(), Some(&FILES[1]));

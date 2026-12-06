@@ -30,17 +30,17 @@
 //!
 //! # The parts
 //!
-//! The table lists the library's modules, each with the roadmap task that adds it. [`catalog`],
-//! [`cli`], [`formats`], [`install`], and [`mcp`] exist so far; `clients` is planned. A module may
-//! use only the modules in its "May use" column, as "[Layers]" in the architecture explains.
+//! The table lists the library's modules, each with the roadmap tasks that build it. All six
+//! exist, and the tasks after the first in each row add to them. A module may use only the
+//! modules in its "May use" column, as "[Layers]" in the architecture explains.
 //!
 //! | Module | What it does, or will do | May use | Task |
 //! | --- | --- | --- | --- |
 //! | [`formats`] | Reads and writes JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), within its own size and depth limits; it will also read the YAML front matter subset and the sections of a Markdown rule | no other module | M1.9, M4.1 |
-//! | [`catalog`] | Holds the entry types and the index that `cargo xtask catalog` generates: each of Doctrina's rules and skills under its number, with its summary and its files compiled in, and each retired number; [`catalog::find`] turns a number into its entry. Agents and MCP servers join it in M4.3 | `formats` | M2.2, M4.3 |
+//! | [`catalog`] | Holds the entry types and the index that `cargo xtask catalog` generates: each of Doctrina's rules and skills under its number, with its summary, a rule's `paths` patterns, and its files compiled in, and each retired number; [`catalog::find`] turns a number into its entry. Agents and MCP servers join it in M4.3 | `formats` | M2.2, M4.3 |
 //! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry; no server is built in yet | `formats` | M4.2 |
-//! | [`install`] | Checks paths and plans against the project, and writes files inside the project root only; it will also keep the managed blocks and the record of installed entries | `formats` | M2.5, M3.1 |
-//! | `clients` | Plan where each kind of entry goes for each client | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
+//! | [`install`] | Checks paths and plans against the project, writes files inside the project root only, and edits the managed block in a shared file such as `AGENTS.md`; it will also keep the record of installed entries | `formats` | M2.5, M2.6, M3.1 |
+//! | [`clients`] | Finds the clients a project uses by their marker files ([ADR-0018]), and plans where rules and skills go and the text of the `AGENTS.md` block; it will also plan agents and MCP servers | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
 //! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, and runs `agenticforge list`, `show`, and `mcp`; it will also read the prompt and run the other commands | every module above | M2.3, M2.4, M4.2 |
 //!
 //! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` will be
@@ -80,9 +80,11 @@
 //! [Layers]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/01-architecture.md#layers
 //! [ADR-0013]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0013-no-unsafe-code.md
 //! [ADR-0016]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0016-cargobay-codec-for-json-and-toml.md
+//! [ADR-0018]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md
 
 pub mod catalog;
 pub mod cli;
+pub mod clients;
 pub mod formats;
 pub mod install;
 pub mod mcp;

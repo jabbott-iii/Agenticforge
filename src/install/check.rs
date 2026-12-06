@@ -20,11 +20,16 @@
 //! root itself, and the folders above it, aren't checked: the user chose to run there.
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read};
 use std::path::Path;
 
+use super::block::{self, Misplaced};
 use super::hash::Fnv1a;
 use super::{Action, Change, Error, Expected, Plan, RelPath};
+
+/// The largest shared file, such as `AGENTS.md`, whose block Agenticforge edits: 1 MiB. The
+/// file is read whole to find the block, so a larger one is refused before it is read.
+pub(crate) const MAX_SHARED_FILE: u64 = 1024 * 1024;
 
 /// What is at a path, looked at without following a symbolic link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,7 +96,75 @@ fn check_change(root: &Path, change: &Change) -> Result<(), Error> {
                 }
             }
         },
+        Change::UpdateBlock { path, block } => {
+            walk(root, path)?;
+            spliced(root, path, block).map(drop)
+        }
     }
+}
+
+/// Returns the text of the shared file at `path` with `block` put in it, as
+/// [`block::splice`] does, reading the file again first.
+///
+/// The checks call it after walking `path`, and the writer after making its folders, so only the
+/// last part is looked at here: a symbolic link or a folder there appeared after the walk.
+pub(crate) fn spliced(root: &Path, path: &RelPath, block: &str) -> Result<String, Error> {
+    let text = read_shared(root, path)?;
+    block::splice(text.as_deref(), block).map_err(|Misplaced| Error::Markers(path.clone()))
+}
+
+/// Reads the shared file at `path` as text, or returns `None` when nothing is there.
+fn read_shared(root: &Path, path: &RelPath) -> Result<Option<String>, Error> {
+    let full = path.to_path(root);
+    match inspect(&full).map_err(|source| Error::io(Action::Inspect, path.as_str(), source))? {
+        Entry::Missing => return Ok(None),
+        Entry::File => {}
+        Entry::SymbolicLink => return Err(Error::SymbolicLink(path.clone())),
+        Entry::Folder | Entry::Other => return Err(Error::NotAFile(path.clone())),
+    }
+    let mut bytes = Vec::new();
+    File::open(&full)
+        .and_then(|file| file.take(MAX_SHARED_FILE + 1).read_to_end(&mut bytes))
+        .map_err(|source| Error::io(Action::ReadFile, path.as_str(), source))?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_SHARED_FILE {
+        return Err(Error::TooLarge(path.clone()));
+    }
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| Error::NotUtf8(path.clone()))
+}
+
+/// Whether the project at `root` has an entry at `path` under its exact name: a file, a folder,
+/// or a symbolic link, which isn't followed. Each folder on the way must be a folder under its
+/// exact name too; a symbolic link or a file there means the entry isn't counted.
+pub(crate) fn contains(root: &Path, path: &RelPath) -> Result<bool, Error> {
+    let mut folder = root.to_path_buf();
+    let mut folder_shown = ".".to_owned();
+    for part in path.folders() {
+        if !has_name(&folder, part.file_name(), &folder_shown)? {
+            return Ok(false);
+        }
+        let current = part.to_path(root);
+        let entry = inspect(&current)
+            .map_err(|source| Error::io(Action::Inspect, part.as_str(), source))?;
+        if entry != Entry::Folder {
+            return Ok(false);
+        }
+        folder = current;
+        folder_shown = part.to_string();
+    }
+    has_name(&folder, path.file_name(), &folder_shown)
+}
+
+/// Whether `folder`, which errors name `shown`, has an entry named exactly `name`.
+fn has_name(folder: &Path, name: &str, shown: &str) -> Result<bool, Error> {
+    let read_error = |source| Error::io(Action::ReadFolder, shown, source);
+    for entry in fs::read_dir(folder).map_err(read_error)? {
+        if entry.map_err(read_error)?.file_name() == name {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// What a planned path leads to, once every part of it passed the checks.

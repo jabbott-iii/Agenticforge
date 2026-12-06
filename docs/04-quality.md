@@ -10,7 +10,7 @@ checklists. Each names the task that adds it.
 | Layer | Where | What it covers | Task |
 | --- | --- | --- | --- |
 | Unit | `#[cfg(test)] mod tests` beside the code | One function or type, including every error it returns | from M1.3 |
-| Integration | `tests/*.rs` | The library's modules working together, on fixture projects in `tests/fixtures/` | from M2.6 |
+| Integration | `tests/*.rs` | The library's modules working together, on fixture projects in `tests/fixtures/` | from M2.7 |
 | End to end | `tests/cli.rs` | The built binary, run with real arguments in a temporary project: every command, its output, its exit code, and the files it writes | from M2.3; temporary projects from M2.7 |
 | Hostile input | beside the code that reads the input | Symbolic links, `..`, oversized and malformed files, deep nesting, and text that isn't UTF-8 | M2.5, M4.1, M4.2 |
 | Property | beside the parsers | `read(write(x)) == x` and similar laws, on values from a seeded generator | M4.1 |

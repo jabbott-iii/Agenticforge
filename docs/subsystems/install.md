@@ -5,7 +5,8 @@ project root, planning each change, writing files safely, managing its blocks in
 recording what it installed, and merging updated rules with the values a user filled in. A
 project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-root.md)), and
 this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
-writer in `src/install/`; tasks M2.6, M2.7, M3.1, and M3.3 build the rest.
+writer in `src/install/`, and task M2.6 the managed block and the look for a client's markers;
+tasks M2.7, M3.1, and M3.3 build the rest.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -40,15 +41,15 @@ Built in M2.5 as `RelPath` in `src/install/path.rs`, which settled these details
 
 ## Plans
 
-Built in M2.5 in `src/install/plan.rs`, with the first two kinds of change. Each of the others
-joins with the task that builds what it needs:
+Built in M2.5 in `src/install/plan.rs`, with the first two kinds of change, and `UpdateBlock` in
+M2.6. Each of the others joins with the task that builds what it needs:
 
 ```rust
 #[non_exhaustive]
 pub enum Change {
     CreateFile { path: RelPath, content: String },
     ReplaceFile { path: RelPath, content: String, expected: Expected },
-    // Planned: UpdateBlock { path: RelPath, block: String }, the managed block in AGENTS.md (M2.6)
+    UpdateBlock { path: RelPath, block: String }, // the managed block in AGENTS.md (M2.6)
     // Planned: EditConfig { path: RelPath, edit: ConfigEdit }, an MCP server entry (M4.6)
     // Planned: RemoveFile { path: RelPath, expected: u64 } (M3.3)
 }
@@ -93,6 +94,8 @@ refuses the whole plan with its own `Error` variant:
 4. `CreateFile` finds nothing at its path (`Exists`). `ReplaceFile` finds a file (`Missing`), and
    for `Expected::Hash`, one whose bytes still have that hash (`Changed`). The file is hashed as it
    is read, so a large one isn't held in memory.
+5. `UpdateBlock` finds nothing at its path, or a file that is at most 1 MiB (`TooLarge`), is UTF-8
+   text (`NotUtf8`), and has its markers in place (`Markers`), as "Managed blocks" describes.
 
 The root itself and the folders above it aren't checked: the user chose to run there, and on
 macOS the system's temporary folder is itself reached through a symbolic link. A folder or file
@@ -134,6 +137,37 @@ Agenticforge owns one block in `AGENTS.md`, between two lines it writes:
 Text outside the markers is never changed. If `AGENTS.md` doesn't exist, it is created with the
 block alone. If the markers are unbalanced or appear twice, the plan is refused. The block's
 contents are in [`clients.md`](clients.md).
+
+Built in M2.6 as `Change::UpdateBlock` and `splice` in `src/install/block.rs`, which settled these
+details:
+
+- A marker is a whole line that holds only the marker, followed by `\n`, `\r\n`, or the end of
+  the file. So a project checked out with Windows line endings keeps its block, and a marker
+  quoted inside other text on its line isn't one. A marker line inside a fenced code block still
+  counts, so a file that shows the markers in an example is refused.
+- The plan is refused with `Error::Markers` when the end marker comes first, only one of the two
+  is there, or either is there twice.
+- The block replaces everything from the start of the begin line to the end of the end line,
+  line break included. The new block is the begin line, the block's text, and the end line, each
+  ending with `\n`.
+- A file without markers gets the block at its end, after a blank line: nothing is added before it
+  when the file is empty or already ends with a blank line, `\n` when it ends with a line break,
+  and `\n\n` when it doesn't. The file's own bytes stay as they are, ahead of the block.
+- The file is read whole, so one over 1 MiB, `MAX_SHARED_FILE` in `src/install/check.rs`, is
+  refused with `Error::TooLarge` after reading at most one byte more than that; at 1 MiB it is
+  edited. A file that isn't UTF-8
+  is refused with `Error::NotUtf8`.
+- The checks read the file to find its markers, and the writer reads it again and puts the block
+  into the text it holds then. A symbolic link or a folder that appears at the path after the
+  checks is refused, as for any other write.
+
+## Looking for a client's markers
+
+`Project::contains(path)` tells `clients` whether a project has a client's marker, without writing
+anything (M2.6). It lists each folder on the way and compares names exactly, in the same case, so
+the answer is the same on every operating system. It counts a file, a folder, or a symbolic link
+at the path, and never looks through a link: a marker inside a folder that is a symbolic link or a
+file doesn't count. A folder that can't be listed stops it with `Error::Io`.
 
 ## The record of installed entries
 
@@ -198,7 +232,7 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 | --- | --- |
 | 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs` |
 | 3 | end-to-end tests with an existing user file, with and without `--force` (M2.7) |
-| 4 | unit tests of the block edit on files with text before, after, and between, and with unbalanced markers (M2.6) |
+| 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
 | 5 | unit tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1) |
 | 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
 | 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3) |

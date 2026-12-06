@@ -188,14 +188,30 @@ from what the command would write. The index holds:
 - `DOCTRINA_COMMIT`, the commit that `catalog/doctrina/SOURCE` records;
 - `DOCTRINA_LICENSE`, Doctrina's `LICENSE`, which covers every rule and skill;
 - `ENTRIES`, every entry in the order of their numbers, with its files in the order of their
-  paths;
+  paths, and for a rule the glob patterns of its `paths` front matter, in the rule's order, as
+  `Entry::paths` (task M2.6);
 - and `RETIRED`, every retired number, with the kind and name of the entry it belonged to.
+
+**A rule's `paths` are read when the index is written** (the maintainer's choice on 2026-12-06,
+in task M2.6), so the `AGENTS.md` block can name the files each rule applies to without reading
+front matter at run time ([`clients.md`](clients.md), "The `AGENTS.md` block"). `cargo xtask
+catalog` reads each rule's front matter with `xtask/src/front_matter.rs`. A rule without `paths`
+gets none, and applies to every file. The command refuses, with `Error::Paths`, a `paths` that
+isn't a list, and a pattern that the block's table can't show as it is: one that is empty, starts
+or ends with a space, or holds a character other than printable ASCII, or a backtick or `|`.
+Claude Code also takes `paths` as one string of patterns separated by commas (CC-MEM in
+[`docs/specs.md`](../specs.md)), which Doctrina doesn't use. At `1f21b08`, 20 of the 25 rules
+have `paths`.
 
 The index embeds every file with `include_str!`, by its path from `src/catalog/`, such as
 `../../catalog/doctrina/rules/rust.md`. So the binary carries the text, and a missing file fails
 the build. The command writes the index in the layout that rustfmt gives it, so
 `cargo fmt --all --check` passes without `xtask` running rustfmt, which the dated nightly of
-`cargo xtask coverage` doesn't install.
+`cargo xtask coverage` doesn't install. A rule's `paths` take one of rustfmt 1.11's three layouts
+for an array of strings: one line, when the array has one item or its items joined by `, ` fit in
+60 columns (`array_width`), and the line fits in 100; otherwise several to a line, when every item
+is at most 10 columns with its quotes (`short_array_element_width_threshold`); and otherwise one
+to a line. Each layout was checked against rustfmt 1.11.0's own output on 2026-12-06.
 
 **A sync keeps the index in step** (the maintainer's choice on 2026-12-06). The library embeds
 each file that the index names, and `xtask` is built on the library, so a sync that removed one
@@ -239,3 +255,4 @@ before it writes anything. It never changes the register. After the sync,
 | the copy's writes | `replaces_a_symbolic_link_inside_the_copy_without_following_it`, `refuses_a_catalog_folder_that_is_a_symbolic_link`, `refuses_a_copy_that_is_a_file`, and `refuses_a_checkout_with_uncommitted_changes_in_what_it_copies` |
 | 7 | `refreshes_the_index_for_a_new_copy_without_numbering_anything` in `xtask/src/catalog/`; `rewrites_the_index_for_the_new_copy_with_the_register_as_it_is` and `a_register_it_cannot_read_stops_the_sync_before_it_writes` in `xtask/src/sync_doctrina/` |
 | summaries | the tests in `summary.rs`, on fixture READMEs, rules, and skills, and `needs_a_summary_for_every_entry` |
+| rules' `paths` | in `xtask/src/catalog/`, `reads_a_rule_s_paths_in_their_order_and_none_without_them`, `refuses_paths_that_are_not_a_list`, `refuses_the_first_pattern_the_block_cannot_show`, and `the_catalog_refuses_a_rule_whose_paths_the_block_cannot_show`; in `index.rs`, a test for each layout of an array of strings (M2.6) |

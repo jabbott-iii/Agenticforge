@@ -1,7 +1,9 @@
 # ADR-0004 — Standard conventions, so any LLM coding agent can use what Agenticforge installs
 
 - **Status:** Accepted (the user asked on 2026-12-03 that Agenticforge work with any LLM through
-  standard conventions, and approved this layout in the blueprint the same day)
+  standard conventions, and approved this layout in the blueprint the same day). Which clients a
+  project uses is decided by markers instead of folders, from
+  [ADR-0018](0018-clients-detected-by-markers.md).
 - **Date:** 2026-12-03
 
 ## Context

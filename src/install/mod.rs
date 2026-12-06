@@ -22,6 +22,10 @@
 //! rename. `docs/subsystems/install.md` is the design, and ADR-0010 the decision that writes stay
 //! inside the project root.
 //!
+//! Most changes create or replace a whole file. A file that the user shares with Agenticforge,
+//! such as `AGENTS.md`, gets a [`Change::UpdateBlock`] instead: Agenticforge owns only the lines
+//! between its two marker lines, and every byte outside them stays as it was.
+//!
 //! # Example
 //!
 //! ```no_run
@@ -47,6 +51,7 @@
 //! project. Closing the gap needs a safe way to open a file relative to a folder, which Rust's
 //! standard library doesn't have ("The remaining race" in the design).
 
+mod block;
 mod check;
 mod hash;
 mod path;
@@ -93,7 +98,8 @@ impl Project {
     /// Returns the first reason to refuse the plan: [`Error::Overlap`] for two changes to one
     /// path, then for each change in order [`Error::CaseClash`], [`Error::SymbolicLink`],
     /// [`Error::NotAFolder`], [`Error::NotAFile`], [`Error::Exists`], [`Error::Missing`], or
-    /// [`Error::Changed`]. Returns [`Error::Io`] when a folder or a file can't be read.
+    /// [`Error::Changed`], and for a block edit [`Error::TooLarge`], [`Error::NotUtf8`], or
+    /// [`Error::Markers`]. Returns [`Error::Io`] when a folder or a file can't be read.
     pub fn check(&self, plan: &Plan) -> Result<(), Error> {
         check::check(&self.root, plan)
     }
@@ -115,6 +121,19 @@ impl Project {
         plan.changes
             .iter()
             .try_for_each(|change| write::write(&self.root, change))
+    }
+
+    /// Whether the project has an entry at `path` under its exact name, in the same case: a
+    /// file, a folder, or a symbolic link, which isn't followed. Each folder on the way must be a
+    /// folder under its exact name too; when one is a symbolic link or a file, the entry doesn't
+    /// count. Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Io`] when a folder on the way can't be listed, or an entry in it can't be
+    /// looked at.
+    pub fn contains(&self, path: &RelPath) -> Result<bool, Error> {
+        check::contains(&self.root, path)
     }
 }
 
@@ -147,6 +166,14 @@ pub enum Error {
     Missing(RelPath),
     /// The file the plan replaces doesn't hold what Agenticforge wrote anymore.
     Changed(RelPath),
+    /// The shared file whose block the plan edits is larger than 1 MiB, the most Agenticforge
+    /// reads to find the block.
+    TooLarge(RelPath),
+    /// The shared file whose block the plan edits isn't UTF-8 text.
+    NotUtf8(RelPath),
+    /// The shared file whose block the plan edits has its marker lines out of order, only one of
+    /// them, or either one more than once, so Agenticforge can't tell which lines are its own.
+    Markers(RelPath),
     /// Two changes in the plan write the same path, or one writes a file where the other needs a
     /// folder, compared without regard to case.
     Overlap(RelPath, RelPath),
@@ -190,6 +217,22 @@ impl fmt::Display for Error {
             Self::Exists(path) => write!(f, "\"{path}\" already exists"),
             Self::Missing(path) => write!(f, "\"{path}\" doesn't exist anymore"),
             Self::Changed(path) => write!(f, "\"{path}\" changed since Agenticforge wrote it"),
+            Self::TooLarge(path) => write!(
+                f,
+                "\"{path}\" is larger than {} bytes, the most Agenticforge reads to edit its block",
+                check::MAX_SHARED_FILE
+            ),
+            Self::NotUtf8(path) => write!(
+                f,
+                "\"{path}\" isn't UTF-8 text, so Agenticforge can't edit its block"
+            ),
+            Self::Markers(path) => write!(
+                f,
+                "\"{path}\" has the lines `{}` and `{}` out of order, or more than once; keep \
+                 one of each, in that order, or neither",
+                block::BEGIN,
+                block::END
+            ),
             Self::Overlap(first, second) => write!(
                 f,
                 "the plan writes both \"{first}\" and \"{second}\", which can't both be written"
@@ -216,6 +259,9 @@ impl std::error::Error for Error {
             | Self::Exists(_)
             | Self::Missing(_)
             | Self::Changed(_)
+            | Self::TooLarge(_)
+            | Self::NotUtf8(_)
+            | Self::Markers(_)
             | Self::Overlap(..)
             | Self::TemporaryNamesTaken(_) => None,
         }
@@ -259,6 +305,7 @@ impl fmt::Display for Action {
 #[cfg(test)]
 mod tests {
     use std::error::Error as _;
+    use std::fs;
 
     use super::*;
     use crate::temp_project::TempProject;
@@ -281,6 +328,16 @@ mod tests {
             expected,
         }
     }
+
+    fn update_block(text: &'static str, block: &str) -> Change {
+        Change::UpdateBlock {
+            path: path(text),
+            block: block.to_owned(),
+        }
+    }
+
+    /// The block `rules` between its markers, as an [`Change::UpdateBlock`] writes it.
+    const BLOCK: &str = "<!-- agenticforge:begin -->\nrules\n<!-- agenticforge:end -->\n";
 
     /// A plan whose first change is fine, so a refusal shows that nothing at all was written.
     fn plan_after_a_good_change(change: Change) -> Plan {
@@ -675,6 +732,238 @@ mod tests {
     }
 
     #[test]
+    fn install_creates_a_shared_file_with_the_block_alone() {
+        let project = TempProject::new();
+        let plan = Plan {
+            changes: vec![
+                create(".claude/rules/rust.md", "rule\n"),
+                update_block("AGENTS.md", "rules\n"),
+            ],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            project.tree(),
+            [
+                ".claude/".to_owned(),
+                ".claude/rules/".to_owned(),
+                ".claude/rules/rust.md: rule\n".to_owned(),
+                format!("AGENTS.md: {BLOCK}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn install_adds_the_block_after_the_user_s_text() {
+        let project = TempProject::new();
+        project.write("docs/AGENTS.md", "# Docs\n\nThe user's own.");
+        let plan = Plan {
+            changes: vec![update_block("docs/AGENTS.md", "rules\n")],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            fs::read_to_string(project.path("docs/AGENTS.md")).unwrap(),
+            format!("# Docs\n\nThe user's own.\n\n{BLOCK}")
+        );
+    }
+
+    #[test]
+    fn install_replaces_the_block_and_keeps_every_byte_outside_it() {
+        let project = TempProject::new();
+        let before = "# Project\r\n\r\nCaf\u{e9}.\r\n";
+        let after = "\r\n## Notes\r\n\r\nKeep this.";
+        let old = "<!-- agenticforge:begin -->\r\nold\r\n<!-- agenticforge:end -->\r\n";
+        project.write("AGENTS.md", &format!("{before}{old}{after}"));
+        let plan = Plan {
+            changes: vec![update_block("AGENTS.md", "rules\n")],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            fs::read(project.path("AGENTS.md")).unwrap(),
+            format!("{before}{BLOCK}{after}").into_bytes()
+        );
+    }
+
+    #[test]
+    fn install_refuses_a_shared_file_with_misplaced_markers() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        project.write(
+            "AGENTS.md",
+            "<!-- agenticforge:end -->\n<!-- agenticforge:begin -->\n",
+        );
+        let plan = Plan {
+            changes: vec![
+                create(".claude/rules/rust.md", "rule\n"),
+                update_block("AGENTS.md", "rules\n"),
+            ],
+        };
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::Markers(path) if path.as_str() == "AGENTS.md"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_edits_a_shared_file_at_the_size_limit_and_refuses_one_byte_more() {
+        let limit = usize::try_from(check::MAX_SHARED_FILE).unwrap();
+        let plan = Plan {
+            changes: vec![update_block("AGENTS.md", "rules\n")],
+        };
+        let project = TempProject::new();
+        let text = format!("{}\n", "a".repeat(limit - 1));
+        project.write("AGENTS.md", &text);
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            fs::read_to_string(project.path("AGENTS.md")).unwrap(),
+            format!("{text}\n{BLOCK}")
+        );
+
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        project.write("AGENTS.md", &"a".repeat(limit + 1));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::TooLarge(path) if path.as_str() == "AGENTS.md"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_a_shared_file_that_is_not_utf8() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        fs::write(project.path("AGENTS.md"), b"caf\xe9\n").unwrap();
+        let plan = Plan {
+            changes: vec![update_block("AGENTS.md", "rules\n")],
+        };
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::NotUtf8(path) if path.as_str() == "AGENTS.md"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_a_symbolic_link_or_a_folder_at_a_shared_file() {
+        let plan = Plan {
+            changes: vec![
+                create(".claude/rules/rust.md", "rule\n"),
+                update_block("AGENTS.md", "rules\n"),
+            ],
+        };
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("AGENTS.md", "theirs\n");
+        project.link_file("AGENTS.md", &outside.path("AGENTS.md"));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "AGENTS.md"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.folder("AGENTS.md");
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::NotAFile(path) if path.as_str() == "AGENTS.md"),
+            "{error:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_reports_a_shared_file_it_can_not_read() {
+        let project = TempProject::new();
+        project.write("AGENTS.md", "text\n");
+        project.set_mode("AGENTS.md", 0o200);
+        let plan = Plan {
+            changes: vec![update_block("AGENTS.md", "rules\n")],
+        };
+        let error = Project::new(project.root()).check(&plan).unwrap_err();
+        project.set_mode("AGENTS.md", 0o644);
+        assert!(
+            matches!(
+                &error,
+                Error::Io { action: Action::ReadFile, path, source }
+                    if path == "AGENTS.md" && source.kind() == io::ErrorKind::PermissionDenied
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_finds_an_entry_under_its_exact_name() {
+        let project = TempProject::new();
+        project.write("CLAUDE.md", "");
+        project.write(".claude/settings.json", "{}");
+        project.folder(".codex");
+        project.write("gemini.md", "");
+        project.write(".Github/copilot-instructions.md", "");
+        let contains = |text| Project::new(project.root()).contains(&path(text)).unwrap();
+        assert!(contains("CLAUDE.md"));
+        assert!(contains(".claude/settings.json"));
+        assert!(contains(".codex"), "a folder counts");
+        assert!(!contains("AGENTS.md"));
+        assert!(!contains(".claude/settings.local.json"));
+        assert!(!contains(".cursor/mcp.json"), "a missing folder");
+        assert!(
+            !contains("GEMINI.md"),
+            "another case, even where case is ignored"
+        );
+        assert!(!contains(".github/copilot-instructions.md"));
+    }
+
+    #[test]
+    fn install_counts_a_symbolic_link_but_never_looks_through_one() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("settings.json", "{}");
+        project.write("AGENTS.md", "");
+        project.link_file("CLAUDE.md", &project.path("AGENTS.md"));
+        project.link_file("GEMINI.md", &outside.path("missing.md"));
+        project.link_folder(".claude", outside.root());
+        project.write(".gemini", "");
+        let contains = |text| Project::new(project.root()).contains(&path(text)).unwrap();
+        assert!(contains("CLAUDE.md"));
+        assert!(
+            contains("GEMINI.md"),
+            "a link that leads nowhere counts too"
+        );
+        assert!(contains(".claude"));
+        assert!(!contains(".claude/settings.json"), "inside a linked folder");
+        assert!(!contains(".gemini/settings.json"), "inside a file");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_reports_a_folder_it_can_not_list_or_look_into_when_it_looks_for_an_entry() {
+        // The project is a folder in the temporary one, so its mode can be restored without
+        // searching it.
+        let temporary = TempProject::new();
+        temporary.write("p/.claude/settings.json", "{}");
+        let project = Project::new(temporary.path("p"));
+        temporary.set_mode("p", 0o311);
+        let unlisted = project.contains(&path("CLAUDE.md"));
+        let unlisted_on_the_way = project.contains(&path(".claude/settings.json"));
+        temporary.set_mode("p", 0o644);
+        let unsearched = project.contains(&path(".claude/settings.json"));
+        temporary.set_mode("p", 0o755);
+        for result in [unlisted, unlisted_on_the_way] {
+            let error = result.unwrap_err();
+            assert!(
+                matches!(&error, Error::Io { action: Action::ReadFolder, path, .. } if path == "."),
+                "{error:?}"
+            );
+        }
+        let error = unsearched.unwrap_err();
+        assert!(
+            matches!(&error, Error::Io { action: Action::Inspect, path, .. } if path == ".claude"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
     fn install_errors_name_the_path_and_the_problem() {
         let rule = || path(".claude/rules/rust.md");
         let cases = [
@@ -708,6 +997,21 @@ mod tests {
             (
                 Error::Changed(rule()),
                 "\".claude/rules/rust.md\" changed since Agenticforge wrote it",
+            ),
+            (
+                Error::TooLarge(path("AGENTS.md")),
+                "\"AGENTS.md\" is larger than 1048576 bytes, the most Agenticforge reads to edit \
+                 its block",
+            ),
+            (
+                Error::NotUtf8(path("AGENTS.md")),
+                "\"AGENTS.md\" isn't UTF-8 text, so Agenticforge can't edit its block",
+            ),
+            (
+                Error::Markers(path("AGENTS.md")),
+                "\"AGENTS.md\" has the lines `<!-- agenticforge:begin -->` and \
+                 `<!-- agenticforge:end -->` out of order, or more than once; keep one of each, \
+                 in that order, or neither",
             ),
             (
                 Error::Overlap(path("a"), path("A/b")),

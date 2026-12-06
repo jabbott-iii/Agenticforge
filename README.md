@@ -32,14 +32,18 @@ CI checks that the copy still matches that commit. Task M2.2 gave each of the 38
 skills a number that never changes, and compiled them into the library. Task M2.4 added
 `agenticforge list`, which prints each rule and skill with its number, and
 `agenticforge show <number>`, which prints the text of one; `agenticforge --version` also names
-the Doctrina commit they come from. The next task, M2.6, plans where each coding agent reads rules
-and skills. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+the Doctrina commit they come from. Task M2.6 taught the library where each coding agent reads
+rules and skills: it finds the agents a project uses by files such as `CLAUDE.md` or `.codex/`,
+and plans a section in `AGENTS.md` that lists what is installed, leaving the rest of that file as
+it was. No command writes these files yet. The next task, M2.7, adds `agenticforge add` and the
+number prompt, which install rules and skills in a project. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
 
 Each item names the roadmap task that builds it. Only the first is built, for rules and skills;
-the rest is planned.
+the rest is planned. The library already plans the rules, skills, and `AGENTS.md` section of the
+third (M2.6), for the command that M2.7 adds.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
@@ -49,9 +53,11 @@ the rest is planned.
   them (M2.7).
 - **It works with any coding agent.** Rules go to `.claude/rules/`, skills to `.agents/skills/`,
   agents to `.claude/agents/`, and MCP servers to `.mcp.json`, with a section in `AGENTS.md` that
-  lists them for any agent that reads it. For Claude Code, OpenAI Codex, Cursor, Gemini CLI, and
-  GitHub Copilot, it also writes the files each one reads
-  ([ADR-0004](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0004-standard-conventions-for-any-llm.md);
+  lists them for any agent that reads it. For each of Claude Code, OpenAI Codex, Cursor, Gemini
+  CLI, and GitHub Copilot that your project uses, found by files such as `CLAUDE.md` or
+  `.codex/`, it also writes the files that agent reads
+  ([ADR-0004](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0004-standard-conventions-for-any-llm.md),
+  [ADR-0018](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md);
   M2.6, M4.6, and M4.7).
 - **It stays in line with Doctrina.** A weekly pull request brings Doctrina's changes into the
   catalog (M3.4), each release carries them, and `agenticforge update` brings a rule's new text

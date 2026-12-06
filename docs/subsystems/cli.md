@@ -33,7 +33,7 @@ lists only what is built.
 | `agenticforge --help`, `--version` | Prints help or the version, and with `--version` the Doctrina commit | M2.3; the Doctrina commit, M2.4 |
 
 `--client` takes `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`, and adds that
-client's bridges even when its folder doesn't exist yet ([`clients.md`](clients.md)). `--yes`
+client's bridges even when the project has none of its markers yet ([`clients.md`](clients.md)). `--yes`
 applies the plan without asking. `--force` also replaces or removes the files the plan lists as
 conflicts, which are otherwise changed only if the user agrees at the prompt
 ([`install.md`](install.md), "Checks before writing").

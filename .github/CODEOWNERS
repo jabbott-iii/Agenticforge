@@ -15,6 +15,8 @@
 # - Cargo.toml, Cargo.lock, and rust-toolchain.toml: which crates and which compiler build
 #   the binary (ADR-0002)
 # - src/install/: the code that writes in a user's project (ADR-0010)
+# - src/clients/: which files each coding agent is given, and the instructions in the
+#   `AGENTS.md` block, which every agent that reads `AGENTS.md` follows (ADR-0004, ADR-0018)
 # - src/formats/: the readers and writers of the client configuration files it edits
 # - src/mcp/: the MCP runtime, which reads messages from a client on standard input
 # - catalog/: the rules and skills that Agenticforge installs, which users' coding agents
@@ -29,6 +31,7 @@
 /Cargo.lock @jabbott-iii
 /rust-toolchain.toml @jabbott-iii
 /src/install/ @jabbott-iii
+/src/clients/ @jabbott-iii
 /src/formats/ @jabbott-iii
 /src/mcp/ @jabbott-iii
 /catalog/ @jabbott-iii

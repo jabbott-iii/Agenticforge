@@ -471,6 +471,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             kind: Kind::Rule,
             name: "go",
             summary: "Go code",
+            paths: &[],
             files: &[],
         },
         Entry {
@@ -478,6 +479,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             kind: Kind::Rule,
             name: "rust",
             summary: "Rust code",
+            paths: &[],
             files: &[],
         },
         Entry {
@@ -485,6 +487,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             kind: Kind::Skill,
             name: "next-task",
             summary: "Pick the next task",
+            paths: &[],
             files: &[],
         },
         Entry {
@@ -492,6 +495,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             kind: Kind::Rule,
             name: "zig",
             summary: "Zig code",
+            paths: &[],
             files: &[],
         },
     ];
