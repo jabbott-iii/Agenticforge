@@ -16,13 +16,15 @@
 //! The repository's development tool, run as `cargo xtask <command>` through the alias in
 //! `.cargo/config.toml`.
 //!
-//! Its commands so far are `coverage`, the coverage measurement in [`coverage`], `deps`, the
-//! dependency check in [`deps`], `links`, the link check in [`links`], and `sync-doctrina`, the
-//! Doctrina copy in [`sync_doctrina`].
+//! Its commands so far are `catalog`, the number register and the generated index in
+//! [`catalog`], `coverage`, the coverage measurement in [`coverage`], `deps`, the dependency check
+//! in [`deps`], `links`, the link check in [`links`], and `sync-doctrina`, the Doctrina copy in
+//! [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
 //! other command line is a usage error, so that a planned check such as `cargo xtask bench` can't
 //! appear to pass before it exists.
 
+mod catalog;
 mod coverage;
 mod deps;
 mod front_matter;
@@ -55,6 +57,9 @@ fn run(
 ) -> u8 {
     let problem = match args.next() {
         Some(command) => match (command.to_str(), args.next()) {
+            (Some("catalog"), first) => {
+                return catalog::run(first.into_iter().chain(args), stdout, stderr);
+            }
             (Some("sync-doctrina"), first) => {
                 return sync_doctrina::run(first.into_iter().chain(args), stdout, stderr);
             }
@@ -74,6 +79,7 @@ fn run(
         "cargo xtask: {problem}\n\
          usage: cargo xtask <command>\n\
          commands:\n\
+         \x20 catalog        number the catalog and write its index, or --check them\n\
          \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
          \x20 deps           check the packages, actions, and base images against dependencies.md\n\
          \x20 links          check the links and anchors in the Markdown files\n\
@@ -101,6 +107,7 @@ mod tests {
             "cargo xtask: {problem}\n\
              usage: cargo xtask <command>\n\
              commands:\n\
+             \x20 catalog        number the catalog and write its index, or --check them\n\
              \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
              \x20 deps           check the packages, actions, and base images against dependencies.md\n\
              \x20 links          check the links and anchors in the Markdown files\n\
@@ -154,6 +161,27 @@ mod tests {
                 String::new(),
                 "cargo xtask sync-doctrina: `--from <checkout>` is missing\n\
                  usage: cargo xtask sync-doctrina [--check] --from <checkout>\n"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn passes_the_arguments_after_catalog_to_it() {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let args: Vec<OsString> = vec!["catalog".into(), "--fix".into()];
+        let code = run(args.into_iter(), &mut stdout, &mut stderr);
+        assert_eq!(
+            (
+                code,
+                String::from_utf8(stdout).unwrap(),
+                String::from_utf8(stderr).unwrap()
+            ),
+            (
+                2,
+                String::new(),
+                "cargo xtask catalog: unexpected argument `--fix`\n\
+                 usage: cargo xtask catalog [--check | --rename <old> <new>...]\n"
                     .to_owned()
             )
         );

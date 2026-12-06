@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** milestones M1, M2, and M4 under way, with every task of M1 ticked and its exit
-criteria for the maintainer to check. M1.1 to M1.10, M2.1, M2.3, M2.5, M4.1, and M4.2 are ticked:
+criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.3, M2.5, M4.1, and M4.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -17,9 +17,11 @@ within its own limits, `agenticforge mcp <name>` runs the MCP runtime for MCP 20
 2026-07-28, with no server built in yet, `cargo xtask coverage` measures line, branch, region,
 and function coverage on a pinned nightly toolchain and fails below its floors, and
 `cargo xtask sync-doctrina` has copied Doctrina's 25 rules and 13 skills at commit `1f21b08` into
-`catalog/doctrina/`, which a CI job checks against that commit. None of Agenticforge's features
-is built. The next task is M2.2, which numbers the rules and skills and generates the catalog
-index. (2026-12-06)
+`catalog/doctrina/`, which a CI job checks against that commit, and `cargo xtask catalog` has
+numbered them 1 to 38 in `catalog/numbers.txt` and generated the index that compiles them into
+the library, which a CI job checks against the register on `main`. None of Agenticforge's
+features is built. The next task is M2.4, which adds `agenticforge list` and `show`.
+(2026-12-06)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -461,7 +463,29 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Verify: `cargo xtask sync-doctrina --check --from ../Doctrina` with `../Doctrina` at the
     recorded commit (expect exit 0); `cargo test -p xtask --locked sync` (expect pass)
 
-- [ ] **M2.2 — catalog: the number register and the generated index**
+- [x] **M2.2 — catalog: the number register and the generated index**
+  - Note: the maintainer settled three questions the spec left open on 2026-12-06. A rename keeps
+    its old name on its line of the register (`5 rule prose was writing`), so the history check
+    can tell it from a number given to another entry. That check runs in
+    `cargo xtask catalog --check`, against the register on `origin/main`, and the `catalog` job
+    in CI fetches `main` for it, instead of in a unit test that every test job would need `main`
+    for. An entry that comes back under the kind and name of a retired one gets its old number
+    back.
+  - Note: the library embeds each file that the index names, and `xtask` is built on the library,
+    so a sync that removed one would leave `xtask` unable to compile and run the `catalog`
+    command that fixes the index. The maintainer chose on 2026-12-06 that
+    `cargo xtask sync-doctrina` rewrites an existing index for the copy it writes, with the
+    register as it is: it numbers nothing, leaves out each entry that the register doesn't number
+    yet or whose files are gone, and works the index out before it writes anything.
+    `docs/subsystems/catalog.md`, "The generated index", describes it.
+  - Note: on 2026-12-06 the first run of `cargo xtask catalog` gave the 25 rules 1 to 25 and the
+    13 skills 26 to 38, from `android` to `writing` and from `add-roadmap-tasks` to `sweep-code`,
+    with no retired number. Every rule's summary comes from its bullet in the README's "Rules"
+    list. The index writes rustfmt's layout itself, because the nightly that
+    `cargo xtask coverage` installs has no rustfmt, and the tests compare its text exactly. The
+    `catalog` job in `ci.yml` checks out with `fetch-depth: 0`, so `origin/main` exists; it is a
+    new job, so the maintainer adds `catalog` to the required checks of the branch ruleset
+    (`docs/05-release.md`, "Maintainer steps").
   - Note (from M2.1): read a skill's `description` with `front_matter::parse` in
     `xtask/src/front_matter.rs`, which returns each value as `Text`, `List`, or `Map`. The copy's
     README differs from Doctrina's only in the three links that leave the copy, so its "Rules"
@@ -515,6 +539,12 @@ reads `AGENTS.md` or Agent Skills can use them.
     `tests/cli_doc.rs` reads. The parser treats every argument that isn't a flag of the root as an
     unknown command, and a `Flag` has no value yet, so `--kind <kind>` needs both extended.
     `--version` is `version()` in `src/cli/mod.rs`.
+  - Note (from M2.2): `agenticforge::catalog` holds `ENTRIES`, in the order of their numbers,
+    `RETIRED`, `DOCTRINA_COMMIT`, and `find(number)`, which returns the entry, or
+    `Error::Retired` with the entry the number belonged to, or `Error::Unknown`. An entry's
+    `files` are in the byte order of their paths; at `1f21b08` each skill has only `SKILL.md`.
+    A `summary` can be much longer than one line of 100 columns: the longest, `cpp`'s, has 716
+    characters. Number 1 is the rule `android`.
   - Depends: M2.2, M2.3
   - Do: build `list`, with `--kind`, and `show`, and add the Doctrina commit to `--version`, as
     `docs/subsystems/cli.md` describes.
@@ -654,6 +684,12 @@ and `agenticforge update` brings it into their projects without losing the value
     no rule or skill, because `SOURCE` and the README's rewritten links name the commit. So
     every week that Doctrina's `main` moves, the run opens a pull request. Decide whether a run
     whose only changes are those lines opens one.
+  - Note (from M2.2): `cargo xtask catalog` can't tell a rename from a removal and an addition;
+    only `--rename <old> <new>` keeps the number. So in a pull request whose sync report says an
+    entry looks renamed, the maintainer reruns `cargo xtask catalog --rename <old> <new>` on its
+    branch before merging. Once the new name has a number on `main`, `--rename` refuses it, and
+    the old number stays retired for good. `cargo xtask catalog --check` needs `origin/main`, so
+    the workflow fetches it, as the `catalog` job in `ci.yml` does with `fetch-depth: 0`.
   - Depends: M1.7, M2.2
   - Do: write `.github/workflows/doctrina-sync.yml`: weekly and on demand, check out Doctrina's
     `main`, run `cargo xtask sync-doctrina` and `cargo xtask catalog`, and open a pull request
@@ -766,6 +802,14 @@ with each client a project uses, and runs the servers from its own binary.
     `CONTRIBUTING.md` and the "Module request" issue form, and add the module checks to the pull
     request template: the version bump, the `CHANGELOG.md` entry, and
     `cargo xtask catalog --check`.
+  - Note (from M2.2): add `Agent` and `McpServer` to `Kind` in `src/catalog/mod.rs`, and to `Kind`
+    in `xtask/src/catalog/register.rs`, whose `parse` and `Display` need a word in the register
+    for each. `assign` numbers new entries in the order of the catalog, sorted by kind in the
+    order the variants are declared, then by name, so declare the new kinds after `Skill` to
+    number modules after skills, as the spec says. `index.rs` in
+    `xtask/src/catalog/` writes the index in rustfmt's layout by hand, and its tests pin the
+    layout, so check `src/modules.rs` with `cargo fmt --all --check` too. A sync rewrites the
+    index through `refreshed_index`, which leaves modules alone.
   - Depends: M2.2
   - Do: build the module description, `src/modules.rs` generation, the scaffold templates, and
     the version check against the base branch, as `docs/subsystems/modules.md` describes

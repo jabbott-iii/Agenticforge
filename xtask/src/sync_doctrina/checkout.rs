@@ -203,7 +203,7 @@ fn tree_file(entry: &str) -> Result<TreeFile, Error> {
 /// Says whether the catalog can hold the file at `path`: `LICENSE`, `README.md`,
 /// `rules/<name>.md`, `skills/<name>/SKILL.md`, or another file in a skill's folder, whose folders
 /// are names and whose own name is a name with an optional extension.
-fn fits_catalog(path: &str) -> bool {
+pub(crate) fn fits_catalog(path: &str) -> bool {
     let parts: Vec<&str> = path.split('/').collect();
     match parts.as_slice() {
         ["LICENSE" | "README.md"] => true,
@@ -223,7 +223,7 @@ fn fits_skill(parts: &[&str]) -> bool {
 }
 
 /// Says whether `text` is a name: lowercase ASCII letters, digits, and `-`.
-fn is_name(text: &str) -> bool {
+pub(crate) fn is_name(text: &str) -> bool {
     !text.is_empty()
         && text
             .bytes()

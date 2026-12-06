@@ -194,6 +194,26 @@ jobs:
       - name: Check the copy against Doctrina
         run: cargo xtask sync-doctrina --check --from target/doctrina
 
+  catalog:
+    name: catalog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    steps:
+      # `--check` also compares catalog/numbers.txt with the register on main, which it reads
+      # as origin/main. `fetch-depth: 0` fetches every branch as refs/remotes/origin/*, main
+      # included; the default fetches only the commit under test.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Check the number register and the index
+        run: cargo xtask catalog --check
+
   coverage:
     name: coverage
     runs-on: ubuntu-24.04

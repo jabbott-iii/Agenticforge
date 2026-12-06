@@ -29,7 +29,7 @@ use super::{COPY, Error};
 /// The files of the copy as it is, by their path in the copy with `/` between folders. A
 /// symbolic link, or anything else that isn't a file or a folder, has no contents, so it always
 /// differs.
-pub(super) type Copy = BTreeMap<String, Option<Vec<u8>>>;
+pub(crate) type Copy = BTreeMap<String, Option<Vec<u8>>>;
 
 /// What a difference is about: a rule or a skill by its name, or another file by its path in the
 /// copy.
@@ -111,7 +111,7 @@ impl fmt::Display for Rename {
 
 /// Reads the copy in `catalog/doctrina/` under `root`, without following symbolic links. A copy
 /// that doesn't exist yet has no files.
-pub(super) fn read_copy(root: &Path) -> Result<Copy, Error> {
+pub(crate) fn read_copy(root: &Path) -> Result<Copy, Error> {
     for folder in ["catalog", COPY] {
         match fs::symlink_metadata(root.join(folder)) {
             Ok(metadata) if metadata.is_dir() => {}

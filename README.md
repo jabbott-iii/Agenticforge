@@ -28,8 +28,9 @@ repository requires them to pass before a pull request merges. Task M1.8 rewrote
 guide, the security policy, and the code of conduct for Agenticforge. Task M1.10 added a
 coverage check that fails when the tests run less of the code than its floors allow. Task M2.1
 copied Doctrina's rules and skills into the repository from one recorded Doctrina commit, and
-CI checks that the copy still matches that commit. The next task, M2.2, gives each rule and
-skill a number that never changes. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+CI checks that the copy still matches that commit. Task M2.2 gave each of the 38 rules and
+skills a number that never changes, and compiled them into the library, which no command
+shows yet. The next task, M2.4, adds `agenticforge list` and `show`. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does

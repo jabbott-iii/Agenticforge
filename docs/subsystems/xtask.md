@@ -23,7 +23,7 @@ listed in ADR-0012.
 | `links` | Checks every relative link and anchor in the repository's Markdown files, and that the root `README.md` uses only absolute links to this repository that resolve | M1.6 |
 | `coverage` | Measures line, branch, region, and function coverage with a pinned nightly's `llvm-tools`, prints a report, and fails below the floors | M1.10 |
 | `sync-doctrina --from <checkout>`, `--check` | Copies Doctrina into `catalog/doctrina/`, or checks the copy ([`catalog.md`](catalog.md)) | M2.1 |
-| `catalog`, `--check` | Assigns numbers and writes the generated index ([`catalog.md`](catalog.md)) | M2.2 |
+| `catalog`, `--check`, `--rename <old> <new>` | Numbers the catalog's entries in the register and writes the generated index, or checks both and the numbers on `main` ([`catalog.md`](catalog.md)) | M2.2 |
 | `bench` | Times `agenticforge list` and fails above the budget in `docs/00-overview.md` | M2.8 |
 | `new agent <name>`, `new mcp-server <name>` | Scaffolds a module ([`modules.md`](modules.md)) | M4.3 |
 | `release plan`, `build`, `prepare`, and the channel commands | The release pipeline ([`release.md`](release.md)) | M5.1, M5.2, M5.6, M6.1 to M6.5 |
@@ -221,9 +221,23 @@ Built in M2.1, in `xtask/src/sync_doctrina/`, as "The Doctrina copy" in
 with that commit and writes nothing. It reads the checkout only through Git (`checkout.rs`),
 finds the README's links with the Markdown reader that `links` uses (`readme.rs`), reads front
 matter with `xtask/src/front_matter.rs` ([`formats.md`](formats.md), "YAML front matter"), and
-compares the copies in `compare.rs`. It exits with code 0 when the copy was written or matches,
-1 when the copy differs or the run failed, and 2 for a command line it can't use, such as a
-missing `--from`.
+compares the copies in `compare.rs`. When it writes a new copy, it also rewrites the generated
+index for that copy through `catalog`'s `refreshed_index`, so the library still compiles (task
+M2.2). It exits with code 0 when the copy was written or matches, 1 when the copy differs or the
+run failed, and 2 for a command line it can't use, such as a missing `--from`.
+
+## `catalog`
+
+Built in M2.2, in `xtask/src/catalog/`, as "Entries and numbers", "Summaries", and "The generated
+index" in [`catalog.md`](catalog.md) describe. `cargo xtask catalog` reads the Doctrina copy and
+`catalog/numbers.txt`, numbers each new entry, retires each one that left, and writes the
+register and `src/catalog/index.rs`, each only when it differs. `--rename <old> <new>` keeps the
+number of a renamed entry. `--check` writes nothing; it fails when either file differs from
+what the command would write, or when a number in the register on `origin/main`, which it reads
+with `git show`, is gone or belongs to another entry. The register's format and the numbering
+are in `register.rs`, the summaries in `summary.rs`, and the index's text, in rustfmt's layout,
+in `index.rs`. It exits with code 0 when the files were written or match, 1 when they differ or
+the run failed, and 2 for a command line it can't use, such as `--rename` with `--check`.
 
 ## Invariants
 
@@ -239,5 +253,5 @@ missing `--from`.
 | --- | --- |
 | 1 | unit tests beside the code in `xtask/src/deps/`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5); the JSON reader's tests are in `src/formats/json.rs` (M4.1) |
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
-| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, M2.2; `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
+| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, `check_passes_when_everything_matches_and_writes_nothing` and `check_reports_each_stale_file_and_writes_nothing` (M2.2); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
 | 4 | unit tests beside the code in `xtask/src/coverage/`, with a fake for `rustup`, Cargo, and the LLVM tools: the exact command lines, every error, the totals at, above, and below each floor, and the report's text; the parsers' tests run on Cargo's messages and `llvm-cov`'s JSON, valid and malformed (M1.10) |

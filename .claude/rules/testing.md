@@ -48,7 +48,8 @@ branches".
   M4.1). CodeQL and GitHub's secret scanning cover the repository, and `cargo xtask deps` (task
   M1.5) checks every package, action, and base image against `dependencies.md`.
 - **CI:** `.github/workflows/ci.yml` (task M1.7) runs rustfmt, clippy, the tests on Linux,
-  macOS, and Windows, the API docs, the MSRV check, `cargo xtask deps`, `cargo xtask links`, and
+  macOS, and Windows, the API docs, the MSRV check, `cargo xtask deps`, `cargo xtask links`, the
+  Doctrina copy check (task M2.1), `cargo xtask catalog --check` (task M2.2), and
   `cargo xtask coverage` (task M1.10, on Linux), each as a job of its own, on every pull request
   and every push to `main`; `codeql.yml` scans the workflows and the Rust code. The branch
   ruleset, `BestBranch`, requires every job of both workflows to pass before a pull request merges

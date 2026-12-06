@@ -59,7 +59,7 @@ rust-version.workspace = true
 license.workspace = true
 # Only these files go into the published crate, so docs/, .github/, and xtask/ stay out
 # (ADR-0009). Cargo adds Cargo.toml and Cargo.lock itself. catalog/ holds the Doctrina copy
-# (task M2.1), with Doctrina's own LICENSE, which the binary embeds from task M2.2 (ADR-0006).
+# (task M2.1), with Doctrina's own LICENSE, which the binary embeds (task M2.2; ADR-0006).
 include = ["/src/**", "/catalog/**", "/README.md", "/LICENSE"]
 
 # `cargobay-codec` reads and writes JSON and TOML (ADR-0016). Only `src/formats/` names it. Its one

@@ -11,13 +11,14 @@ M1.8 rewrote the community files for Agenticforge, task M1.9 chose the maintaine
 `cargo xtask coverage`, which measures test coverage on a pinned nightly toolchain and fails below
 its floors. Every task of M1 is ticked, and its exit criteria wait for the maintainer. In
 milestone M2, task M2.1 copied Doctrina's rules and skills into `catalog/doctrina/` with
-`cargo xtask sync-doctrina`, which CI runs to check the copy, task M2.3 gave `agenticforge` its
+`cargo xtask sync-doctrina`, which CI runs to check the copy, task M2.2 numbered them for good in
+`catalog/numbers.txt` with `cargo xtask catalog`, which also generates the index that compiles
+them into the library, task M2.3 gave `agenticforge` its
 argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` lists, and task
 M2.5 built the root-confined writes that later commands use to change files in a project. In
 milestone M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and
 task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
-The next task is M2.2 in `docs/roadmap.md`, which numbers the rules and skills and generates the
-catalog index.
+The next task is M2.4 in `docs/roadmap.md`, which adds `agenticforge list` and `show`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -126,8 +127,8 @@ These need the maintainer's accounts, and no workflow can do them:
 - Turn on secret scanning and push protection.
 - When a task adds a job to a workflow that runs on pull requests, add the job's name to the
   required status checks in the branch ruleset, `BestBranch`, with GitHub Actions as its source.
-  GitHub requires only the checks the ruleset names. Task M1.10 added `coverage`, and task M2.1
-  added `Doctrina copy`, to `ci.yml`.
+  GitHub requires only the checks the ruleset names. Task M1.10 added `coverage`, task M2.1
+  added `Doctrina copy`, and task M2.2 added `catalog`, to `ci.yml`.
 - Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
   has no pending publisher (`docs/specs.md`, CRATES-TP).
 - Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release

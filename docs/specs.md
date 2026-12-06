@@ -86,6 +86,10 @@ its README. The rules and `LICENSE` didn't change.
   (`docs/subsystems/catalog.md`, "The Doctrina copy").
 - **Copies:** Doctrina's `AGENTS.md` says a copy of a rule matches its source everywhere except
   **Project details**, and a copy of a skill matches exactly.
+- **Summaries (task M2.2, read again on 2026-12-06 in the copy of the same commit):** the "Rules"
+  list, the section under `## Rules`, has a bullet for each of the 25 rules, so every rule's
+  summary comes from its bullet and none from its first paragraph. Each of the 13 skills has a
+  `description` that `xtask/src/front_matter.rs` reads as text.
 
 ## Claude Code (carried over)
 
@@ -820,6 +824,11 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
   `path` is a "Relative path under $GITHUB_WORKSPACE to place the repository"; and
   `persist-credentials` says "Whether to configure the token or SSH key with the local git
   config", which `ci.yml` turns off in every job.
+- `fetch-depth` in the same release, read on 2026-12-06 from its `action.yml` and
+  `src/ref-helper.ts` for the `catalog` job (task M2.2): "Number of commits to fetch. 0 indicates
+  all history for all branches and tags", with a default of 1. With 0, the action fetches the
+  refspec `+refs/heads/*:refs/remotes/origin/*`, so `origin/main` exists for
+  `cargo xtask catalog --check`.
 
 ### CODEQL: CodeQL code scanning
 

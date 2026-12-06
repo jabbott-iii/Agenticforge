@@ -115,12 +115,13 @@ cargo xtask deps
 cargo xtask links
 cargo xtask coverage
 cargo xtask sync-doctrina --check --from ../Doctrina
+cargo xtask catalog --check
 ```
 
 - A passing run exits with code 0 from every command. The tests print `test result: ok.` for
   each test binary, and the `cargo xtask` commands each end with a line that starts
-  `cargo xtask deps: passed;`, `cargo xtask links: passed;`, `cargo xtask coverage: passed;`, or
-  `cargo xtask sync-doctrina: passed;`.
+  `cargo xtask deps: passed;`, `cargo xtask links: passed;`, `cargo xtask coverage: passed;`,
+  `cargo xtask sync-doctrina: passed;`, or `cargo xtask catalog: passed;`.
 - `cargo fmt --all`, without `--check`, formats the code for you.
 - `cargo xtask` is a Cargo alias, set in [`.cargo/config.toml`](.cargo/config.toml).
   `cargo xtask deps` checks every package, workflow action, and base image against the dependency
@@ -135,6 +136,13 @@ cargo xtask sync-doctrina --check --from ../Doctrina
   commit that `catalog/doctrina/SOURCE` records, and checks that `catalog/doctrina/` matches it.
   Without `--check`, the command copies whatever commit the clone has checked out, so a pull
   request that changes the copy is a sync of a new Doctrina commit, never a hand edit.
+- `cargo xtask catalog --check` checks that `catalog/numbers.txt`, the register of entry numbers,
+  and `src/catalog/index.rs`, the index generated from it, match the catalog, and that every
+  number in the register on `main` keeps its entry. It reads that register from `origin/main`,
+  so run `git fetch origin main` first. After a sync, run `cargo xtask catalog`, without
+  `--check`, to number each new rule or skill and retire each one that left. When the sync's
+  report says that a rule or skill looks renamed, and it was, add
+  `--rename <old name> <new name>` so it keeps its number. Never edit either file by hand.
 - CI treats warnings as errors. The lints are set once, in the root `Cargo.toml`. They include
   `unsafe_code = "forbid"`, which rejects any `unsafe` Rust
   ([ADR-0013](docs/adr/0013-no-unsafe-code.md), no `unsafe` code), and clippy pedantic, clippy's

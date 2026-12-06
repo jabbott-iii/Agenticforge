@@ -30,8 +30,8 @@
 //! byte for byte, except that the README's links to files the copy leaves out point to them on
 //! GitHub ([`readme`]).
 
-mod checkout;
-mod compare;
+pub(crate) mod checkout;
+pub(crate) mod compare;
 mod readme;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -41,18 +41,19 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use crate::catalog;
 use crate::front_matter;
 use crate::repo::{self, CommandError};
 use compare::{Copy, Difference, Item, Rename};
 
 /// The folder of the copy, from the repository root.
-const COPY: &str = "catalog/doctrina";
+pub(crate) const COPY: &str = "catalog/doctrina";
 
 /// Doctrina's repository, which `SOURCE` names and the README's rewritten links point to.
-const DOCTRINA: &str = "https://github.com/jabbott-iii/Doctrina";
+pub(crate) const DOCTRINA: &str = "https://github.com/jabbott-iii/Doctrina";
 
 /// The file in the copy that records where it came from.
-const SOURCE: &str = "SOURCE";
+pub(crate) const SOURCE: &str = "SOURCE";
 
 /// The largest file the copy takes, 1 MiB, the limit that `docs/subsystems/catalog.md` sets for
 /// every embedded file.
@@ -119,6 +120,9 @@ pub(crate) enum Error {
     Read { file: String, source: io::Error },
     /// A file in the copy couldn't be written, or the old copy removed.
     Write { file: String, source: io::Error },
+    /// The generated index couldn't be kept in step with the new copy. It is boxed because
+    /// [`catalog::Error`] can hold an error of this module's.
+    Index(Box<catalog::Error>),
 }
 
 impl fmt::Display for Error {
@@ -198,6 +202,7 @@ impl fmt::Display for Error {
             ),
             Error::Read { file, .. } => write!(f, "couldn't read {file}"),
             Error::Write { file, .. } => write!(f, "couldn't write {file}"),
+            Error::Index(error) => error.fmt(f),
         }
     }
 }
@@ -205,8 +210,9 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            // `Command` shows the command's error as its own, so its cause comes next.
+            // `Command` and `Index` show the inner error as their own, so its cause comes next.
             Error::Command(error) => error.source(),
+            Error::Index(error) => error.source(),
             Error::FrontMatter { source, .. } => Some(source),
             Error::Read { source, .. } | Error::Write { source, .. } => Some(source),
             Error::Commit(_)
@@ -244,7 +250,7 @@ impl PartialEq for Error {
 }
 
 /// What a run found: the commit it copied or checked, how many rules and skills that commit has,
-/// and how the copy differed from it.
+/// how the copy differed from it, and whether the sync rewrote the generated index.
 #[derive(Debug, PartialEq, Eq)]
 struct Report {
     commit: String,
@@ -252,6 +258,16 @@ struct Report {
     skills: usize,
     differences: Vec<Difference>,
     renames: Vec<Rename>,
+    index: Index,
+}
+
+/// What a sync did to the generated index, `src/catalog/index.rs`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Index {
+    /// The index matches the copy, or there is none to keep in step, or the run wrote nothing.
+    Kept,
+    /// The sync rewrote the index for the new copy, with the register as it is.
+    Rewritten,
 }
 
 /// Copies or checks Doctrina as the command line `args` asks, writes the result, and returns the
@@ -325,6 +341,13 @@ fn run_in(
         }
         (Mode::Sync, _) => {
             write_lines(stdout, &report);
+            if report.index == Index::Rewritten {
+                let _ = writeln!(
+                    stdout,
+                    "cargo xtask sync-doctrina: rewrote src/catalog/index.rs for the new copy; \
+                     `cargo xtask catalog` numbers each new entry and retires each one that left"
+                );
+            }
             let _ = writeln!(
                 stdout,
                 "cargo xtask sync-doctrina: copied Doctrina at {commit} into {COPY}/, {counts}, \
@@ -385,8 +408,18 @@ fn sync(root: &Path, checkout: &Path, mode: Mode) -> Result<Report, Error> {
     let skills = items.len() - rules;
     let expected = expected_copy(doctrina)?;
     let (differences, renames) = compare::compare(&expected, &current);
+    let mut index = Index::Kept;
     if mode == Mode::Sync && !differences.is_empty() {
+        // The index embeds the copy's files. Working it out first means a register that can't be
+        // read stops the sync before it writes anything.
+        let refreshed = catalog::refreshed_index(root, &expected)
+            .map_err(|error| Error::Index(Box::new(error)))?;
         write_copy(root, &expected)?;
+        if let Some(text) = refreshed {
+            catalog::write_refreshed_index(root, &text)
+                .map_err(|error| Error::Index(Box::new(error)))?;
+            index = Index::Rewritten;
+        }
     }
     Ok(Report {
         commit,
@@ -394,6 +427,7 @@ fn sync(root: &Path, checkout: &Path, mode: Mode) -> Result<Report, Error> {
         skills,
         differences,
         renames,
+        index,
     })
 }
 
@@ -580,6 +614,29 @@ mod tests {
             compare::read_copy(&self.root()).unwrap()
         }
 
+        /// Writes `text` to `file`, from the repository root.
+        fn write_in_root(&self, file: &str, text: &str) {
+            self.dir.write(&format!("agenticforge/{file}"), text);
+        }
+
+        /// Returns `file`, from the repository root.
+        fn read_in_root(&self, file: &str) -> String {
+            fs::read_to_string(self.root().join(file)).unwrap()
+        }
+
+        /// Returns the name of each entry in the generated index's `ENTRIES`, in order.
+        fn indexed(&self) -> Vec<String> {
+            let index = self.read_in_root(INDEX);
+            let (_, entries) = index.split_once("pub static ENTRIES").unwrap();
+            let (entries, _) = entries.split_once("pub static RETIRED").unwrap();
+            entries
+                .lines()
+                .filter_map(|line| line.trim_start().strip_prefix("name: \""))
+                .map(|name| name.trim_end_matches("\","))
+                .map(str::to_owned)
+                .collect()
+        }
+
         /// Runs the command line `args` on the fixture, and returns the exit code and what was
         /// written to standard output and standard error.
         fn run(&self, args: &[&str]) -> (u8, String, String) {
@@ -640,6 +697,7 @@ mod tests {
                     (Added, file("SOURCE")),
                 ]),
                 renames: vec![],
+                index: Index::Kept,
             }
         );
         let mut expected: Copy = FILES[..5]
@@ -674,6 +732,7 @@ mod tests {
             skills: 1,
             differences: vec![],
             renames: vec![],
+            index: Index::Kept,
         };
         assert_eq!(fixture.sync(Mode::Check).unwrap(), unchanged);
         // An empty folder isn't a difference, and a sync that writes replaces the whole copy, so
@@ -719,6 +778,7 @@ mod tests {
                     removed: rule("writing"),
                     added: rule("prose"),
                 }],
+                index: Index::Kept,
             }
         );
         let copy = fixture.copy();
@@ -737,6 +797,70 @@ mod tests {
         );
         assert_eq!(copy["rules/rust.md"].as_deref(), Some(&b"# Rust\n"[..]));
         assert_eq!(fixture.sync(Mode::Check).unwrap().differences, vec![]);
+    }
+
+    /// The generated index, from the repository root.
+    const INDEX: &str = "src/catalog/index.rs";
+
+    /// The register, from the repository root.
+    const NUMBERS: &str = "catalog/numbers.txt";
+
+    #[test]
+    fn rewrites_the_index_for_the_new_copy_with_the_register_as_it_is() {
+        let fixture = Fixture::new("index");
+        // The register numbers the rules but not the skill yet, and the index is out of date.
+        let register = "1 rule rust\n2 rule writing\n";
+        fixture.write_in_root(NUMBERS, register);
+        fixture.write_in_root(INDEX, "stale\n");
+        assert_eq!(fixture.sync(Mode::Sync).unwrap().index, Index::Rewritten);
+        assert_eq!(fixture.indexed(), ["rust", "writing"]);
+        fixture.git(&["rm", "-q", "rules/writing.md"]);
+        fixture.commit();
+        let head = fixture.head();
+        let checkout = fixture.checkout().display().to_string();
+        let (code, stdout, stderr) = fixture.run(&["--from", &checkout]);
+        assert_eq!(
+            (code, stdout.as_str(), stderr.as_str()),
+            (
+                0,
+                format!(
+                    "cargo xtask sync-doctrina: removed rule writing\n\
+                     cargo xtask sync-doctrina: changed README.md\n\
+                     cargo xtask sync-doctrina: changed SOURCE\n\
+                     cargo xtask sync-doctrina: rewrote src/catalog/index.rs for the new copy; \
+                     `cargo xtask catalog` numbers each new entry and retires each one that left\n\
+                     cargo xtask sync-doctrina: copied Doctrina at {head} into catalog/doctrina/, \
+                     rules: 1, skills: 1, changes: 3\n"
+                )
+                .as_str(),
+                ""
+            )
+        );
+        // The index names no file that the copy dropped, and the register is as it was.
+        assert_eq!(fixture.indexed(), ["rust"]);
+        assert!(
+            fixture
+                .read_in_root(INDEX)
+                .contains(&format!("pub const DOCTRINA_COMMIT: &str = \"{head}\";\n"))
+        );
+        assert_eq!(fixture.read_in_root(NUMBERS), register);
+        // With nothing to copy, nothing is rewritten.
+        assert_eq!(fixture.sync(Mode::Sync).unwrap().index, Index::Kept);
+    }
+
+    #[test]
+    fn a_register_it_cannot_read_stops_the_sync_before_it_writes() {
+        let fixture = Fixture::new("index-bad-register");
+        fixture.write_in_root(NUMBERS, "2 rule rust\n");
+        fixture.write_in_root(INDEX, "stale\n");
+        let error = fixture.sync(Mode::Sync).unwrap_err();
+        assert_eq!(
+            format!("{error:?}"),
+            "Index(Register { file: \"catalog/numbers.txt\", source: ParseError { line: 1, \
+             problem: Number { expected: 1 } } })"
+        );
+        assert_eq!(fixture.copy(), Copy::new());
+        assert_eq!(fixture.read_in_root(INDEX), "stale\n");
     }
 
     #[test]
@@ -1296,6 +1420,22 @@ mod tests {
                 },
                 "couldn't write catalog/doctrina",
                 true,
+            ),
+            (
+                Error::Index(Box::new(catalog::Error::Read {
+                    file: "catalog/numbers.txt".to_owned(),
+                    source: io_error(),
+                })),
+                "couldn't read catalog/numbers.txt",
+                true,
+            ),
+            (
+                Error::Index(Box::new(catalog::Error::NotAFile(
+                    "src/catalog/index.rs".to_owned(),
+                ))),
+                "src/catalog/index.rs isn't a file; it may be a symbolic link, which the catalog \
+                 never reads",
+                false,
             ),
         ]);
     }

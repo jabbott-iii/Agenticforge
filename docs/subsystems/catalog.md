@@ -6,7 +6,8 @@ entry a number that never changes ([ADR-0005](../adr/0005-stable-entry-numbers.m
 the content into the binary, so nothing is read from disk or the network at run time
 ([ADR-0006](../adr/0006-embedded-doctrina.md)). It lives in `catalog/` and `src/catalog/`, inside
 the one published package ([ADR-0009](../adr/0009-one-published-package.md)). Task M2.1 built
-the Doctrina copy; tasks M2.2 and M4.3 build the rest.
+the Doctrina copy, and task M2.2 the numbers, the summaries, and the index of its rules and
+skills; task M4.3 adds the modules.
 
 ## Why an embedded catalog with a number register
 
@@ -62,6 +63,9 @@ catalog/doctrina/
 - **It writes only when something differs.** It removes the old `catalog/doctrina/` without
   following any link inside it, then writes the new copy. It refuses to write when `catalog/` or
   `catalog/doctrina/` is a symbolic link or a file.
+- **It keeps the generated index in step with the copy it writes**, with the register as it is,
+  so the library still compiles after a sync that removes a file. It numbers nothing: that is
+  `cargo xtask catalog`'s job. "The generated index" below says how.
 - `--check` compares `catalog/doctrina/` with the copy that a sync of the checkout would write,
   writes nothing, and fails on any difference. The checkout must be at the commit in `SOURCE`;
   a missing or unreadable `SOURCE` counts as a difference. The "Doctrina copy" job in `ci.yml`
@@ -71,57 +75,133 @@ catalog/doctrina/
 
 ## Entries and numbers
 
-Planned in M2.2. Each entry has a kind, a name, a number, a one-line summary, and its files:
+Built in M2.2 for rules and skills: the types in `src/catalog/mod.rs`, and the register in
+`xtask/src/catalog/register.rs`. Agents and MCP servers join in M4.3, which adds their kinds.
+Each entry has a kind, a name, a number, a one-line summary, and its files:
 
 ```rust
-pub enum Kind { Rule, Skill, Agent, McpServer }
+pub enum Kind { Rule, Skill } // M4.3 adds Agent and McpServer
 
 pub struct Entry {
     pub number: u32,
     pub kind: Kind,
     pub name: &'static str,     // file or folder name: [a-z0-9-]
     pub summary: &'static str,  // one line, for `list`
-    pub files: &'static [File], // relative path and content, embedded with include_str!
+    pub files: &'static [File], // each file's path in the entry and its text
 }
+
+pub struct File { pub path: &'static str, pub text: &'static str }
+
+// A number whose entry left the catalog, with the entry it belonged to.
+pub struct Retired { pub number: u32, pub kind: Kind, pub name: &'static str }
+
+// The entry with a number, or Error::Retired or Error::Unknown.
+pub fn find(number: u32) -> Result<&'static Entry, Error>;
 ```
 
-`catalog/numbers.txt` is the register. One line per number, in order, written only by
-`cargo xtask catalog`:
+`catalog/numbers.txt` is the register. It has one line per number, in order, and only
+`cargo xtask catalog` writes it. The first run gave Doctrina's 25 rules the numbers 1 to 25 and
+its 13 skills 26 to 38:
 
 ```text
 # Written by `cargo xtask catalog`. Never edit by hand.
 1 rule android
 2 rule c
 …
-26 skill apply-apache-license
+25 rule writing
+26 skill add-roadmap-tasks
 …
-41 retired rule example-removed
+38 skill sweep-code
 ```
 
-- `cargo xtask catalog` gives each new entry the next number after the highest ever used, marks
-  an entry that left the catalog `retired`, and never renumbers. Keeping a number across a rename
-  is an explicit flag, `--rename <old> <new>`, which the maintainer passes after reviewing the
-  sync's report.
-- The first run numbers Doctrina's rules, then its skills, then the modules, each in alphabetical
-  order.
+- **The line format:** `<number> [retired] <kind> <name> [was <old name>]`, with a kind of `rule`
+  or `skill`, and names of lowercase ASCII letters, digits, and `-`. Numbers start at 1 and go up
+  by one, line by line, and each kind and name appears on one line only. A line that starts with
+  `#` is a comment. A register that breaks any of these fails the command, with the line number.
+- **New entries:** `cargo xtask catalog` gives each one the next number after the highest ever
+  used, in the order rules, then skills, then (from M4.3) modules, each in alphabetical order. It
+  never renumbers.
+- **Entries that leave:** an entry that left the catalog keeps its line, marked `retired`, and its
+  number is never given to another entry. An entry that comes back under the kind and name of a
+  retired line gets its old number back (the maintainer's choice on 2026-12-06).
+- **Renames:** `--rename <old> <new>` keeps the number of an entry that Doctrina renamed. The
+  maintainer passes it after reviewing the sync's report, which flags each removal that looks
+  like a rename. The line takes the new name and records the old one, as in
+  `5 rule prose was writing`, so the history check below can tell a rename from a number given to
+  another entry (the maintainer's choice on 2026-12-06). Each `--rename` must name one entry
+  that left the catalog, under `old`, and an entry of the same kind with no number yet, under
+  `new`. The flag can be given more than once.
+- **The copy it reads:** it refuses a Doctrina copy with anything besides `SOURCE`, `LICENSE`,
+  `README.md`, `rules/<name>.md`, and `skills/<name>/`; a symbolic link, which it never follows;
+  text that isn't UTF-8; a missing `SOURCE`, `LICENSE`, or `README.md`; a `SOURCE` that isn't
+  Doctrina's URL and a commit hash on one line; and an entry with no summary.
+- **`--check`** writes nothing. It fails when the register or the index differs from what the
+  command would write, and when a number in the register on `origin/main` is gone from the
+  register or belongs to another entry. A number keeps its entry when it keeps its kind and its
+  name, or when its line names the old name with `was`; retiring the entry, or bringing it back,
+  keeps it too. A `main` with no register yet has nothing to compare. The check runs here, not in
+  a unit test, so that only CI's `catalog` job needs `main`: it fetches every branch, and the
+  test jobs don't (the maintainer's choice on 2026-12-06). Without `origin/main`, the check fails
+  and says to run `git fetch origin main`.
+- **Its output:** each change, as `new rule go: number 39` or
+  `rule writing left the catalog: number 25 retired`, then a line with the counts. `--check`
+  prints each change it would make, each file that differs, and each number that moved, on
+  standard error, then the number of problems.
+- **Exit codes:** 0 when the files were written or match, 1 when they differ or the run failed,
+  and 2 for a command line it can't use.
 
 ## Summaries
 
-- **A rule:** the text after the colon in the rule's bullet in the "Rules" list of Doctrina's
-  `README.md`, up to the first period. Doctrina's own `AGENTS.md` keeps that bullet's shape,
-  because its website reads it. When a rule has no bullet, the first sentence of the rule's first
-  paragraph.
-- **A skill:** its `description` front matter, cut at the first period.
-- **A module:** the `summary` in its `mod.rs` ([`modules.md`](modules.md)).
+Built in M2.2 for rules and skills, in `xtask/src/catalog/summary.rs`. A summary is one sentence
+on one line: the text is joined into one line, with each run of spaces and line breaks made one
+space, and cut before its first period that ends a sentence, a `.` followed by a space or by the
+end of the text. A period inside a word, as in `Node.js` or `.ts`, doesn't end it.
 
-`list` shortens a summary to fit one line of 100 columns; `show` prints the whole entry.
+- **A rule:** the first sentence of the text after the colon in the rule's bullet in the "Rules"
+  list of Doctrina's `README.md`, the section under `## Rules`. A bullet can wrap onto lines
+  indented under it, and when two bullets link to one rule, the first wins. Doctrina's own
+  `AGENTS.md` keeps that bullet's shape, because its website reads it. When a rule has no
+  bullet, the first sentence of the rule's first paragraph, after any front matter and headings.
+- **A skill:** the first sentence of its `description` front matter.
+- **A module:** the `summary` in its `mod.rs` ([`modules.md`](modules.md)), from M4.3.
+
+`list` shortens a summary to fit one line of 100 columns; `show` prints the whole entry (tasks
+M2.4 and M3.2).
 
 ## The generated index
 
-Planned in M2.2. `cargo xtask catalog` writes `src/catalog/index.rs` and, from M4.3,
-`src/modules.rs`, from the register and the files. They are checked in and never edited by hand;
-`--check` fails when they differ from what the command would write. The index embeds every file
-with `include_str!`, so a missing file fails the build.
+Built in M2.2 for rules and skills, in `xtask/src/catalog/index.rs`. `cargo xtask catalog`
+writes `src/catalog/index.rs` from the register and the copy, and, from M4.3,
+`src/modules.rs`. Both are checked in and never edited by hand. `--check` fails when they differ
+from what the command would write. The index holds:
+
+- `DOCTRINA_COMMIT`, the commit that `catalog/doctrina/SOURCE` records;
+- `DOCTRINA_LICENSE`, Doctrina's `LICENSE`, which covers every rule and skill;
+- `ENTRIES`, every entry in the order of their numbers, with its files in the order of their
+  paths;
+- and `RETIRED`, every retired number, with the kind and name of the entry it belonged to.
+
+The index embeds every file with `include_str!`, by its path from `src/catalog/`, such as
+`../../catalog/doctrina/rules/rust.md`. So the binary carries the text, and a missing file fails
+the build. The command writes the index in the layout that rustfmt gives it, so
+`cargo fmt --all --check` passes without `xtask` running rustfmt, which the dated nightly of
+`cargo xtask coverage` doesn't install.
+
+**A sync keeps the index in step** (the maintainer's choice on 2026-12-06). The library embeds
+each file that the index names, and `xtask` is built on the library, so a sync that removed one
+of those files would leave `xtask` unable to compile, and so unable to run the `catalog` command
+that fixes the index. So when `cargo xtask sync-doctrina` writes a new copy and the repository
+has an index, it also rewrites the index for the new copy, with the register as it is:
+
+- an entry the register numbers stays, with its new summary and files;
+- an entry the register numbers but whose files the copy no longer has drops out of `ENTRIES`;
+- an entry the register doesn't number yet stays out;
+- and `RETIRED` keeps the register's retired lines.
+
+It works the index out before it writes the copy, so a register it can't read stops the sync
+before it writes anything. It never changes the register. After the sync,
+`cargo xtask catalog` numbers each new entry and retires each one that left, and
+`cargo xtask catalog --check` fails until it has.
 
 ## Invariants
 
@@ -135,14 +215,17 @@ with `include_str!`, so a missing file fails the build.
 5. Every embedded file is UTF-8, at most 1 MiB, and has a name in `[a-z0-9-]` plus its
    extension; `catalog/doctrina/` holds at most 256 files besides `SOURCE`.
 6. `catalog/doctrina/` holds no symbolic link.
+7. After a sync, `src/catalog/index.rs` names only files that the new copy holds, so the library
+   compiles before `cargo xtask catalog` runs.
 
 ## Tests
 
 | Invariant | Test |
 | --- | --- |
-| 1, 3 | `cargo xtask catalog --check` in CI (M2.2) |
-| 2 | a unit test that compares `numbers.txt` with its version on `origin/main` and fails on a changed or reused number (M2.2) |
+| 1, 3 | `cargo xtask catalog --check` in the `catalog` job of CI, and `this_repository_s_register_and_index_are_current` in `xtask/src/catalog/`, which every test job runs; in `src/catalog/`, `numbers_every_entry_and_retired_number_once_from_one` and `embeds_each_file_of_an_entry_as_the_catalog_holds_it`; in `xtask/src/catalog/`, tests on fixture copies such as `numbers_the_catalog_and_writes_the_register_and_the_index`, `numbers_a_new_entry_after_the_highest_and_retires_one_that_left`, and `check_reports_each_stale_file_and_writes_nothing`, and the tests in `register.rs` and `index.rs` |
+| 2 | `cargo xtask catalog --check` in the `catalog` job of CI, against `origin/main`; `check_fails_when_a_number_changes_or_is_reused_since_the_base` on a fixture repository, and `finds_a_changed_or_reused_number_and_a_number_that_is_gone` in `register.rs`; and `keeps_the_numbers_of_the_first_entries` in `src/catalog/` |
 | 4 | `cargo xtask sync-doctrina --check` in the "Doctrina copy" job of CI; in `xtask/src/sync_doctrina/`, `copies_the_commit_and_rewrites_the_readme_links_that_leave_the_copy`, `check_reports_each_difference_and_writes_nothing`, and the `readme.rs` tests |
 | 5, 6 | tests in `xtask/src/sync_doctrina/` on fixture checkouts: `refuses_a_symbolic_link_in_the_commit`, `refuses_a_submodule_in_the_commit`, `takes_a_file_at_the_size_limit_and_refuses_one_byte_more`, `refuses_text_that_is_not_utf8`, and `refuses_a_bad_name`; and in `checkout.rs`, `refuses_one_file_past_the_limit_on_the_count` and `refuses_a_path_the_catalog_cannot_hold` |
 | the copy's writes | `replaces_a_symbolic_link_inside_the_copy_without_following_it`, `refuses_a_catalog_folder_that_is_a_symbolic_link`, `refuses_a_copy_that_is_a_file`, and `refuses_a_checkout_with_uncommitted_changes_in_what_it_copies` |
-| summaries | unit tests on fixture READMEs, rules, and skills (M2.2) |
+| 7 | `refreshes_the_index_for_a_new_copy_without_numbering_anything` in `xtask/src/catalog/`; `rewrites_the_index_for_the_new_copy_with_the_register_as_it_is` and `a_register_it_cannot_read_stops_the_sync_before_it_writes` in `xtask/src/sync_doctrina/` |
+| summaries | the tests in `summary.rs`, on fixture READMEs, rules, and skills, and `needs_a_summary_for_every_entry` |
