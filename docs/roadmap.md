@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** milestones M1, M2, and M4 under way, with every task of M1 ticked and its exit
-criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.3, M2.5, M4.1, and M4.2 are ticked:
+criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.5, M4.1, and M4.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -19,8 +19,10 @@ and function coverage on a pinned nightly toolchain and fails below its floors, 
 `cargo xtask sync-doctrina` has copied Doctrina's 25 rules and 13 skills at commit `1f21b08` into
 `catalog/doctrina/`, which a CI job checks against that commit, and `cargo xtask catalog` has
 numbered them 1 to 38 in `catalog/numbers.txt` and generated the index that compiles them into
-the library, which a CI job checks against the register on `main`. None of Agenticforge's
-features is built. The next task is M2.4, which adds `agenticforge list` and `show`.
+the library, which a CI job checks against the register on `main`, and `agenticforge list` prints
+every rule and skill with its number, `agenticforge show <number>` prints one, and `--version`
+names the Doctrina commit. Nothing is installed in a project yet. The next task is M2.6, which
+plans where each client reads rules and skills, and writes the block in `AGENTS.md`.
 (2026-12-06)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
@@ -543,7 +545,33 @@ reads `AGENTS.md` or Agent Skills can use them.
   - Verify: `cargo test --workspace --locked cli_doc` (expect pass);
     `cargo run --quiet -- --no-such-flag; echo $?` (expect an error naming the flag, then `2`)
 
-- [ ] **M2.4 — cli: `list` and `show`**
+- [x] **M2.4 — cli: `list` and `show`**
+  - Note: done on 2026-12-06. `list` and `show` are in `src/cli/args.rs` and `src/cli/mod.rs`,
+    with `Kind::ALL`, `Kind::name`, and `Entry::main_file` in `src/catalog/mod.rs`. The choices
+    the spec left open are in `docs/subsystems/cli.md`, "Arguments and the command tree":
+    `--kind` takes `rule` or `skill` until M4.3; a flag of a command other than the root has no
+    request of its own (`Flag::request` is `None`), and `--help` shows it only in that command's
+    usage line; `list` writes the headings `Rules:` and `Skills:`, aligns the columns across
+    kinds, and keeps each line to 100 characters, counted as characters, by cutting a summary
+    after its last whole word with `…`; `show` prints the main file byte for byte, and not a
+    skill's other files; its number is the digits 0 to 9, up to `u32::MAX`; and `--version`
+    prints a second line, `Doctrina commit <hash>`.
+  - Note: the catalog has no retired number yet, so the unit test
+    `a_retired_number_exits_with_2_and_names_its_entry` checks the retired case of `Accept`
+    through `Error::Catalog` with a fixture; an unknown number runs through `run` and the built
+    binary.
+  - Note: on 2026-12-06 with Rust 1.100.0 on Linux, `cargo test --workspace --locked list` and
+    `cargo test --workspace --locked show` passed, and `cargo run --quiet -- list` printed the 38
+    entries with the numbers and names in `catalog/numbers.txt`, no line over 100 characters. The
+    workspace's 629 tests and the other checks in "Everyday commands" passed. Coverage went from
+    lines 98.84%, branches 88.34%, regions 98.27%, and functions 98.40% to 98.88%, 88.62%,
+    98.31%, and 98.48%. Every new line and branch is covered; the five new regions that no test
+    reaches are failures that can't happen, such as a write to a `String`. Clippy passed for
+    `aarch64-apple-darwin`, and for this package for `x86_64-pc-windows-msvc`. The tests haven't
+    run on macOS or Windows: on `main` at `6c50e32`, CI's test job fails on macOS in two
+    `sync_doctrina` tests, whose fixture name `rules/Rust.md` meets `rules/rust.md` on a file
+    system that ignores case, and on Windows, where an `xtask` catalog test calls
+    `std::os::unix::fs::symlink` without `#[cfg(unix)]` and doesn't compile.
   - Note (from M2.3): add `list` and `show` to `COMMANDS` in `src/cli/args.rs`, each with a
     `` ## `agenticforge list` `` section and a `Flag` table in `docs/cli.md`, which
     `tests/cli_doc.rs` reads. The parser treats every argument that isn't a flag of the root as an
@@ -625,6 +653,10 @@ reads `AGENTS.md` or Agent Skills can use them.
     replaces that with the list and the prompt, in `docs/cli.md` too. Add exit codes 3 and 4 to
     `Exit` and `Exit::ALL` in `src/cli/exit.rs` and to the table in `docs/cli.md`.
     `tests/cli.rs` exists, with the helpers `agenticforge` and `assert_output`.
+  - Note (from M2.4): `list` in `src/cli/mod.rs` returns the text of `agenticforge list`, which
+    the prompt prints first. `entry_number` in `src/cli/args.rs` reads one entry number, the
+    digits 0 to 9 up to `u32::MAX`, for the number syntax to reuse, and `catalog::find` with
+    `Error::Catalog` already exits with code 2 for an unknown or retired number.
   - Note (from M2.5): `Project::check` returns each refusal before anything is written, which
     fits exit code 3; `Project::apply` can also fail after writing some files, with `Error::Io`,
     `Error::TemporaryNamesTaken`, or a symbolic link or file that appeared after the checks. A
@@ -645,6 +677,8 @@ reads `AGENTS.md` or Agent Skills can use them.
     folder, run `agenticforge`, type two numbers, and answer `y` (expect the files the plan listed)
 
 - [ ] **M2.8 — cli: measure `list` and enforce its budget**
+  - Note (from M2.4): `agenticforge list` reads nothing from disk: it formats the entries that
+    the binary embeds into one `String` and writes it with one `write_all` and one `flush`.
   - Depends: M2.4
   - Do: build `cargo xtask bench`, which builds the release binary, runs `list` 50 times, and
     fails when the median wall time is over the budget in `docs/00-overview.md`. Record the
@@ -820,6 +854,10 @@ with each client a project uses, and runs the servers from its own binary.
     `xtask/src/catalog/` writes the index in rustfmt's layout by hand, and its tests pin the
     layout, so check `src/modules.rs` with `cargo fmt --all --check` too. A sync rewrites the
     index through `refreshed_index`, which leaves modules alone.
+  - Note (from M2.4): add each new kind to `Kind::ALL` and `Kind::name` in `src/catalog/mod.rs`
+    (`agent` and `mcp-server`), to `heading` in `src/cli/mod.rs`, and to the usage of `LIST` in
+    `src/cli/args.rs` and the `--kind` row in `docs/cli.md`; and teach `Entry::main_file` that a
+    module's main file is its `README.md`, which `show` prints.
   - Depends: M2.2
   - Do: build the module description, `src/modules.rs` generation, the scaffold templates, and
     the version check against the base branch, as `docs/subsystems/modules.md` describes

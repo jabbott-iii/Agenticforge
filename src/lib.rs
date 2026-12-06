@@ -15,7 +15,7 @@
 
 //! The library behind the `agenticforge` command.
 //!
-//! Agenticforge will list the rules and skills of [Doctrina] under numbers that never change, and
+//! Agenticforge lists the rules and skills of [Doctrina] under numbers that never change, and will
 //! copy the ones a user types into the project in the current folder. It will also install agents
 //! and Model Context Protocol (MCP) servers, programs that give AI coding agents tools to call.
 //! The [roadmap] says which parts are built.
@@ -41,7 +41,7 @@
 //! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry; no server is built in yet | `formats` | M4.2 |
 //! | [`install`] | Checks paths and plans against the project, and writes files inside the project root only; it will also keep the managed blocks and the record of installed entries | `formats` | M2.5, M3.1 |
 //! | `clients` | Plan where each kind of entry goes for each client | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
-//! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, and runs `agenticforge mcp`; it will also read the prompt and run the other commands | every module above | M2.3, M4.2 |
+//! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, and runs `agenticforge list`, `show`, and `mcp`; it will also read the prompt and run the other commands | every module above | M2.3, M2.4, M4.2 |
 //!
 //! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` will be
 //! compiled in through `modules.rs`, which `cargo xtask catalog` generates (M4.3). They may use

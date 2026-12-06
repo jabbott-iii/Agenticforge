@@ -6,7 +6,7 @@ the ones a user types into the project in the current folder. It will also insta
 servers, which it carries as modules, into a project. MCP is the Model Context Protocol, which AI
 coding agents use to call tools that another program provides.
 
-None of Agenticforge's features is built yet. Agenticforge replaces Grimoire, the project this
+Most of Agenticforge's features aren't built yet. Agenticforge replaces Grimoire, the project this
 repository held before ([ADR-0001](docs/adr/0001-agenticforge-replaces-grimoire.md)). Task M1.1
 removed Grimoire's code and files, which remain readable in Git history.
 
@@ -95,7 +95,7 @@ details** section holds Agenticforge's values. All 13 of Doctrina's skills are i
 | `src/install/` | Root-confined reads and writes ([ADR-0010](docs/adr/0010-writes-confined-to-the-project-root.md)), plans, managed blocks (the marked sections Agenticforge owns in shared files such as `AGENTS.md`), the record of installed entries, and the update merge | Present: paths, plans, the checks before writing, and the writer (M2.5); the managed blocks, the record, and the update merge planned, M2.6, M2.7, and M3.1 |
 | `src/clients/` | Where each kind of entry goes for each client ([ADR-0004](docs/adr/0004-standard-conventions-for-any-llm.md)) | Planned, M2.6, M4.6, and M4.7 |
 | `src/mcp/` | The MCP runtime over standard input and output ([ADR-0008](docs/adr/0008-mcp-over-stdio-in-the-binary.md)): the loop, the JSON-RPC messages, MCP 2025-11-25 and 2026-07-28, the tool registry, and `SERVERS`, the servers built into the binary | Present (M4.2), with no server yet; `doctrina` planned, M4.4, and `roadmap` with `--root`, M4.5 |
-| `src/cli/` | Arguments, the number prompt, commands, output, and exit codes | Present: the arguments, `--help`, `--version`, the output, and exit codes 0 to 2 (M2.3), and `agenticforge mcp <name>` (M4.2); the other commands and the prompt planned, M2.4 to M3.3 |
+| `src/cli/` | Arguments, the number prompt, commands, output, and exit codes | Present: the arguments, `--help`, `--version`, the output, and exit codes 0 to 2 (M2.3), `agenticforge mcp <name>` (M4.2), and `agenticforge list` and `show` (M2.4); the other commands and the prompt planned, M2.7 to M3.3 |
 | `src/temp_project.rs` | `TempProject`, the temporary-project helper, compiled only for the library's tests (`docs/04-quality.md`) | Present, M2.5 |
 | `src/test_rng.rs` | `TestRng`, the seeded generator for property tests, compiled only for the library's tests (`docs/04-quality.md`) | Present, M4.1 |
 | `catalog/doctrina/` | The copy of Doctrina's rules and skills, its license and README, and `SOURCE`, the commit it came from ([ADR-0006](docs/adr/0006-embedded-doctrina.md)). Written only by `cargo xtask sync-doctrina` | Present (M2.1) |

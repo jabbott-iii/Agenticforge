@@ -23,6 +23,7 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
+use agenticforge::catalog;
 use agenticforge::cli::{self, Exit};
 use agenticforge::mcp;
 
@@ -78,12 +79,97 @@ fn no_arguments_print_the_help_and_exit_with_0() {
 }
 
 #[test]
-fn version_prints_the_package_version_and_exits_with_0() {
+fn version_prints_the_package_version_and_the_doctrina_commit_and_exits_with_0() {
     assert_output(
         &agenticforge(&os(&["--version"])),
         Exit::Success,
-        &format!("agenticforge {}\n", env!("CARGO_PKG_VERSION")),
+        &format!(
+            "agenticforge {}\nDoctrina commit {}\n",
+            env!("CARGO_PKG_VERSION"),
+            catalog::DOCTRINA_COMMIT
+        ),
         "",
+    );
+}
+
+#[test]
+fn list_prints_every_entry_with_its_number_and_exits_with_0() {
+    let args = os(&["list"]);
+    let (exit, stdout, stderr) = in_process(&args);
+    let output = agenticforge(&args);
+    assert_eq!(
+        (output.status.code(), &output.stdout, &output.stderr),
+        (Some(i32::from(exit.code())), &stdout, &stderr)
+    );
+    assert_eq!(exit, Exit::Success);
+    let text = String::from_utf8(output.stdout).unwrap();
+    let width = catalog::ENTRIES
+        .iter()
+        .map(|entry| entry.number.to_string().len())
+        .max()
+        .unwrap();
+    for entry in catalog::ENTRIES {
+        let start = format!("  {:>width$}  {} ", entry.number, entry.name);
+        assert!(
+            text.lines().any(|line| line.starts_with(&start)),
+            "{start:?} in {text}"
+        );
+    }
+}
+
+#[test]
+fn list_with_a_kind_prints_only_that_kind_and_exits_with_0() {
+    let output = agenticforge(&os(&["list", "--kind", "skill"]));
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.starts_with("Skills:\n"), "{text}");
+    let skills = catalog::ENTRIES
+        .iter()
+        .filter(|entry| entry.kind == catalog::Kind::Skill)
+        .count();
+    assert_eq!(text.lines().count(), 1 + skills, "{text}");
+}
+
+#[test]
+fn list_with_an_unknown_kind_exits_with_2_and_names_it() {
+    assert_output(
+        &agenticforge(&os(&["list", "--kind", "agent"])),
+        Exit::Usage,
+        "",
+        "error: unknown kind \"agent\"\n\
+         Run `agenticforge --help` to see how to use it.\n",
+    );
+}
+
+#[test]
+fn show_prints_the_text_of_the_entry_and_exits_with_0() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/catalog/doctrina/rules/android.md"
+    ))
+    .unwrap();
+    assert_output(&agenticforge(&os(&["show", "1"])), Exit::Success, &text, "");
+}
+
+#[test]
+fn show_with_an_unknown_number_exits_with_2() {
+    assert_output(
+        &agenticforge(&os(&["show", "9999"])),
+        Exit::Usage,
+        "",
+        "error: no entry has the number 9999\n\
+         Run `agenticforge list` to see the number of each entry.\n",
+    );
+}
+
+#[test]
+fn show_with_an_invalid_number_exits_with_2() {
+    assert_output(
+        &agenticforge(&os(&["show", "one"])),
+        Exit::Usage,
+        "",
+        "error: invalid entry number \"one\"\n\
+         Run `agenticforge --help` to see how to use it.\n",
     );
 }
 

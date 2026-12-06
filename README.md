@@ -8,8 +8,8 @@ agents, and an MCP server is a program that gives an agent tools to call.
 
 ## Status
 
-Early development. None of Agenticforge's features is built, and nothing is released yet. Task
-M1.1 removed the code of Grimoire, the project this repository held before
+Early development. Only `agenticforge list` and `show` are built, and nothing is released yet.
+Task M1.1 removed the code of Grimoire, the project this repository held before
 ([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
 Task M1.2 brought the rules and skills this repository follows in line with Doctrina. Task M1.3
 created the `agenticforge` package, and task M1.4 licensed it under the Apache License 2.0 only.
@@ -29,16 +29,21 @@ guide, the security policy, and the code of conduct for Agenticforge. Task M1.10
 coverage check that fails when the tests run less of the code than its floors allow. Task M2.1
 copied Doctrina's rules and skills into the repository from one recorded Doctrina commit, and
 CI checks that the copy still matches that commit. Task M2.2 gave each of the 38 rules and
-skills a number that never changes, and compiled them into the library, which no command
-shows yet. The next task, M2.4, adds `agenticforge list` and `show`. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+skills a number that never changes, and compiled them into the library. Task M2.4 added
+`agenticforge list`, which prints each rule and skill with its number, and
+`agenticforge show <number>`, which prints the text of one; `agenticforge --version` also names
+the Doctrina commit they come from. The next task, M2.6, plans where each coding agent reads rules
+and skills. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
 
-Everything in this section is planned; each item names the roadmap task that builds it.
+Each item names the roadmap task that builds it. Only the first is built, for rules and skills;
+the rest is planned.
 
-- **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill,
-  and each agent and MCP server, with a number that never changes and is never reused (M2.4).
+- **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
+  with a number that never changes and is never reused, and `agenticforge show <number>` prints
+  its text (M2.4). Agents and MCP servers join the list with their modules (M4.3).
 - **It copies what you type.** Run `agenticforge`, type numbers such as `1 4 7-9` at its prompt,
   or run `agenticforge add 1 4 7-9`. It shows every file it will write, asks, and then writes
   them (M2.7).

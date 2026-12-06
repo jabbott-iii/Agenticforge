@@ -40,12 +40,24 @@ pub enum Kind {
     Skill,
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+impl Kind {
+    /// Every kind, in the order `agenticforge list` groups them.
+    pub const ALL: [Self; 2] = [Self::Rule, Self::Skill];
+
+    /// The kind's name, as `catalog/numbers.txt` and `agenticforge list --kind` write it: `rule`
+    /// or `skill`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
             Kind::Rule => "rule",
             Kind::Skill => "skill",
-        })
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
     }
 }
 
@@ -63,6 +75,21 @@ pub struct Entry {
     pub summary: &'static str,
     /// The entry's files, in the order of their paths.
     pub files: &'static [File],
+}
+
+impl Entry {
+    /// The file that holds the entry's text, which `agenticforge show` prints: a rule's
+    /// `<name>.md`, or a skill's `SKILL.md`.
+    ///
+    /// Returns `None` only when the index is wrong. `cargo xtask sync-doctrina` refuses a rule or
+    /// a skill without that file, and a test checks every entry of [`ENTRIES`].
+    #[must_use]
+    pub fn main_file(&self) -> Option<&'static File> {
+        self.files.iter().find(|file| match self.kind {
+            Kind::Rule => file.path.strip_suffix(".md") == Some(self.name),
+            Kind::Skill => file.path == "SKILL.md",
+        })
+    }
 }
 
 /// A file of an entry.
@@ -196,6 +223,77 @@ mod tests {
             (Kind::Rule.to_string(), Kind::Skill.to_string()),
             ("rule".to_owned(), "skill".to_owned())
         );
+    }
+
+    #[test]
+    fn names_every_kind_in_the_order_list_groups_them() {
+        assert_eq!(Kind::ALL.map(Kind::name), ["rule", "skill"]);
+        assert_eq!(Kind::ALL.map(|kind| kind.to_string()), ["rule", "skill"]);
+    }
+
+    #[test]
+    fn every_entry_has_its_main_file() {
+        for entry in ENTRIES {
+            let expected = match entry.kind {
+                Kind::Rule => format!("{}.md", entry.name),
+                Kind::Skill => "SKILL.md".to_owned(),
+            };
+            assert_eq!(
+                entry.main_file().map(|file| file.path),
+                Some(expected.as_str()),
+                "{}",
+                entry.name
+            );
+        }
+    }
+
+    #[test]
+    fn finds_a_skills_main_file_among_its_other_files() {
+        static FILES: &[File] = &[
+            File {
+                path: "1-setup.md",
+                text: "setup",
+            },
+            File {
+                path: "SKILL.md",
+                text: "skill",
+            },
+            File {
+                path: "scripts/run.sh",
+                text: "run",
+            },
+        ];
+        let skill = Entry {
+            number: 3,
+            kind: Kind::Skill,
+            name: "next-task",
+            summary: "Next",
+            files: FILES,
+        };
+        assert_eq!(skill.main_file(), Some(&FILES[1]));
+    }
+
+    #[test]
+    fn finds_no_main_file_when_the_index_lacks_it() {
+        static OTHER: &[File] = &[File {
+            path: "README.md",
+            text: "readme",
+        }];
+        static NAMED_AFTER_ANOTHER: &[File] = &[File {
+            path: "go.md",
+            text: "go",
+        }];
+        assert_eq!(FIXTURE_ENTRIES[0].main_file(), None);
+        let skill = Entry {
+            files: OTHER,
+            ..FIXTURE_ENTRIES[1]
+        };
+        assert_eq!(skill.main_file(), None);
+        let rule = Entry {
+            files: NAMED_AFTER_ANOTHER,
+            ..FIXTURE_ENTRIES[0]
+        };
+        assert_eq!(rule.main_file(), None);
     }
 
     #[test]

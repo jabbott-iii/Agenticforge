@@ -82,6 +82,11 @@ Each entry has a kind, a name, a number, a one-line summary, and its files:
 ```rust
 pub enum Kind { Rule, Skill } // M4.3 adds Agent and McpServer
 
+impl Kind {
+    pub const ALL: [Kind; 2];           // in the order `list` groups them (M2.4)
+    pub const fn name(self) -> &'static str; // "rule" or "skill", as `--kind` takes it (M2.4)
+}
+
 pub struct Entry {
     pub number: u32,
     pub kind: Kind,
@@ -91,6 +96,11 @@ pub struct Entry {
 }
 
 pub struct File { pub path: &'static str, pub text: &'static str }
+
+impl Entry {
+    // The file `show` prints: a rule's `<name>.md`, or a skill's `SKILL.md` (M2.4).
+    pub fn main_file(&self) -> Option<&'static File>;
+}
 
 // A number whose entry left the catalog, with the entry it belonged to.
 pub struct Retired { pub number: u32, pub kind: Kind, pub name: &'static str }
@@ -165,8 +175,8 @@ end of the text. A period inside a word, as in `Node.js` or `.ts`, doesn't end i
 - **A skill:** the first sentence of its `description` front matter.
 - **A module:** the `summary` in its `mod.rs` ([`modules.md`](modules.md)), from M4.3.
 
-`list` shortens a summary to fit one line of 100 columns; `show` prints the whole entry (tasks
-M2.4 and M3.2).
+`list` shortens a summary so that its line fits in 100 characters; `show` prints the whole entry
+(tasks M2.4 and M3.2, as [`cli.md`](cli.md) describes).
 
 ## The generated index
 

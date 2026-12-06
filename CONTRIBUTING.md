@@ -1,7 +1,7 @@
 # Contributing to Agenticforge
 
-Agenticforge is a Rust command-line tool (CLI), `agenticforge`, that will list the rules and
-skills of [Doctrina](https://github.com/jabbott-iii/Doctrina) under numbers that never change and
+Agenticforge is a Rust command-line tool (CLI), `agenticforge`, that lists the rules and skills
+of [Doctrina](https://github.com/jabbott-iii/Doctrina) under numbers that never change, and will
 copy the ones a user types into a project. It will also install agents and Model Context Protocol
 (MCP) servers, which it carries as modules. MCP is the protocol that AI coding agents use to call
 tools that another program provides. Most of Agenticforge isn't built yet, and the

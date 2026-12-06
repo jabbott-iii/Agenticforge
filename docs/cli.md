@@ -10,12 +10,15 @@ the commands still to come, each with the task that adds it.
 
 ```text
 agenticforge [--help | --version]
+agenticforge list [--kind rule|skill]
+agenticforge show <number>
 agenticforge mcp <name>
 ```
 
 Every flag starts with `--`; there are no short forms such as `-h`. Agenticforge reads no
 configuration file and no environment variable. The command line is its only input, except for
-`agenticforge mcp`, which also reads standard input.
+`agenticforge mcp`, which also reads standard input. Every rule and skill is compiled into the
+binary, so `list` and `show` read no files and use no network.
 
 ## `agenticforge`
 
@@ -25,7 +28,59 @@ only argument.
 | Flag | What it does |
 | --- | --- |
 | `--help` | Prints the usage, each command and flag with what it does, and a link to this reference to standard output |
-| `--version` | Prints `agenticforge` and its version, for example `agenticforge 0.1.0`, to standard output |
+| `--version` | Prints two lines to standard output: `agenticforge` and its version, for example `agenticforge 0.1.0`, then the Doctrina commit that its rules and skills come from, for example `Doctrina commit 1f21b083548f1e26b11ade42908654e72549abd6` |
+
+## `agenticforge list`
+
+`agenticforge list` prints every entry in the catalog to standard output: Doctrina's rules, then
+its skills, each with its number. A number never changes and is never given to another entry, so
+a number means the same entry in every release
+([ADR-0005](adr/0005-stable-entry-numbers.md)).
+
+- Each kind starts with a heading, `Rules:` or `Skills:`, and a blank line separates the kinds. A
+  kind with no entries is left out.
+- Each entry takes one line: its number, right-aligned; its name; and its summary, one sentence on
+  what it is for. The columns line up across the kinds.
+- Within a kind, the entries are in the order of their numbers. A rule that Doctrina adds later
+  gets a number after the skills' numbers, and is still listed with the rules.
+- A line has at most 100 characters. A summary that doesn't fit ends after the last whole word
+  that does, with `…` after it. `agenticforge show` prints the whole entry. The limit counts
+  characters, not terminal columns: every summary is ASCII today, but a Chinese character, for
+  example, would take two columns.
+
+| Flag | What it does |
+| --- | --- |
+| `--kind` | Lists only the entries of the kind named after it: `--kind rule` or `--kind skill` |
+
+`--kind` without a kind, a kind other than `rule` or `skill`, and any other argument exit with
+code 2. Agents and MCP servers join the list and `--kind` with task M4.3.
+
+The list begins like this:
+
+```text
+Rules:
+   1  android                 how to build Android apps with Jetpack Compose as a senior mobile…
+   2  c                       how to write C as a senior engineer, covering what each standard from…
+```
+
+## `agenticforge show`
+
+`agenticforge show <number>` prints the text of the entry with that number to standard output: a
+rule's Markdown file, or a skill's `SKILL.md`, front matter included, as Doctrina wrote it at the
+commit that `--version` names. A skill's other files, when it has any, aren't printed. It takes
+exactly one argument, the number, and no flags.
+
+- The number is written in the digits 0 to 9, such as `19` or `019`. A sign, a space, or anything
+  else exits with code 2.
+- A number that no entry has exits with code 2, and so does a retired number, one whose entry left
+  the catalog; the error names the entry it belonged to.
+
+For example, `agenticforge show 9999` prints this to standard error and exits with code 2:
+
+```text
+error: no entry has the number 9999
+Run `agenticforge list` to see the number of each entry.
+```
 
 ## `agenticforge mcp`
 
@@ -79,4 +134,4 @@ Run `agenticforge --help` to see how to use it.
 | --- | --- |
 | 0 | Success |
 | 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, or `agenticforge mcp` couldn't read standard input |
-| 2 | The command line was invalid: an unknown command or flag, another argument after `--help` or `--version`, `mcp` without a server name or with more than one argument, or an unknown MCP server |
+| 2 | The command line was invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `mcp` without a server name, or an unknown MCP server |

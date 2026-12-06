@@ -1,24 +1,26 @@
 # 05 — Release
 
-**Status:** nothing is released, and none of Agenticforge's features is built yet. Milestone M1
-is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules and skills in
-line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task M1.4 licensed
-them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check that
-keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, task M1.7 made
+**Status:** nothing is released, and of Agenticforge's features only `list` and `show` are built.
+Milestone M1 is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules
+and skills in line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task
+M1.4 licensed them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check
+that keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, task M1.7 made
 the checks run in CI on Linux, macOS, and Windows and required them to pass before a merge, task
-M1.8 rewrote the community files for Agenticforge, task M1.9 chose the maintainer's
-`cargobay-codec` crate to read and write JSON and TOML, and task M1.10 added
-`cargo xtask coverage`, which measures test coverage on a pinned nightly toolchain and fails below
-its floors. Every task of M1 is ticked, and its exit criteria wait for the maintainer. In
-milestone M2, task M2.1 copied Doctrina's rules and skills into `catalog/doctrina/` with
-`cargo xtask sync-doctrina`, which CI runs to check the copy, task M2.2 numbered them for good in
-`catalog/numbers.txt` with `cargo xtask catalog`, which also generates the index that compiles
-them into the library, task M2.3 gave `agenticforge` its
-argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` lists, and task
-M2.5 built the root-confined writes that later commands use to change files in a project. In
+M1.8 rewrote the community files for Agenticforge, task M1.9 chose the maintainer's `cargobay-codec`
+crate to read and write JSON and TOML, and task M1.10 added `cargo xtask coverage`, which measures
+test coverage on a pinned nightly toolchain and fails below its floors. Every task of M1 is ticked,
+and its exit criteria wait for the maintainer. In milestone M2, task M2.1 copied Doctrina's rules
+and skills into `catalog/doctrina/` with `cargo xtask sync-doctrina`, which CI runs to check the
+copy, task M2.2 numbered them for good in `catalog/numbers.txt` with `cargo xtask catalog`, which
+also generates the index that compiles them into the library, task M2.3 gave `agenticforge` its
+argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` lists, task M2.4 added
+`agenticforge list`, which prints every rule and skill with its number, and
+`agenticforge show <number>`, which prints one, and named the Doctrina commit in `--version`, and
+task M2.5 built the root-confined writes that later commands use to change files in a project. In
 milestone M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and
 task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
-The next task is M2.4 in `docs/roadmap.md`, which adds `agenticforge list` and `show`.
+The next task is M2.6 in `docs/roadmap.md`, which plans where each client reads rules and skills,
+and writes the block in `AGENTS.md`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

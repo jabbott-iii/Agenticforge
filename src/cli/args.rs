@@ -24,6 +24,8 @@
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 
+use crate::catalog::Kind;
+
 /// One command of `agenticforge`: the words that start it, how to call it, what it does, and its
 /// flags.
 #[derive(Debug)]
@@ -44,10 +46,12 @@ pub struct Command {
 pub struct Flag {
     /// The flag as a user types it, such as `--help`.
     pub name: &'static str,
-    /// What the flag does, as `--help` describes it.
+    /// What the flag does. `--help` prints it for the flags of `agenticforge` itself; another
+    /// command's flags appear in its usage line.
     pub summary: &'static str,
-    /// What the command does when the flag is given.
-    pub(crate) request: Request,
+    /// What the command line asks for when the flag is its only argument, as with `--help`, or
+    /// `None` for a flag that changes what its command does, as `--kind` does for `list`.
+    pub(crate) request: Option<Request>,
 }
 
 /// What the command line asks `agenticforge` to do.
@@ -57,6 +61,10 @@ pub(crate) enum Request {
     Help,
     /// Print the version.
     Version,
+    /// List the catalog's entries: those of every kind, or only those of this one.
+    List(Option<Kind>),
+    /// Print the text of the entry with this number, which may not exist.
+    Show(u32),
     /// Run the MCP server with this name, which may not exist.
     Mcp(OsString),
 }
@@ -70,14 +78,37 @@ pub(crate) const ROOT: Command = Command {
         Flag {
             name: "--help",
             summary: "Print this help and exit",
-            request: Request::Help,
+            request: Some(Request::Help),
         },
         Flag {
             name: "--version",
-            summary: "Print the version and exit",
-            request: Request::Version,
+            summary: "Print the version and the Doctrina commit, and exit",
+            request: Some(Request::Version),
         },
     ],
+};
+
+/// `agenticforge list`'s one flag, which takes a kind after it.
+const KIND: Flag = Flag {
+    name: "--kind",
+    summary: "List only the entries of one kind: rule or skill",
+    request: None,
+};
+
+/// `agenticforge list`, which prints every entry of the catalog with its number.
+pub(crate) const LIST: Command = Command {
+    name: "agenticforge list",
+    usage: "agenticforge list [--kind rule|skill]",
+    summary: "Print every rule and skill with its number",
+    flags: &[KIND],
+};
+
+/// `agenticforge show <number>`, which prints the text of an entry.
+pub(crate) const SHOW: Command = Command {
+    name: "agenticforge show",
+    usage: "agenticforge show <number>",
+    summary: "Print the text of the entry with <number>",
+    flags: &[],
 };
 
 /// `agenticforge mcp <name>`, which runs an MCP server built into the binary until standard input
@@ -90,7 +121,7 @@ pub(crate) const MCP: Command = Command {
 };
 
 /// Every command of `agenticforge`, starting with `agenticforge` itself.
-pub const COMMANDS: &[Command] = &[ROOT, MCP];
+pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, MCP];
 
 /// A command line that `agenticforge` doesn't accept.
 #[derive(Debug, PartialEq, Eq)]
@@ -108,13 +139,18 @@ pub(crate) enum UsageError {
         /// The first argument after it.
         argument: OsString,
     },
-    /// A command lacks an argument it needs.
+    /// A command, or a flag that takes a value, lacks an argument it needs.
     MissingArgument {
-        /// The command, such as `agenticforge mcp`.
+        /// The command, such as `agenticforge mcp`, or the flag, such as `--kind`.
         command: &'static str,
         /// What it lacks, such as `a server name`.
         what: &'static str,
     },
+    /// `--kind` names a kind that the catalog doesn't have.
+    UnknownKind(OsString),
+    /// `agenticforge show` was given something other than a whole number from 0 to
+    /// 4,294,967,295 (`u32::MAX`), written in the digits 0 to 9.
+    InvalidNumber(OsString),
     /// `agenticforge mcp` names a server that isn't built into the binary.
     UnknownServer(OsString),
 }
@@ -128,6 +164,8 @@ impl fmt::Display for UsageError {
                 write!(f, "unexpected argument {} after {after:?}", Shown(argument))
             }
             Self::MissingArgument { command, what } => write!(f, "{command:?} needs {what}"),
+            Self::UnknownKind(kind) => write!(f, "unknown kind {}", Shown(kind)),
+            Self::InvalidNumber(number) => write!(f, "invalid entry number {}", Shown(number)),
             Self::UnknownServer(name) => write!(f, "unknown MCP server {}", Shown(name)),
         }
     }
@@ -149,39 +187,97 @@ impl fmt::Display for Shown<'_> {
 /// Reads the command line, without the program name, and returns what it asks for.
 ///
 /// With no arguments, it asks for the help. A flag that must stand alone, such as `--help`, has to
-/// be the only argument. `mcp` takes exactly one more argument, the server's name, which the
-/// parser doesn't look up.
+/// be the only argument. `list` takes nothing more, or `--kind` and a kind. `show` takes exactly
+/// one more argument, an entry number, which the parser doesn't look up. `mcp` takes exactly one
+/// more argument, the server's name, which the parser doesn't look up either.
 ///
 /// # Errors
 ///
 /// Returns [`UsageError::UnknownFlag`] for an argument that starts with `-` and isn't one of the
-/// flags in [`ROOT`], or that follows `mcp`, which has none; [`UsageError::UnknownCommand`] for
-/// any other argument that isn't one of those flags or `mcp`;
-/// [`UsageError::MissingArgument`] for `mcp` without a name; and
+/// flags in [`ROOT`], or that follows a command and isn't one of its flags;
+/// [`UsageError::UnknownCommand`] for any other first argument that isn't one of those flags or a
+/// command; [`UsageError::MissingArgument`] for `show` without a number, `mcp` without a name, or
+/// `--kind` without a kind; [`UsageError::UnknownKind`] for a kind that isn't `rule` or `skill`;
+/// [`UsageError::InvalidNumber`] for a number that isn't one; and
 /// [`UsageError::UnexpectedArgument`] for an argument after a flag that must stand alone, or
-/// after the name.
+/// after the last argument a command takes.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request, UsageError> {
     let mut args = args.into_iter();
     let Some(first) = args.next() else {
         return Ok(Request::Help);
     };
-    if first == "mcp" {
-        return parse_mcp(args);
+    match first.to_str() {
+        Some("list") => return parse_list(args),
+        Some("show") => return parse_show(args),
+        Some("mcp") => return parse_mcp(args),
+        _ => {}
     }
-    let Some(flag) = ROOT.flags.iter().find(|flag| first == flag.name) else {
-        return Err(if first.as_encoded_bytes().starts_with(b"-") {
+    // Every flag of the root stands alone, so each has a request of its own.
+    let Some((flag, request)) = ROOT
+        .flags
+        .iter()
+        .find(|flag| first == flag.name)
+        .and_then(|flag| Some((flag, flag.request.clone()?)))
+    else {
+        return Err(if starts_with_dash(&first) {
             UsageError::UnknownFlag(first)
         } else {
             UsageError::UnknownCommand(first)
         });
     };
     match args.next() {
-        None => Ok(flag.request.clone()),
+        None => Ok(request),
         Some(argument) => Err(UsageError::UnexpectedArgument {
             after: flag.name,
             argument,
         }),
     }
+}
+
+/// Reads the arguments after `list`: none, or `--kind` and the name of a kind.
+fn parse_list(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
+    let Some(argument) = args.next() else {
+        return Ok(Request::List(None));
+    };
+    if argument != KIND.name {
+        return Err(if starts_with_dash(&argument) {
+            UsageError::UnknownFlag(argument)
+        } else {
+            UsageError::UnexpectedArgument {
+                after: LIST.usage,
+                argument,
+            }
+        });
+    }
+    let Some(name) = args.next() else {
+        return Err(UsageError::MissingArgument {
+            command: KIND.name,
+            what: "a kind, rule or skill",
+        });
+    };
+    let Some(kind) = Kind::ALL.into_iter().find(|kind| name == kind.name()) else {
+        return Err(UsageError::UnknownKind(name));
+    };
+    no_more(&LIST, args)?;
+    Ok(Request::List(Some(kind)))
+}
+
+/// Reads the arguments after `show`: one entry number.
+fn parse_show(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
+    let Some(argument) = args.next() else {
+        return Err(UsageError::MissingArgument {
+            command: SHOW.name,
+            what: "an entry number",
+        });
+    };
+    if starts_with_dash(&argument) {
+        return Err(UsageError::UnknownFlag(argument));
+    }
+    let Some(number) = entry_number(&argument) else {
+        return Err(UsageError::InvalidNumber(argument));
+    };
+    no_more(&SHOW, args)?;
+    Ok(Request::Show(number))
 }
 
 /// Reads the arguments after `mcp`: one server name, which isn't a flag.
@@ -192,13 +288,34 @@ fn parse_mcp(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageE
             what: "a server name",
         });
     };
-    if name.as_encoded_bytes().starts_with(b"-") {
+    if starts_with_dash(&name) {
         return Err(UsageError::UnknownFlag(name));
     }
+    no_more(&MCP, args)?;
+    Ok(Request::Mcp(name))
+}
+
+/// Whether `argument` starts with `-`, as every flag does.
+fn starts_with_dash(argument: &OsStr) -> bool {
+    argument.as_encoded_bytes().starts_with(b"-")
+}
+
+/// Reads an entry number: one or more of the digits 0 to 9, for a number up to `u32::MAX`. A
+/// sign, a space, or another script's digits make it no number.
+fn entry_number(argument: &OsStr) -> Option<u32> {
+    argument
+        .to_str()
+        .filter(|text| text.bytes().all(|byte| byte.is_ascii_digit()))?
+        .parse()
+        .ok()
+}
+
+/// Checks that nothing follows the last argument that `command` takes.
+fn no_more(command: &Command, mut args: impl Iterator<Item = OsString>) -> Result<(), UsageError> {
     match args.next() {
-        None => Ok(Request::Mcp(name)),
+        None => Ok(()),
         Some(argument) => Err(UsageError::UnexpectedArgument {
-            after: MCP.usage,
+            after: command.usage,
             argument,
         }),
     }
@@ -322,8 +439,156 @@ mod tests {
     #[test]
     fn rejects_a_planned_command_as_unknown() {
         assert_eq!(
-            parse_strs(&["list"]),
-            Err(UsageError::UnknownCommand("list".into()))
+            parse_strs(&["add"]),
+            Err(UsageError::UnknownCommand("add".into()))
+        );
+    }
+
+    #[test]
+    fn asks_to_list_every_kind_with_no_flag() {
+        assert_eq!(parse_strs(&["list"]), Ok(Request::List(None)));
+    }
+
+    #[test]
+    fn asks_to_list_only_the_kind_given() {
+        assert_eq!(
+            parse_strs(&["list", "--kind", "rule"]),
+            Ok(Request::List(Some(Kind::Rule)))
+        );
+        assert_eq!(
+            parse_strs(&["list", "--kind", "skill"]),
+            Ok(Request::List(Some(Kind::Skill)))
+        );
+    }
+
+    #[test]
+    fn rejects_kind_without_a_kind() {
+        assert_eq!(
+            parse_strs(&["list", "--kind"]),
+            Err(UsageError::MissingArgument {
+                command: "--kind",
+                what: "a kind, rule or skill",
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_a_kind_the_catalog_does_not_have() {
+        for kind in ["agent", "mcp-server", "rules", "Rule", "", "--kind"] {
+            assert_eq!(
+                parse_strs(&["list", "--kind", kind]),
+                Err(UsageError::UnknownKind(kind.into())),
+                "{kind}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_an_unknown_flag_after_list() {
+        assert_eq!(
+            parse_strs(&["list", "--help"]),
+            Err(UsageError::UnknownFlag("--help".into()))
+        );
+    }
+
+    #[test]
+    fn rejects_an_argument_after_list_that_is_not_a_flag() {
+        assert_eq!(
+            parse_strs(&["list", "rule"]),
+            Err(UsageError::UnexpectedArgument {
+                after: "agenticforge list [--kind rule|skill]",
+                argument: "rule".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_an_argument_after_the_kind() {
+        assert_eq!(
+            parse_strs(&["list", "--kind", "rule", "--kind"]),
+            Err(UsageError::UnexpectedArgument {
+                after: "agenticforge list [--kind rule|skill]",
+                argument: "--kind".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn asks_to_show_the_number_given() {
+        assert_eq!(parse_strs(&["show", "1"]), Ok(Request::Show(1)));
+        assert_eq!(parse_strs(&["show", "38"]), Ok(Request::Show(38)));
+    }
+
+    #[test]
+    fn leaves_the_number_for_the_command_to_look_up() {
+        assert_eq!(parse_strs(&["show", "0"]), Ok(Request::Show(0)));
+        assert_eq!(parse_strs(&["show", "007"]), Ok(Request::Show(7)));
+        assert_eq!(
+            parse_strs(&["show", "4294967295"]),
+            Ok(Request::Show(u32::MAX))
+        );
+    }
+
+    #[test]
+    fn rejects_show_without_a_number() {
+        assert_eq!(
+            parse_strs(&["show"]),
+            Err(UsageError::MissingArgument {
+                command: "agenticforge show",
+                what: "an entry number",
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_a_number_that_is_not_one() {
+        // One past `u32::MAX`, a sign, spaces, a fraction, a word, an empty argument, and the
+        // Arabic-Indic digit one.
+        for number in ["4294967296", "+5", " 5", "5 ", "1.5", "one", "", "\u{661}"] {
+            assert_eq!(
+                parse_strs(&["show", number]),
+                Err(UsageError::InvalidNumber(number.into())),
+                "{number:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_a_negative_number_as_a_flag() {
+        assert_eq!(
+            parse_strs(&["show", "-5"]),
+            Err(UsageError::UnknownFlag("-5".into()))
+        );
+    }
+
+    #[test]
+    fn rejects_an_argument_after_the_number() {
+        assert_eq!(
+            parse_strs(&["show", "1", "2"]),
+            Err(UsageError::UnexpectedArgument {
+                after: "agenticforge show <number>",
+                argument: "2".into(),
+            })
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_number_that_is_not_utf8() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let number = OsString::from_vec(vec![b'1', 0xFF]);
+        assert_eq!(
+            parse([OsString::from("show"), number.clone()]),
+            Err(UsageError::InvalidNumber(number))
+        );
+    }
+
+    #[test]
+    fn rejects_show_in_another_case_as_an_unknown_command() {
+        assert_eq!(
+            parse_strs(&["Show", "1"]),
+            Err(UsageError::UnknownCommand("Show".into()))
         );
     }
 
@@ -412,6 +677,27 @@ mod tests {
     }
 
     #[test]
+    fn names_an_unknown_kind_escaped_in_quotes() {
+        let error = UsageError::UnknownKind("ag\tent".into());
+        assert_eq!(error.to_string(), r#"unknown kind "ag\tent""#);
+    }
+
+    #[test]
+    fn names_an_invalid_number_escaped_in_quotes() {
+        let error = UsageError::InvalidNumber("1\u{202e}2".into());
+        assert_eq!(error.to_string(), r#"invalid entry number "1\u{202e}2""#);
+    }
+
+    #[test]
+    fn names_the_flag_that_lacks_a_value() {
+        let error = UsageError::MissingArgument {
+            command: "--kind",
+            what: "a kind, rule or skill",
+        };
+        assert_eq!(error.to_string(), "\"--kind\" needs a kind, rule or skill");
+    }
+
+    #[test]
     fn names_an_unknown_server_escaped_in_quotes() {
         let error = UsageError::UnknownServer("doc\ntrina".into());
         assert_eq!(error.to_string(), r#"unknown MCP server "doc\ntrina""#);
@@ -474,12 +760,26 @@ mod tests {
     #[test]
     fn every_flag_of_the_root_parses_to_its_request() {
         for flag in ROOT.flags {
-            assert_eq!(
-                parse_strs(&[flag.name]),
-                Ok(flag.request.clone()),
-                "{}",
-                flag.name
-            );
+            let request = flag.request.clone();
+            assert!(request.is_some(), "{} has no request", flag.name);
+            assert_eq!(parse_strs(&[flag.name]).ok(), request, "{}", flag.name);
+        }
+    }
+
+    #[test]
+    fn every_flag_after_the_root_is_read_by_its_command() {
+        for command in COMMANDS.iter().skip(1) {
+            for flag in command.flags {
+                assert_eq!(flag.request, None, "{}", flag.name);
+                assert!(command.usage.contains(flag.name), "{}", flag.name);
+            }
+        }
+    }
+
+    #[test]
+    fn the_usage_of_list_names_every_kind() {
+        for kind in Kind::ALL {
+            assert!(LIST.usage.contains(kind.name()), "{kind}");
         }
     }
 

@@ -4,8 +4,9 @@ The `agenticforge` command: its arguments, its prompt, its commands, its output,
 codes. It is the public face of everything else, and the only part that prints to the terminal.
 It has no full-screen interface and no colors ([ADR-0013](../adr/0013-no-unsafe-code.md)), and its
 argument parser is written here ([ADR-0002](../adr/0002-no-third-party-code.md)). Task M2.3 built
-the parser, the output, `--help`, `--version`, and the first exit codes in `src/cli/`; tasks M2.4,
-M2.7, M3.2, M3.3, and M4.2 add the commands. [`docs/cli.md`](../cli.md) is the user reference.
+the parser, the output, `--help`, `--version`, and the first exit codes in `src/cli/`; task M4.2
+added `mcp`, and task M2.4 `list` and `show`; tasks M2.7, M3.2, and M3.3 add the other commands.
+[`docs/cli.md`](../cli.md) is the user reference.
 
 ## Why line prompts and a small parser
 
@@ -23,13 +24,13 @@ lists only what is built.
 | Command | What it does | Task |
 | --- | --- | --- |
 | `agenticforge` | Prints the numbered list and, on a terminal, asks for numbers to add | M2.7 |
-| `agenticforge list [--kind rule\|skill\|agent\|mcp-server]` | Prints every entry, grouped by kind: number, name, summary | M2.4 |
-| `agenticforge show <number>` | Prints an entry: a rule's or skill's text, or a module's `README.md` | M2.4 |
+| `agenticforge list [--kind rule\|skill\|agent\|mcp-server]` | Prints every entry, grouped by kind: number, name, summary | M2.4; `agent` and `mcp-server`, M4.3 |
+| `agenticforge show <number>` | Prints an entry: a rule's or skill's text, or a module's `README.md` | M2.4; modules, M4.3 |
 | `agenticforge add <numbers> [--client <name>]… [--yes] [--force]` | Plans, confirms, and copies entries into the current folder | M2.7 |
 | `agenticforge update [<numbers>] [--yes] [--force]` | Brings installed entries to the binary's version, keeping **Project details** | M3.2 |
 | `agenticforge remove <numbers> [--yes] [--force]` | Removes installed entries and their configuration entries | M3.3 |
 | `agenticforge mcp <name> [--root <dir>]` | Runs an MCP server module over stdio | M4.2; `--root`, M4.5 |
-| `agenticforge --help`, `--version` | Prints help or the version, and with `--version` the Doctrina commit | M2.3 |
+| `agenticforge --help`, `--version` | Prints help or the version, and with `--version` the Doctrina commit | M2.3; the Doctrina commit, M2.4 |
 
 `--client` takes `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`, and adds that
 client's bridges even when its folder doesn't exist yet ([`clients.md`](clients.md)). `--yes`
@@ -84,6 +85,43 @@ M4.2 added the first command after the root, `agenticforge mcp <name>`:
   input and standard output to `mcp::serve` ([`mcp.md`](mcp.md)). `--root` comes with the
   `roadmap` server in M4.5.
 
+M2.4 added `agenticforge list` and `agenticforge show <number>`, which read the catalog compiled
+into the binary ([`catalog.md`](catalog.md)):
+
+- **Flags of a command.** A `Flag` of the root stands alone and asks for something of its own, its
+  `request`; a flag of another command changes what that command does, so its `request` is
+  `None`, and the command's own parser reads it. `--help` lists only the root's flags, and each
+  other command's flags appear in its usage line, such as `agenticforge list [--kind rule|skill]`.
+- **`--kind`** takes the next argument, a kind's name in lowercase: `rule` or `skill`, from
+  `Kind::ALL` and `Kind::name`. `agent` and `mcp-server` join with their kinds in M4.3. A missing
+  kind, an unknown one, an argument other than `--kind`, and anything after the kind are usage
+  errors.
+- **The layout of `list`.** Each kind with entries gets a heading, `Rules:` or `Skills:`, in the
+  order of `Kind::ALL`, and a blank line separates the kinds. Within a kind, the entries are in
+  the order of their numbers, so a rule numbered after the skills still sits with the rules. A
+  line holds two spaces, the number right-aligned, two spaces, the name padded to the longest
+  name, two spaces, and the summary; the widths come from the entries printed.
+- **Long summaries.** A line has at most 100 characters, `LIST_WIDTH` in `src/cli/mod.rs`. A
+  longer summary ends after the last whole word that fits, followed by `…`, and a comma,
+  semicolon, or colon before the `…` is dropped. When even the first word doesn't fit, the cut
+  falls inside that word, and when the number and the name leave no room, the summary is left
+  out. The limit counts characters, not terminal columns: measuring the columns of every Unicode
+  character needs a table that this repository would have to write
+  ([ADR-0002](../adr/0002-no-third-party-code.md)), and every summary is ASCII today.
+- **The number of `show`** is one or more of the digits 0 to 9, up to `u32::MAX`, with leading
+  zeros allowed. An argument that starts with `-`, such as `-5`, is an unknown flag, and anything
+  else that isn't a number, such as `+5`, `1.5`, or a digit of another script, is an invalid
+  entry number. Both are usage errors, found before the catalog is read.
+- **What `show` prints.** A number that no entry has, and a retired one, exit with code 2, with
+  the error from `catalog::find` and the advice to run `agenticforge list`. Otherwise `show`
+  prints the entry's main file, `Entry::main_file`, byte for byte: a rule's `<name>.md`, or a
+  skill's `SKILL.md`, front matter included. A skill's other files aren't printed. An entry
+  without its main file means the generated index is wrong: it exits with code 1 and asks for a
+  bug report, as a wrong MCP server definition does.
+- **`--version`** prints a second line, `Doctrina commit <hash>`, with the full hash of
+  `catalog::DOCTRINA_COMMIT`. The first line stays `agenticforge <version>`, so a script that
+  reads only that line still works.
+
 ## Numbers
 
 `<numbers>` is one or more numbers or ranges, separated by spaces or commas: `3 7 12-14` or
@@ -129,7 +167,7 @@ the plans in M2.7.
 | --- | --- |
 | 0 | Success, including a prompt the user left empty |
 | 1 | The operation failed while running, for example a file couldn't be written, or `agenticforge mcp` couldn't read standard input |
-| 2 | The command line or the typed numbers were invalid, including an unknown MCP server |
+| 2 | The command line or the typed numbers were invalid, including an unknown kind, a number that no entry has or that is retired, and an unknown MCP server |
 | 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, or a file Agenticforge didn't write |
 | 4 | The user declined the plan, or input wasn't a terminal and `--yes` was missing |
 
@@ -148,6 +186,7 @@ the plans in M2.7.
 | 1 | `tests/cli_doc.rs` compares `COMMANDS` and `Exit::ALL` with `docs/cli.md`, and checks that it catches a renamed, missing, or reordered flag, an extra command, and an extra or missing exit code (M2.3) |
 | 2 to 4 | end-to-end tests in `tests/cli.rs` with the built binary, standard input from a pipe (M2.7) |
 | 4, for the command line | unit tests in `src/cli/args.rs` for each form of argument and each error, including an empty argument, one that isn't UTF-8, and one with control characters; end-to-end tests in `tests/cli.rs` of `--help`, `--version`, an unknown flag, and a standard output that fails (M2.3) |
+| `list` and `show` | unit tests in `src/cli/args.rs` for `--kind` and the number of `show`, each with every error, and in `src/cli/mod.rs` for the layout of `list` with fixture entries, the shortening of a summary, every entry of the catalog within 100 characters, the text `show` prints for a rule and a skill, and each error with its exit code; end-to-end tests in `tests/cli.rs` of `list`, `list --kind`, `show`, and their errors (M2.4) |
 | number parsing | unit tests for every form, every error, and the 1,000-number limit (M2.7) |
 | 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2) |
 | 5 | the MCP conversation tests in `tests/mcp.rs`, through the library, and `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs`, through the built binary (M4.2) |

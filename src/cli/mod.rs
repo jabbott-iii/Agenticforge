@@ -18,13 +18,15 @@
 //! [`run`] is the whole command. The binary calls it with the process's arguments, standard
 //! input, standard output, and standard error, and exits with the code it returns. It parses the
 //! arguments against [`COMMANDS`], does what they ask, writes through [`Output`], and gives each
-//! outcome one [`Exit`] code. Only `agenticforge mcp <name>` reads standard input: it hands it to
-//! [`mcp::serve`] with standard output. `docs/cli.md` is the user reference, and
-//! `docs/subsystems/cli.md` the design.
+//! outcome one [`Exit`] code. `agenticforge list` and `show` read the [`catalog`] compiled into
+//! the binary. Only `agenticforge mcp <name>` reads standard input: it hands it to [`mcp::serve`]
+//! with standard output. `docs/cli.md` is the user reference, and `docs/subsystems/cli.md` the
+//! design.
 //!
 //! # Example
 //!
 //! ```
+//! use agenticforge::catalog;
 //! use agenticforge::cli::{self, Exit, Output};
 //!
 //! let mut output = Output::new(Vec::new(), Vec::new());
@@ -32,20 +34,28 @@
 //! let (stdout, stderr) = output.into_parts();
 //!
 //! assert_eq!(exit, Exit::Success);
-//! assert_eq!(stdout, format!("agenticforge {}\n", env!("CARGO_PKG_VERSION")).into_bytes());
+//! let expected = format!(
+//!     "agenticforge {}\nDoctrina commit {}\n",
+//!     env!("CARGO_PKG_VERSION"),
+//!     catalog::DOCTRINA_COMMIT,
+//! );
+//! assert_eq!(String::from_utf8(stdout)?, expected);
 //! assert!(stderr.is_empty());
+//! # Ok::<(), std::string::FromUtf8Error>(())
 //! ```
 
 mod args;
 mod exit;
 mod output;
 
+use std::borrow::Cow;
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, BufRead, Write};
 
 use args::{Request, UsageError};
 
+use crate::catalog::{self, Entry, Kind};
 use crate::mcp;
 
 pub use args::{COMMANDS, Command, Flag};
@@ -54,6 +64,10 @@ pub use output::Output;
 
 /// Where `--help` sends a reader for the full reference.
 const REFERENCE: &str = "https://github.com/jabbott-iii/Agenticforge/blob/main/docs/cli.md";
+
+/// The most characters on one line of `agenticforge list`, so that each entry fits on one line of
+/// a terminal 100 columns wide.
+const LIST_WIDTH: usize = 100;
 
 /// Runs `agenticforge` with `args`, the command line without the program name, reads `input` if
 /// the command needs it, writes what it prints to `output`, and returns how it ended.
@@ -91,9 +105,11 @@ fn try_run<I: BufRead, O: Write, E: Write>(
     input: I,
     output: &mut Output<O, E>,
 ) -> Result<(), Error> {
-    let text = match args::parse(args).map_err(Error::Usage)? {
-        Request::Help => help(&args::ROOT, COMMANDS.get(1..).unwrap_or_default()),
-        Request::Version => version(),
+    let text: Cow<'static, str> = match args::parse(args).map_err(Error::Usage)? {
+        Request::Help => help(&args::ROOT, COMMANDS.get(1..).unwrap_or_default()).into(),
+        Request::Version => version().into(),
+        Request::List(kind) => list(catalog::ENTRIES, kind).into(),
+        Request::Show(number) => main_text(catalog::find(number).map_err(Error::Catalog)?)?.into(),
         Request::Mcp(name) => {
             let Some(server) = servers.iter().find(|server| name == server.name) else {
                 return Err(Error::Usage(UsageError::UnknownServer(name)));
@@ -147,9 +163,116 @@ impl fmt::Display for Help<'_> {
     }
 }
 
-/// The text `--version` prints.
+/// The text `--version` prints: the package's version, then the Doctrina commit that the
+/// catalog's rules and skills come from.
 fn version() -> String {
-    format!("agenticforge {}\n", env!("CARGO_PKG_VERSION"))
+    format!(
+        "agenticforge {}\nDoctrina commit {}\n",
+        env!("CARGO_PKG_VERSION"),
+        catalog::DOCTRINA_COMMIT
+    )
+}
+
+/// The text `agenticforge list` prints for `entries`, or for only those of the kind `only`.
+fn list(entries: &[Entry], only: Option<Kind>) -> String {
+    List { entries, only }.to_string()
+}
+
+/// Writes the entries of each kind under a heading, in the order of [`Kind::ALL`], with a blank
+/// line between kinds. Each entry takes one line: its number, right-aligned; its name; and as much
+/// of its summary as fits in [`LIST_WIDTH`] characters. The columns line up across kinds, and a
+/// kind with no entries is left out.
+struct List<'a> {
+    entries: &'a [Entry],
+    only: Option<Kind>,
+}
+
+impl fmt::Display for List<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |entry: &&Entry| self.only.is_none_or(|kind| entry.kind == kind);
+        let widest = |width: fn(&Entry) -> usize| {
+            self.entries
+                .iter()
+                .filter(shown)
+                .map(width)
+                .max()
+                .unwrap_or(0)
+        };
+        let number_width = widest(|entry| entry.number.to_string().len());
+        let name_width = widest(|entry| entry.name.chars().count());
+        // Two spaces before the number, and two after the number and after the name.
+        let summary_width = LIST_WIDTH.saturating_sub(number_width + name_width + 6);
+        let mut first = true;
+        for kind in Kind::ALL {
+            let mut group = self
+                .entries
+                .iter()
+                .filter(|entry| entry.kind == kind && shown(entry))
+                .peekable();
+            if group.peek().is_none() {
+                continue;
+            }
+            if !first {
+                f.write_str("\n")?;
+            }
+            first = false;
+            writeln!(f, "{}:", heading(kind))?;
+            for entry in group {
+                let line = format!(
+                    "  {:>number_width$}  {:name_width$}  {}",
+                    entry.number,
+                    entry.name,
+                    fit(entry.summary, summary_width)
+                );
+                writeln!(f, "{}", line.trim_end())?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The heading `agenticforge list` writes above the entries of `kind`.
+const fn heading(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Rule => "Rules",
+        Kind::Skill => "Skills",
+    }
+}
+
+/// `text` when it has at most `width` characters. Otherwise as many of its words as fit with `…`
+/// after them, without a comma, semicolon, or colon before the `…`, or, when even the first word
+/// doesn't fit, as many of its characters. With a `width` of 0, nothing.
+///
+/// It counts characters, not the columns a terminal gives them: each summary is ASCII today, but
+/// a Chinese character, for example, takes two columns.
+fn fit(text: &str, width: usize) -> Cow<'_, str> {
+    if text.chars().count() <= width {
+        return Cow::Borrowed(text);
+    }
+    if width == 0 {
+        return Cow::Borrowed("");
+    }
+    // `text` has more than `width` characters, so a character follows the first `width - 1`,
+    // which leave room for the `…`.
+    let end = text
+        .char_indices()
+        .nth(width - 1)
+        .map_or(text.len(), |(index, _)| index);
+    let (kept, rest) = text.split_at(end);
+    let kept = if rest.starts_with(' ') {
+        kept
+    } else {
+        kept.rfind(' ').map_or(kept, |space| &kept[..space])
+    };
+    Cow::Owned(format!("{}…", kept.trim_end_matches([' ', ',', ';', ':'])))
+}
+
+/// The text `agenticforge show` prints for `entry`: its main file.
+fn main_text(entry: &Entry) -> Result<&'static str, Error> {
+    entry
+        .main_file()
+        .map(|file| file.text)
+        .ok_or(Error::Index(entry.number))
 }
 
 /// Why a run of `agenticforge` didn't succeed.
@@ -157,6 +280,10 @@ fn version() -> String {
 enum Error {
     /// The command line was invalid.
     Usage(UsageError),
+    /// The number given to `agenticforge show` has no entry.
+    Catalog(catalog::Error),
+    /// The catalog's index lacks the main file of the entry with this number.
+    Index(u32),
     /// Standard input couldn't be read.
     Input(io::Error),
     /// Standard output couldn't be written.
@@ -179,8 +306,8 @@ impl Error {
     /// The exit code this failure gives.
     const fn exit(&self) -> Exit {
         match self {
-            Self::Usage(_) => Exit::Usage,
-            Self::Input(_) | Self::Output(_) | Self::Server(_) => Exit::Failure,
+            Self::Usage(_) | Self::Catalog(_) => Exit::Usage,
+            Self::Input(_) | Self::Output(_) | Self::Server(_) | Self::Index(_) => Exit::Failure,
         }
     }
 
@@ -188,6 +315,7 @@ impl Error {
     const fn advice(&self) -> &'static str {
         match self {
             Self::Usage(_) => "Run `agenticforge --help` to see how to use it.",
+            Self::Catalog(_) => "Run `agenticforge list` to see the number of each entry.",
             Self::Input(_) => {
                 "Check where standard input comes from: the program that started the server may \
                  have failed."
@@ -195,7 +323,7 @@ impl Error {
             Self::Output(_) => {
                 "Check where standard output goes: the pipe may have closed, or the disk may be full."
             }
-            Self::Server(_) => {
+            Self::Server(_) | Self::Index(_) => {
                 "This is a bug in Agenticforge. Please report it at \
                  https://github.com/jabbott-iii/Agenticforge/issues."
             }
@@ -207,6 +335,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Usage(error) => error.fmt(f),
+            Self::Catalog(error) => error.fmt(f),
+            Self::Index(number) => {
+                write!(f, "the catalog's index lacks the text of entry {number}")
+            }
             Self::Input(_) => f.write_str("couldn't read standard input"),
             Self::Output(_) => f.write_str("couldn't write to standard output"),
             Self::Server(_) => f.write_str("the MCP server's definition is wrong"),
@@ -217,7 +349,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Usage(_) => None,
+            Self::Usage(_) | Self::Catalog(_) | Self::Index(_) => None,
             Self::Input(error) | Self::Output(error) => Some(error),
             Self::Server(error) => Some(error),
         }
@@ -233,16 +365,23 @@ mod tests {
 Usage: agenticforge [--help | --version]
 
 Commands:
-  agenticforge mcp <name>  Run the MCP server <name> on standard input and output
+  agenticforge list [--kind rule|skill]  Print every rule and skill with its number
+  agenticforge show <number>             Print the text of the entry with <number>
+  agenticforge mcp <name>                Run the MCP server <name> on standard input and output
 
 Flags:
   --help     Print this help and exit
-  --version  Print the version and exit
+  --version  Print the version and the Doctrina commit, and exit
 
 The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/cli.md
 ";
 
     const USAGE_ADVICE: &str = "Run `agenticforge --help` to see how to use it.\n";
+
+    const LIST_ADVICE: &str = "Run `agenticforge list` to see the number of each entry.\n";
+
+    const BUG_ADVICE: &str = "This is a bug in Agenticforge. Please report it at \
+                              https://github.com/jabbott-iii/Agenticforge/issues.\n";
 
     /// Runs `run` on `args` and returns how it ended and what it wrote to each stream.
     fn run_on(args: &[&str]) -> (Exit, String, String) {
@@ -285,12 +424,16 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     }
 
     #[test]
-    fn version_prints_the_package_version() {
+    fn version_prints_the_package_version_and_the_doctrina_commit() {
         assert_eq!(
             run_on(&["--version"]),
             (
                 Exit::Success,
-                format!("agenticforge {}\n", env!("CARGO_PKG_VERSION")),
+                format!(
+                    "agenticforge {}\nDoctrina commit {}\n",
+                    env!("CARGO_PKG_VERSION"),
+                    catalog::DOCTRINA_COMMIT
+                ),
                 String::new()
             )
         );
@@ -311,11 +454,285 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     #[test]
     fn an_unknown_command_exits_with_2_and_names_the_command() {
         assert_eq!(
-            run_on(&["list"]),
+            run_on(&["add"]),
             (
                 Exit::Usage,
                 String::new(),
-                format!("error: unknown command \"list\"\n{USAGE_ADVICE}")
+                format!("error: unknown command \"add\"\n{USAGE_ADVICE}")
+            )
+        );
+    }
+
+    /// Entries for the layout of `list`: a rule numbered after a skill, which `list` still shows
+    /// with the rules, and names and numbers of different widths.
+    static ENTRIES: &[Entry] = &[
+        Entry {
+            number: 1,
+            kind: Kind::Rule,
+            name: "go",
+            summary: "Go code",
+            files: &[],
+        },
+        Entry {
+            number: 2,
+            kind: Kind::Rule,
+            name: "rust",
+            summary: "Rust code",
+            files: &[],
+        },
+        Entry {
+            number: 10,
+            kind: Kind::Skill,
+            name: "next-task",
+            summary: "Pick the next task",
+            files: &[],
+        },
+        Entry {
+            number: 11,
+            kind: Kind::Rule,
+            name: "zig",
+            summary: "Zig code",
+            files: &[],
+        },
+    ];
+
+    #[test]
+    fn list_groups_the_entries_by_kind_with_aligned_columns() {
+        assert_eq!(
+            list(ENTRIES, None),
+            "\
+Rules:
+   1  go         Go code
+   2  rust       Rust code
+  11  zig        Zig code
+
+Skills:
+  10  next-task  Pick the next task
+"
+        );
+    }
+
+    #[test]
+    fn list_with_a_kind_shows_and_measures_only_that_kind() {
+        assert_eq!(
+            list(ENTRIES, Some(Kind::Rule)),
+            "Rules:\n   1  go    Go code\n   2  rust  Rust code\n  11  zig   Zig code\n"
+        );
+        assert_eq!(
+            list(ENTRIES, Some(Kind::Skill)),
+            "Skills:\n  10  next-task  Pick the next task\n"
+        );
+    }
+
+    #[test]
+    fn list_leaves_out_a_kind_with_no_entries() {
+        assert_eq!(
+            list(&ENTRIES[..2], None),
+            "Rules:\n  1  go    Go code\n  2  rust  Rust code\n"
+        );
+        assert_eq!(
+            list(&ENTRIES[2..3], None),
+            "Skills:\n  10  next-task  Pick the next task\n"
+        );
+        assert_eq!(list(&ENTRIES[..2], Some(Kind::Skill)), "");
+        assert_eq!(list(&[], None), "");
+    }
+
+    #[test]
+    fn list_shortens_a_summary_to_fit_100_characters() {
+        let long = Entry {
+            summary: "how to write Rust as a senior engineer, covering type design, ownership, \
+                      errors and panics, untrusted input, concurrency, and tests",
+            ..ENTRIES[1]
+        };
+        assert_eq!(
+            list(&[long], None),
+            "Rules:\n  2  rust  how to write Rust as a senior engineer, covering type design, \
+             ownership, errors and…\n"
+        );
+        // The line has 95 characters: the next word, "panics", and its `…` would make it 102.
+        assert_eq!(
+            list(&[long], None).lines().nth(1).unwrap().chars().count(),
+            95
+        );
+    }
+
+    #[test]
+    fn list_leaves_out_the_summary_when_the_name_fills_the_line() {
+        let name = "a".repeat(95);
+        let entry = Entry {
+            name: name.leak(),
+            ..ENTRIES[0]
+        };
+        assert_eq!(
+            list(&[entry], None),
+            format!("Rules:\n  1  {}\n", "a".repeat(95))
+        );
+    }
+
+    #[test]
+    fn list_prints_every_entry_of_the_catalog_on_one_line_of_100_characters() {
+        let (exit, stdout, stderr) = run_on(&["list"]);
+        assert_eq!((exit, stderr.as_str()), (Exit::Success, ""));
+        assert!(stdout.starts_with("Rules:\n"), "{stdout}");
+        assert!(stdout.contains("\n\nSkills:\n"), "{stdout}");
+        let lines: Vec<&str> = stdout
+            .lines()
+            .filter(|line| line.starts_with("  "))
+            .collect();
+        assert_eq!(lines.len(), catalog::ENTRIES.len());
+        let mut entries: Vec<&Entry> = catalog::ENTRIES.iter().collect();
+        entries.sort_by_key(|entry| (entry.kind, entry.number));
+        for (line, entry) in lines.iter().zip(entries) {
+            let fields: Vec<&str> = line.split_whitespace().take(2).collect();
+            assert_eq!(
+                fields,
+                [entry.number.to_string().as_str(), entry.name],
+                "{line}"
+            );
+            assert!(line.chars().count() <= LIST_WIDTH, "{line}");
+        }
+    }
+
+    #[test]
+    fn list_with_a_kind_prints_only_that_kind() {
+        for kind in Kind::ALL {
+            let (exit, stdout, stderr) = run_on(&["list", "--kind", kind.name()]);
+            assert_eq!((exit, stderr.as_str()), (Exit::Success, ""));
+            assert_eq!(stdout, list(catalog::ENTRIES, Some(kind)));
+            assert!(stdout.starts_with(heading(kind)), "{stdout}");
+        }
+    }
+
+    #[test]
+    fn list_with_an_unknown_kind_exits_with_2_and_names_it() {
+        assert_eq!(
+            run_on(&["list", "--kind", "agent"]),
+            (
+                Exit::Usage,
+                String::new(),
+                format!("error: unknown kind \"agent\"\n{USAGE_ADVICE}")
+            )
+        );
+    }
+
+    #[test]
+    fn fit_keeps_a_text_that_fits() {
+        assert_eq!(fit("abc def", 7), Cow::Borrowed("abc def"));
+        assert_eq!(fit("", 0), Cow::Borrowed(""));
+    }
+
+    #[test]
+    fn fit_cuts_after_the_last_word_that_fits() {
+        assert_eq!(fit("abc defg", 7), "abc…");
+        assert_eq!(fit("abc def ghi", 8), "abc def…");
+    }
+
+    #[test]
+    fn fit_drops_punctuation_before_the_ellipsis() {
+        assert_eq!(fit("one, two", 7), "one…");
+        assert_eq!(fit("one; two", 7), "one…");
+        assert_eq!(fit("one: two", 7), "one…");
+    }
+
+    #[test]
+    fn fit_cuts_a_first_word_that_is_too_long() {
+        assert_eq!(fit("abcdefghij", 5), "abcd…");
+        assert_eq!(fit("abc", 1), "…");
+        assert_eq!(fit("abc", 0), "");
+    }
+
+    #[test]
+    fn fit_counts_characters_not_bytes() {
+        assert_eq!(fit("ééé ééé", 7), "ééé ééé");
+        assert_eq!(fit("ééé ééé", 5), "ééé…");
+    }
+
+    #[test]
+    fn show_prints_the_text_of_a_rule() {
+        let rule = catalog::find(25).unwrap();
+        assert_eq!(rule.name, "writing");
+        assert_eq!(
+            run_on(&["show", "25"]),
+            (Exit::Success, rule.files[0].text.to_owned(), String::new())
+        );
+    }
+
+    #[test]
+    fn show_prints_the_skill_md_of_a_skill() {
+        let skill = catalog::find(33).unwrap();
+        let text = skill.main_file().unwrap().text;
+        assert!(text.starts_with("---\nname: next-task\n"), "{text}");
+        assert_eq!(
+            run_on(&["show", "33"]),
+            (Exit::Success, text.to_owned(), String::new())
+        );
+    }
+
+    #[test]
+    fn show_with_an_unknown_number_exits_with_2() {
+        for number in ["0", "4294967295"] {
+            assert_eq!(
+                run_on(&["show", number]),
+                (
+                    Exit::Usage,
+                    String::new(),
+                    format!("error: no entry has the number {number}\n{LIST_ADVICE}")
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn show_with_an_invalid_number_exits_with_2() {
+        assert_eq!(
+            run_on(&["show", "4294967296"]),
+            (
+                Exit::Usage,
+                String::new(),
+                format!("error: invalid entry number \"4294967296\"\n{USAGE_ADVICE}")
+            )
+        );
+    }
+
+    /// Writes `error` as `run` would, and returns its exit code and what it wrote to standard
+    /// error.
+    fn report(error: &Error) -> (Exit, String) {
+        let mut output = Output::new(Vec::new(), Vec::new());
+        output.error(error, error.advice());
+        (
+            error.exit(),
+            String::from_utf8(output.into_parts().1).unwrap(),
+        )
+    }
+
+    #[test]
+    fn a_retired_number_exits_with_2_and_names_its_entry() {
+        static RETIRED: catalog::Retired = catalog::Retired {
+            number: 2,
+            kind: Kind::Rule,
+            name: "c",
+        };
+        assert_eq!(
+            report(&Error::Catalog(catalog::Error::Retired(&RETIRED))),
+            (
+                Exit::Usage,
+                format!(
+                    "error: number 2 belonged to the rule c, which was removed from the catalog\n\
+                     {LIST_ADVICE}"
+                )
+            )
+        );
+    }
+
+    #[test]
+    fn an_entry_without_its_main_file_exits_with_1_and_asks_for_a_bug_report() {
+        let error = main_text(&ENTRIES[0]).unwrap_err();
+        assert_eq!(
+            report(&error),
+            (
+                Exit::Failure,
+                format!("error: the catalog's index lacks the text of entry 1\n{BUG_ADVICE}")
             )
         );
     }
@@ -364,12 +781,12 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
                 Flag {
                     name: "--a",
                     summary: "First",
-                    request: Request::Help,
+                    request: Some(Request::Help),
                 },
                 Flag {
                     name: "--longer",
                     summary: "Second",
-                    request: Request::Version,
+                    request: None,
                 },
             ],
         };
@@ -522,11 +939,11 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             (
                 Exit::Failure,
                 String::new(),
-                "error: the MCP server's definition is wrong: the tool name \"a b\" isn't 1 to \
-                 128 characters, each an ASCII letter or digit, '_', '-', or '.'\n\
-                 This is a bug in Agenticforge. Please report it at \
-                 https://github.com/jabbott-iii/Agenticforge/issues.\n"
-                    .to_owned()
+                format!(
+                    "error: the MCP server's definition is wrong: the tool name \"a b\" isn't 1 \
+                     to 128 characters, each an ASCII letter or digit, '_', '-', or '.'\n\
+                     {BUG_ADVICE}"
+                )
             )
         );
     }
