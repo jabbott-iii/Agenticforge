@@ -3,6 +3,10 @@ name: security-sweep
 description: Find security vulnerabilities in the code, dependencies, CI workflows, and Git history, prove each one locally, and patch the ones the user approves.
 argument-hint: "[path, area, or Git range such as v1.2.0..HEAD; empty means the whole repository]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Find and patch security vulnerabilities

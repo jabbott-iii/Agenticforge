@@ -3,6 +3,10 @@ name: build-language-packs
 description: "Translate an app's user-facing text into Mandarin Chinese, Hindi, Spanish, Arabic, French, Bengali, Portuguese, Indonesian, and Urdu, as checked language packs."
 argument-hint: "[languages, such as \"ar ur\"; empty means all nine] [path or area of the app]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Build language packs

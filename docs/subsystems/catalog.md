@@ -5,8 +5,8 @@ recorded Doctrina commit, and Agenticforge's own agent and MCP server modules. I
 entry a number that never changes ([ADR-0005](../adr/0005-stable-entry-numbers.md)) and compiles
 the content into the binary, so nothing is read from disk or the network at run time
 ([ADR-0006](../adr/0006-embedded-doctrina.md)). It lives in `catalog/` and `src/catalog/`, inside
-the one published package ([ADR-0009](../adr/0009-one-published-package.md)). Nothing here is
-built yet: tasks M2.1, M2.2, and M4.3 build it.
+the one published package ([ADR-0009](../adr/0009-one-published-package.md)). Task M2.1 built
+the Doctrina copy; tasks M2.2 and M4.3 build the rest.
 
 ## Why an embedded catalog with a number register
 
@@ -18,7 +18,8 @@ reaches users only with a release.
 
 ## The Doctrina copy
 
-Planned in M2.1. `cargo xtask sync-doctrina --from <checkout>` copies a local Doctrina checkout:
+Built in M2.1, in `xtask/src/sync_doctrina/`. `cargo xtask sync-doctrina --from <checkout>`
+copies the commit at a local Doctrina checkout's `HEAD`:
 
 ```text
 catalog/doctrina/
@@ -29,15 +30,44 @@ catalog/doctrina/
   skills/<name>/SKILL.md, and any other files in the skill's folder
 ```
 
-- It reads the checkout's commit with `git -C <checkout> rev-parse HEAD` and refuses a checkout
-  with uncommitted changes.
-- It copies only `rules/*.md`, `skills/*/`, `LICENSE`, and `README.md`, and refuses a symbolic
-  link, a file over 1 MiB, text that isn't UTF-8, and a name outside `[a-z0-9-]`.
-- It reports each entry added, removed, or changed, and each removal that looks like a rename (an
-  added entry whose text is mostly the removed one's).
-- `--check` compares `catalog/doctrina/` with a checkout of the commit in `SOURCE`, and fails on
-  any difference. CI checks out Doctrina at that commit for it (task M2.1 adds the command and its
-  job in `ci.yml`).
+- **It reads Git's objects, not the working tree.** It takes the commit with
+  `git rev-parse --verify HEAD^{commit}`, lists its files with `git ls-tree`, and reads each one
+  with `git cat-file blob`. So the copy is the commit byte for byte, whatever line endings the
+  working tree has, and a symbolic link is seen as the link Git records, never followed.
+- **It refuses a checkout with uncommitted changes** in `LICENSE`, `README.md`, `rules/`, or
+  `skills/`, untracked files included, because the copy wouldn't match what the working tree
+  shows. Changes elsewhere in the checkout don't matter.
+- **It refuses anything the catalog can't hold**, before it writes:
+  - a symbolic link or a submodule;
+  - more than 256 files, or a file over 1 MiB (the constants `MAX_FILES` and `MAX_FILE_BYTES`);
+  - text that isn't UTF-8;
+  - a name outside `[a-z0-9-]`: `rules/<name>.md`, and in a skill's folder `SKILL.md`, folders
+    named `<name>`, and files named `<name>` with an optional extension of `[a-z0-9]`;
+  - a commit without `LICENSE`, `README.md`, or a `SKILL.md` in each skill's folder;
+  - front matter in a rule or a `SKILL.md` that the reader in `xtask/src/front_matter.rs`
+    refuses ([`formats.md`](formats.md), "YAML front matter");
+  - a skill whose `name` isn't its folder's name, or that has no `description`, which Agent
+    Skills requires (SKILLS in [`docs/specs.md`](../specs.md)).
+- **It points the README's links that leave the copy at GitHub.** Doctrina's README links to its
+  website's banner and to two workflows, which the copy leaves out, so those links would break
+  and fail `cargo xtask links`. Each relative link whose target isn't in the copy becomes
+  `https://github.com/jabbott-iii/Doctrina/blob/<commit>/<path>`, or `raw/` for an image in an
+  HTML `src` attribute, so GitHub still shows it (the maintainer's choice on 2026-12-06). Every
+  other byte stays as Doctrina wrote it. A link that leads above Doctrina's root, or that isn't
+  written once on its line exactly as the link reads, fails the sync instead. Because these links
+  name the commit, every sync to a new commit changes `README.md`.
+- **It reports each difference** as a rule, a skill, or another file added, removed, or changed,
+  and each removal that looks like a rename: more than half of the removed entry's lines that
+  aren't blank appear in an added entry of the same kind.
+- **It writes only when something differs.** It removes the old `catalog/doctrina/` without
+  following any link inside it, then writes the new copy. It refuses to write when `catalog/` or
+  `catalog/doctrina/` is a symbolic link or a file.
+- `--check` compares `catalog/doctrina/` with the copy that a sync of the checkout would write,
+  writes nothing, and fails on any difference. The checkout must be at the commit in `SOURCE`;
+  a missing or unreadable `SOURCE` counts as a difference. The "Doctrina copy" job in `ci.yml`
+  reads the commit from `SOURCE`, checks out Doctrina at it, and runs `--check`.
+- Exit codes: 0 when the copy was written or matches, 1 when it differs or the run failed, and 2
+  for a command line it can't use.
 
 ## Entries and numbers
 
@@ -100,8 +130,10 @@ with `include_str!`, so a missing file fails the build.
 2. A number never changes and is never given to another entry, across every commit of
    `numbers.txt`.
 3. `src/catalog/index.rs` and `src/modules.rs` match what `cargo xtask catalog` would write.
-4. `catalog/doctrina/` matches Doctrina at the commit in `SOURCE`, byte for byte.
-5. Every embedded file is UTF-8, at most 1 MiB, and has a name in `[a-z0-9-]` plus its extension.
+4. `catalog/doctrina/` matches Doctrina at the commit in `SOURCE`, byte for byte, except the
+   links in `README.md` that leave the copy, which lead to GitHub at that commit.
+5. Every embedded file is UTF-8, at most 1 MiB, and has a name in `[a-z0-9-]` plus its
+   extension; `catalog/doctrina/` holds at most 256 files besides `SOURCE`.
 6. `catalog/doctrina/` holds no symbolic link.
 
 ## Tests
@@ -110,6 +142,7 @@ with `include_str!`, so a missing file fails the build.
 | --- | --- |
 | 1, 3 | `cargo xtask catalog --check` in CI (M2.2) |
 | 2 | a unit test that compares `numbers.txt` with its version on `origin/main` and fails on a changed or reused number (M2.2) |
-| 4 | `cargo xtask sync-doctrina --check` in CI (M2.1) |
-| 5, 6 | unit tests of `sync-doctrina` on fixture checkouts with a symbolic link, an oversized file, text that isn't UTF-8, and a bad name (M2.1) |
+| 4 | `cargo xtask sync-doctrina --check` in the "Doctrina copy" job of CI; in `xtask/src/sync_doctrina/`, `copies_the_commit_and_rewrites_the_readme_links_that_leave_the_copy`, `check_reports_each_difference_and_writes_nothing`, and the `readme.rs` tests |
+| 5, 6 | tests in `xtask/src/sync_doctrina/` on fixture checkouts: `refuses_a_symbolic_link_in_the_commit`, `refuses_a_submodule_in_the_commit`, `takes_a_file_at_the_size_limit_and_refuses_one_byte_more`, `refuses_text_that_is_not_utf8`, and `refuses_a_bad_name`; and in `checkout.rs`, `refuses_one_file_past_the_limit_on_the_count` and `refuses_a_path_the_catalog_cannot_hold` |
+| the copy's writes | `replaces_a_symbolic_link_inside_the_copy_without_following_it`, `refuses_a_catalog_folder_that_is_a_symbolic_link`, `refuses_a_copy_that_is_a_file`, and `refuses_a_checkout_with_uncommitted_changes_in_what_it_copies` |
 | summaries | unit tests on fixture READMEs, rules, and skills (M2.2) |

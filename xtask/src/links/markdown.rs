@@ -41,17 +41,17 @@ use std::collections::BTreeSet;
 
 /// A link in a Markdown file.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Link {
+pub(crate) struct Link {
     /// The line the destination starts on, from 1.
-    pub(super) line: usize,
+    pub(crate) line: usize,
     /// The destination, with backslash escapes decoded.
-    pub(super) destination: String,
+    pub(crate) destination: String,
 }
 
 /// Something in a Markdown file that the reader can't read, and so can't show holds no broken
 /// link.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Issue {
+pub(crate) enum Issue {
     /// A code fence that opens on this line and never closes.
     UnclosedFence(usize),
     /// A link reference definition on this line whose destination isn't on the label's line.
@@ -60,16 +60,16 @@ pub(super) enum Issue {
 
 /// What the link check reads from a Markdown file.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct Document {
+pub(crate) struct Document {
     /// Every link, in the order it appears.
-    pub(super) links: Vec<Link>,
+    pub(crate) links: Vec<Link>,
     /// The anchor of every heading, as GitHub makes them.
-    pub(super) anchors: BTreeSet<String>,
-    pub(super) issues: Vec<Issue>,
+    pub(crate) anchors: BTreeSet<String>,
+    pub(crate) issues: Vec<Issue>,
 }
 
 /// Reads the links, heading anchors, and issues of `text`, the contents of a Markdown file.
-pub(super) fn parse(text: &str) -> Document {
+pub(crate) fn parse(text: &str) -> Document {
     let mut document = Document::default();
     let mut anchors = heading::Anchors::default();
     let mut paragraph = Block::default();

@@ -17,6 +17,8 @@
 # - src/install/: the code that writes in a user's project (ADR-0010)
 # - src/formats/: the readers and writers of the client configuration files it edits
 # - src/mcp/: the MCP runtime, which reads messages from a client on standard input
+# - catalog/: the rules and skills that Agenticforge installs, which users' coding agents
+#   follow, so a change here reaches every project that installs them
 # - .claude/, .agents/, AGENTS.md, and CLAUDE.md: the rules, skills, and instructions that
 #   coding agents follow when they work on this repository
 # - SECURITY.md: where vulnerability reports go, and what reporters are promised
@@ -29,6 +31,7 @@
 /src/install/ @jabbott-iii
 /src/formats/ @jabbott-iii
 /src/mcp/ @jabbott-iii
+/catalog/ @jabbott-iii
 /.claude/ @jabbott-iii
 /.agents/ @jabbott-iii
 /AGENTS.md @jabbott-iii

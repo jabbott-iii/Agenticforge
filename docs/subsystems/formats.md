@@ -7,7 +7,8 @@ maintainer's account that this module wraps
 ([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md), `cargobay-codec` reads and writes
 JSON and TOML); the front matter and the Markdown sections are written here
 ([ADR-0002](../adr/0002-no-third-party-code.md), no third-party code). Task M4.1 built the JSON
-and TOML parts, in `src/formats/`; tasks M2.1 and M3.1 build the other two.
+and TOML parts, in `src/formats/`, and task M2.1 built the front matter reader, in
+`xtask/src/front_matter.rs`; task M3.1 builds the Markdown sections.
 
 ## Why a wrapper, and subsets written for this tool
 
@@ -99,11 +100,24 @@ Built in M4.1 as described here, in `src/formats/toml.rs`, as a wrapper around `
 
 ## YAML front matter
 
-Planned in M2.1, in `xtask` only: the binary never parses YAML. Doctrina's rules and skills start
-with front matter between `---` lines. The reader accepts the subset they use: `key: value`
-scalars, quoted or plain, and lists of strings, either as `- item` lines or `[a, b]`. Anything
-else is an error that names the file and line, so a new Doctrina construct is noticed at sync
-time.
+Built in M2.1 as described here, in `xtask/src/front_matter.rs`, in `xtask` only: the binary
+never parses YAML. Doctrina's rules and skills start with front matter between a first line of
+`---` and the next line of `---`; a file whose first line isn't `---` has none. `parse` returns
+each key with its value, in the order of the text. The reader accepts the subset Doctrina uses:
+
+- `key: value` scalars on the key's line: plain, double-quoted (with the escapes `\\`, `\"`,
+  `\/`, `\n`, and `\t`), or single-quoted (with `''` for a quote);
+- lists of strings, either as indented `- item` lines under `key:` or as `[a, "b"]` on the key's
+  line;
+- a map of strings one level deep, as indented `name: value` lines under `key:`, which the
+  `metadata` field of Agent Skills uses (SKILLS in [`docs/specs.md`](../specs.md)).
+
+Every value is read as text, so `true` and `1.0` stay strings, and the caller decides what they
+mean. Line endings may be `\n` or `\r\n`. Anything else is an error that names the line, and
+`sync-doctrina` adds the file: a missing closing `---`, a tab in the indentation, a key given
+twice, a key with no value, a comment, a block scalar (`|` or `>`), an anchor, alias, or tag, a
+flow map, a nested block, or an empty value. So a new Doctrina construct is noticed at sync time
+instead of being read wrong.
 
 ## Markdown sections
 
@@ -122,7 +136,8 @@ section ([`install.md`](install.md), "Updating a rule").
 
 ## Tests
 
-The tests are unit tests beside the code, in `src/formats/json.rs` and `src/formats/toml.rs`.
+The tests are unit tests beside the code, in `src/formats/json.rs`, `src/formats/toml.rs`, and
+`xtask/src/front_matter.rs`.
 The property tests draw values from `TestRng` in `src/test_rng.rs`, a seeded generator, and name
 the seed when they fail.
 
@@ -131,4 +146,5 @@ the seed when they fail.
 | 1 | `reading_what_was_written_gives_the_same_value` and `writing_what_was_read_gives_the_same_text`, over 512 seeds each (M4.1); for the compact writer, `reading_what_was_written_on_one_line_gives_the_same_value`, over 512 seeds, and `writes_line_breaks_in_strings_as_escapes_on_one_line` (M4.2) |
 | 2 | JSON: `adding_a_server_to_a_real_file_leaves_the_others_as_they_were`, on `tests/fixtures/formats/mcp.json`. TOML: a test for each case of adding, removing, and replacing, most on `tests/fixtures/formats/codex-config.toml`, with other servers, settings, comments, and a multi-line string that looks like headers and comments; and `adding_removing_and_replacing_change_only_the_table`, over 256 seeds and six base texts (M4.1, M4.6) |
 | 3 | hostile-input tests in both files, each with its exact error: truncated, nested one level past the limit, one byte past the size limit, and invalid UTF-8; for JSON also a byte order mark, comments, repeated keys, 1 MiB of `[`, and numbers and escapes outside the grammar; for TOML also a key or a table defined twice, a lone carriage return, and an integer outside 64 bits (M4.1) |
-| 4 | `cargo xtask sync-doctrina --check`, which parses every file (M2.1) |
+| 3 | for front matter: a test for each refused construct and each problem, with its exact error and line (M2.1) |
+| 4 | `cargo xtask sync-doctrina --check`, which parses the front matter of every rule and skill, in the "Doctrina copy" job of CI; and `reads_a_rule_with_a_list_of_paths` and `reads_a_skill_with_scalars_and_a_map`, on the forms Doctrina uses (M2.1) |

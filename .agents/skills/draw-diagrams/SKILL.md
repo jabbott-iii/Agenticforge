@@ -3,6 +3,10 @@ name: draw-diagrams
 description: Draw formal architecture diagrams of the current project (C4 views, UML class, component, and sequence diagrams, data-flow, state, data-model, and deployment diagrams) as Mermaid in Markdown, or rebuild the ones whose sources changed since they were drawn.
 argument-hint: "[a diagram file or view to draw or rebuild; empty means all of them]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Draw or rebuild the architecture diagrams

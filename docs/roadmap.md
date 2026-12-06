@@ -1,23 +1,25 @@
 # Roadmap
 
 **Status:** milestones M1, M2, and M4 under way, with every task of M1 ticked and its exit
-criteria for the maintainer to check. M1.1 to M1.10, M2.3, M2.5, M4.1, and M4.2 are ticked:
-Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and
-API docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks
-the packages, the workflows' actions, and the base images against the dependency policy,
-`cargo xtask links` checks the links and anchors in the Markdown files, the branch ruleset
-requires these checks to pass in CI on Linux, macOS, and Windows, the community files, issue
-forms, pull request template, and code owners describe Agenticforge, the maintainer's
-`cargobay-codec` crate is chosen to read and write JSON and TOML, `agenticforge` parses its
-command line, prints `--help` and `--version`, and exits with the codes `docs/cli.md` lists, the
-library writes files only inside a project's root and refuses any symbolic link on the way, with
-its tests passing on Linux, macOS, and Windows, the library reads and writes JSON and edits a
-TOML file's tables through that crate, within its own limits, and `agenticforge mcp <name>` runs
-the MCP runtime for MCP 2025-11-25 and 2026-07-28, with no server built in yet, and
-`cargo xtask coverage` measures line, branch, region, and function coverage on a pinned nightly
-toolchain and fails below its floors. None of Agenticforge's features is built. The next task is
-M2.1, which copies Doctrina's rules and skills into `catalog/doctrina/` with
-`cargo xtask sync-doctrina`. (2026-12-06)
+criteria for the maintainer to check. M1.1 to M1.10, M2.1, M2.3, M2.5, M4.1, and M4.2 are ticked:
+Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
+the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
+both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
+workflows' actions, and the base images against the dependency policy, `cargo xtask links`
+checks the links and anchors in the Markdown files, the branch ruleset requires these checks to
+pass in CI on Linux, macOS, and Windows, the community files, issue forms, pull request template,
+and code owners describe Agenticforge, the maintainer's `cargobay-codec` crate is chosen to read
+and write JSON and TOML, `agenticforge` parses its command line, prints `--help` and
+`--version`, and exits with the codes `docs/cli.md` lists, the library writes files only inside a
+project's root and refuses any symbolic link on the way, with its tests passing on Linux, macOS,
+and Windows, the library reads and writes JSON and edits a TOML file's tables through that crate,
+within its own limits, `agenticforge mcp <name>` runs the MCP runtime for MCP 2025-11-25 and
+2026-07-28, with no server built in yet, `cargo xtask coverage` measures line, branch, region,
+and function coverage on a pinned nightly toolchain and fails below its floors, and
+`cargo xtask sync-doctrina` has copied Doctrina's 25 rules and 13 skills at commit `1f21b08` into
+`catalog/doctrina/`, which a CI job checks against that commit. None of Agenticforge's features
+is built. The next task is M2.2, which numbers the rules and skills and generates the catalog
+index. (2026-12-06)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -87,6 +89,14 @@ the checks that keep it that way.
     names `pair-programming.md` too. Its "Before finishing" steps (run the other rules' checks,
     review the whole diff, and report honestly) apply to every change, while `rust.md` applies
     only to Rust files.
+  - Note: on 2026-12-06 the copies were brought up to Doctrina's `main` at `1f21b08`, the commit
+    that `catalog/doctrina/` holds (M2.1). The rules hadn't changed. Doctrina had added
+    `license: MIT` and a `metadata` map to every skill, changed a step of
+    `build-roadmap-and-docs`, and added a 13th skill, `add-roadmap-tasks`. The new skill is
+    adopted in `.claude/skills/` and `.agents/skills/`, like the other 12, and needs only rules
+    and skills already adopted. Each skill was copied from the commit itself, after a check that
+    every copy here was still Doctrina's `d115223` text. Both `Verify` commands then printed
+    "matches" for all seven rules and all 26 skill folders.
   - Depends: none
   - Decide first: whether to adopt `pair-programming.md`, which now holds the guidance on
     working as a pair that Doctrina moved out of `rust.md`. Without it, the sync drops that
@@ -399,7 +409,34 @@ the `actions` or `github` organizations; and the license is Apache-2.0 only.
 and copies the ones a user types into the project in the current folder, where any agent that
 reads `AGENTS.md` or Agent Skills can use them.
 
-- [ ] **M2.1 — xtask: `cargo xtask sync-doctrina`**
+- [x] **M2.1 — xtask: `cargo xtask sync-doctrina`**
+  - Note: done on 2026-12-06. The maintainer chose on 2026-12-06 to copy Doctrina's current
+    `main`, to point the README's links that leave the copy at GitHub at the recorded commit, and
+    to add no root `NOTICE`, which answers the note from M1.4. When asked, `main` was `3a1670f`;
+    two commits that changed only Doctrina's README among the copied files landed before the
+    sync, so the first sync copied `1f21b083548f1e26b11ade42908654e72549abd6`, `main` at that
+    time. The Accept line's count dates from `d115223`: the copy holds 25 rules and 13 skills, the
+    13th being `add-roadmap-tasks`, and 41 files with `SOURCE`, `LICENSE`, and `README.md`.
+  - Note: `sync-doctrina` reads the commit through Git's objects, not the working tree, so line
+    endings and links in the working tree can't change the copy. Beyond what the spec asked, it
+    refuses uncommitted changes in the copied paths, a submodule, more than 256 files, and a
+    skill whose `name` isn't its folder or that has no `description` (`docs/subsystems/catalog.md`,
+    "The Doctrina copy"). The front matter reader is `xtask/src/front_matter.rs`, because only
+    `xtask` reads YAML, and it reads maps of strings one level deep too, because every skill
+    now has `metadata`. `xtask/src/links/markdown.rs` is shared with the sync, which finds the
+    README's links the way `links` does.
+  - Note: the new CI job, `Doctrina copy`, reads the commit from `SOURCE`, checks Doctrina out at
+    it with `actions/checkout`, and runs `--check`. It was run here only as its commands, against
+    a fresh clone of Doctrina at `1f21b08`; it first runs on GitHub after a push, and is required
+    once the maintainer adds it to `BestBranch`. The `include` list in `Cargo.toml` now names
+    `/catalog/**`, and `.github/CODEOWNERS` names `/catalog/`, as the notes from M1.3 and M1.8
+    asked.
+  - Note: on 2026-12-06 with Rust 1.100.0 on Linux, both `Verify` commands passed:
+    `cargo xtask sync-doctrina --check --from ../Doctrina`, with `../Doctrina` at `1f21b08`,
+    exited 0 and reported 25 rules and 13 skills, and `cargo test -p xtask --locked sync` passed
+    49 tests. The workspace's 514 tests and the other checks in "Everyday commands" that exist
+    so far passed. Coverage rose from lines 98.33%, branches 85.87%, regions 97.78%, and
+    functions 98.09% to 98.64%, 88.05%, 98.03%, and 98.39%.
   - Note (from M1.3): add `/catalog/**` to the `include` list in the root `Cargo.toml`, so the
     published crate carries the Doctrina copy, as M5.5 checks.
   - Note (from M1.4): the root has no `NOTICE`, the maintainer's choice on 2026-12-03, because
@@ -425,6 +462,11 @@ reads `AGENTS.md` or Agent Skills can use them.
     recorded commit (expect exit 0); `cargo test -p xtask --locked sync` (expect pass)
 
 - [ ] **M2.2 — catalog: the number register and the generated index**
+  - Note (from M2.1): read a skill's `description` with `front_matter::parse` in
+    `xtask/src/front_matter.rs`, which returns each value as `Text`, `List`, or `Map`. The copy's
+    README differs from Doctrina's only in the three links that leave the copy, so its "Rules"
+    and "Skills" lists are Doctrina's. At `1f21b08` the first numbering gives the 25 rules 1 to
+    25 and the 13 skills 26 to 38.
   - Depends: M2.1
   - Do: build `cargo xtask catalog` and `--check`, `catalog/numbers.txt`, and
     `src/catalog/index.rs`, as `docs/subsystems/catalog.md`, "Entries and numbers", "Summaries",
@@ -608,6 +650,10 @@ and `agenticforge update` brings it into their projects without losing the value
   - Verify: `cargo test --workspace --locked --test cli remove` (expect pass)
 
 - [ ] **M3.4 — ci: the weekly Doctrina sync pull request**
+  - Note (from M2.1): any new commit on Doctrina's `main` changes the copy, even one that touches
+    no rule or skill, because `SOURCE` and the README's rewritten links name the commit. So
+    every week that Doctrina's `main` moves, the run opens a pull request. Decide whether a run
+    whose only changes are those lines opens one.
   - Depends: M1.7, M2.2
   - Do: write `.github/workflows/doctrina-sync.yml`: weekly and on demand, check out Doctrina's
     `main`, run `cargo xtask sync-doctrina` and `cargo xtask catalog`, and open a pull request
@@ -844,6 +890,10 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     `OK`); `gh attestation verify <archive> --repo jabbott-iii/Agenticforge` (expect success)
 
 - [ ] **M5.5 — release: crates.io through trusted publishing**
+  - Note (from M2.1): on 2026-12-06 `cargo package --list` listed the 41 files of
+    `catalog/doctrina/`, Doctrina's MIT `LICENSE` among them, beside the root `LICENSE`. The
+    manifest's `license` stays `Apache-2.0`, as ADR-0003 (Apache-2.0 only, with the copy of
+    Doctrina under its own MIT License) decides.
   - Note (from M1.3): the manifest has none of crates.io's metadata yet (`description`,
     `repository`, `readme`, `keywords`, and `categories`), and `cargo package` warns about it.
     `src/lib.rs` has no `ReadmeDoctests` item either. `.claude/rules/rust.md` asks for both in a

@@ -3,6 +3,10 @@ name: sweep-code
 description: Scan the code for bugs and dead code, prove each finding, then fix the approved bugs with regression tests and remove the approved dead code.
 argument-hint: "[path, area, or Git range such as v1.2.0..HEAD] [bugs | dead code]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Sweep the code for bugs and dead code

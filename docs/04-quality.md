@@ -53,7 +53,7 @@ Every test tool is written here or comes with the toolchain
 | Dependencies, actions, and base image | `cargo xtask deps` | M1.5 |
 | Links in Markdown | `cargo xtask links` | M1.6 |
 | Catalog index is current | `cargo xtask catalog --check` | M2.2 |
-| Doctrina copy matches its commit | `cargo xtask sync-doctrina --check` | M2.1 |
+| Doctrina copy matches its commit | `cargo xtask sync-doctrina --check --from <checkout>`, with a Doctrina checkout at the commit in `catalog/doctrina/SOURCE` | M2.1 |
 | `docs/cli.md` matches the commands | `tests/cli_doc.rs`, in `cargo test` | M2.3 |
 | Coverage | `cargo xtask coverage` | M1.10 |
 | `list` budget | `cargo xtask bench` | M2.8 |
@@ -65,11 +65,14 @@ Every test tool is written here or comes with the toolchain
 `.github/workflows/ci.yml` (task M1.7) runs the checks above that exist so far on every pull
 request to `main` and every push to `main`: the tests on `ubuntu-24.04`, `macos-15`, and
 `windows-2025`, and formatting, lints, the API docs, the MSRV, `cargo xtask deps`,
-`cargo xtask links`, and `cargo xtask coverage` on `ubuntu-24.04`. Each check is a job of its
-own, so one failure doesn't hide another, and each job installs the toolchain that
+`cargo xtask links`, the Doctrina copy, and `cargo xtask coverage` on `ubuntu-24.04`. Each check
+is a job of its own, so one failure doesn't hide another, and each job installs the toolchain that
 `rust-toolchain.toml` pins with rustup, which every runner image includes. The MSRV job reads the
 version from the workspace `rust-version`, so the two can't disagree, and the coverage job reads
-the nightly it installs from `TOOLCHAIN` in `xtask/src/coverage/mod.rs`, for the same reason. Each
+the nightly it installs from `TOOLCHAIN` in `xtask/src/coverage/mod.rs`, for the same reason. The
+Doctrina copy job (task M2.1) reads the commit from `catalog/doctrina/SOURCE`, checks Doctrina
+out at that commit into `target/doctrina`, and runs
+`cargo xtask sync-doctrina --check --from target/doctrina`. Each
 task that adds a check above also adds its job to `ci.yml`, and the release dry run (task M5.3)
 builds all six targets on every pull request too.
 

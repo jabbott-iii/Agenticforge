@@ -3,6 +3,10 @@ name: simplify-code
 description: Comb the code for functions and modules that are longer or more convoluted than needed, and simplify the approved ones without losing any functionality.
 argument-hint: "[path, area, or Git range such as v1.2.0..HEAD; empty means the whole repository]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Simplify long or convoluted code

@@ -3,6 +3,10 @@ name: build-roadmap-and-docs
 description: "Build a project's planning and design documents from a description or its code: overview, core documents, roadmap, decision records, specs, and feature list."
 argument-hint: "[a project description, or one piece such as \"roadmap\"; empty builds what is missing]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Build the roadmap and the documents
@@ -70,8 +74,8 @@ These hold for the whole run, and override anything a later step seems to allow:
    rest of the "Project details" of `roadmap-and-docs.md`.
 2. For one piece, add the missing pieces it needs. The roadmap needs the specs that its tasks
    point to, and every piece needs the records it cites.
-3. If every piece already exists, say so, suggest `/fix-doc-drift` for any that may be out of
-   date, and stop.
+3. If every piece already exists, say so and stop. Suggest `/add-roadmap-tasks` to plan new work
+   in them, and `/fix-doc-drift` for any piece that may be out of date.
 4. Tell the user in one or two sentences what you will build. Then make a task list whose last
    item is "Check and report".
 

@@ -17,15 +17,18 @@
 //! `.cargo/config.toml`.
 //!
 //! Its commands so far are `coverage`, the coverage measurement in [`coverage`], `deps`, the
-//! dependency check in [`deps`], and `links`, the link check in [`links`].
+//! dependency check in [`deps`], `links`, the link check in [`links`], and `sync-doctrina`, the
+//! Doctrina copy in [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
 //! other command line is a usage error, so that a planned check such as `cargo xtask bench` can't
 //! appear to pass before it exists.
 
 mod coverage;
 mod deps;
+mod front_matter;
 mod links;
 mod repo;
+mod sync_doctrina;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -52,6 +55,9 @@ fn run(
 ) -> u8 {
     let problem = match args.next() {
         Some(command) => match (command.to_str(), args.next()) {
+            (Some("sync-doctrina"), first) => {
+                return sync_doctrina::run(first.into_iter().chain(args), stdout, stderr);
+            }
             (Some("coverage"), None) => return coverage::run(stdout, stderr),
             (Some("deps"), None) => return deps::run(stdout, stderr),
             (Some("links"), None) => return links::run(stdout, stderr),
@@ -68,9 +74,10 @@ fn run(
         "cargo xtask: {problem}\n\
          usage: cargo xtask <command>\n\
          commands:\n\
-         \x20 coverage  measure the tests' line and branch coverage with a pinned nightly\n\
-         \x20 deps      check the packages, actions, and base images against dependencies.md\n\
-         \x20 links     check the links and anchors in the Markdown files\n\
+         \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
+         \x20 deps           check the packages, actions, and base images against dependencies.md\n\
+         \x20 links          check the links and anchors in the Markdown files\n\
+         \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
          docs/subsystems/xtask.md lists the planned commands"
     );
     USAGE_ERROR
@@ -94,9 +101,10 @@ mod tests {
             "cargo xtask: {problem}\n\
              usage: cargo xtask <command>\n\
              commands:\n\
-             \x20 coverage  measure the tests' line and branch coverage with a pinned nightly\n\
-             \x20 deps      check the packages, actions, and base images against dependencies.md\n\
-             \x20 links     check the links and anchors in the Markdown files\n\
+             \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
+             \x20 deps           check the packages, actions, and base images against dependencies.md\n\
+             \x20 links          check the links and anchors in the Markdown files\n\
+             \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
              docs/subsystems/xtask.md lists the planned commands\n"
         )
     }
@@ -127,6 +135,27 @@ mod tests {
         assert_eq!(
             run_on(vec!["deps".into(), "--check".into()]),
             (2, message("unexpected argument `--check` after `deps`"))
+        );
+    }
+
+    #[test]
+    fn passes_the_arguments_after_sync_doctrina_to_it() {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let args: Vec<OsString> = vec!["sync-doctrina".into(), "--check".into()];
+        let code = run(args.into_iter(), &mut stdout, &mut stderr);
+        assert_eq!(
+            (
+                code,
+                String::from_utf8(stdout).unwrap(),
+                String::from_utf8(stderr).unwrap()
+            ),
+            (
+                2,
+                String::new(),
+                "cargo xtask sync-doctrina: `--from <checkout>` is missing\n\
+                 usage: cargo xtask sync-doctrina [--check] --from <checkout>\n"
+                    .to_owned()
+            )
         );
     }
 

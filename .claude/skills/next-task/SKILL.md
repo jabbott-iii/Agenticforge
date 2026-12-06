@@ -3,6 +3,10 @@ name: next-task
 description: Pick the next unblocked task from the roadmap (or the task ID given) and carry it through the project's definition of done, leaving the work ready for the user to review.
 argument-hint: "[task-id, e.g. M1.2]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Work the next roadmap task

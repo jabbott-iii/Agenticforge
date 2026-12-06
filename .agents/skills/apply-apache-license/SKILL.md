@@ -3,6 +3,10 @@ name: apply-apache-license
 description: "Apply the Apache License 2.0: a header in each source file, a LICENSE in every crate, module, and package, and a NOTICE of third-party software and licenses."
 argument-hint: "[pieces, such as \"headers notice\"; empty means all three] [check]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Apply the Apache License 2.0

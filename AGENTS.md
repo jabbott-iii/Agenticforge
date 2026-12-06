@@ -52,13 +52,13 @@ removed Grimoire's code and files, which remain readable in Git history.
 [Doctrina](https://github.com/jabbott-iii/Doctrina) is the maintainer's library of portable rules
 and skills for coding agents. Agenticforge uses it in two separate ways: this repository follows
 some of its rules and skills while it is built, and the finished CLI will offer all of them to
-users from a copy in `catalog/doctrina/` (task M2.1).
+users from the copy in `catalog/doctrina/`, which `cargo xtask sync-doctrina` writes (task M2.1).
 
 Claude Code and Codex share seven rules in `.claude/rules/`: `writing.md`, `commits.md`,
 `rust.md`, `testing.md`, `roadmap-and-docs.md`, `dependencies.md`, and `pair-programming.md`.
 The last one says how to work with the maintainer on a change: say the plan first, ask before the
 decisions that are theirs, and review your own diff before you report. Each rule's **Project
-details** section holds Agenticforge's values. All 12 of Doctrina's skills are in
+details** section holds Agenticforge's values. All 13 of Doctrina's skills are in
 `.claude/skills/`, with a copy for Codex in `.agents/skills/`.
 
 - **Read the shared rules before starting work.** Claude Code loads the rules by scope. In Codex
@@ -77,7 +77,7 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
   adopted.
 - **Keep the copies in step with Doctrina.** Change a rule's general text or a skill in Doctrina
   first, then copy it here. Change only **Project details** here. The copies match Doctrina's
-  `main` at commit `d115223`, checked on 2026-12-03. The `Verify` line of task M1.2 in
+  `main` at commit `1f21b08`, checked on 2026-12-06. The `Verify` line of task M1.2 in
   `docs/roadmap.md` has the two commands that compare them, with Doctrina checked out at
   `../Doctrina`.
 
@@ -90,7 +90,7 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `.claude/rules/`, `.claude/skills/`, `.agents/skills/` | The rules and skills adopted from Doctrina for work on this repository (see above). They aren't part of the catalog | Present |
 | `rust-toolchain.toml`, `clippy.toml`, `.cargo/config.toml` | The pinned toolchain, clippy's settings, and the `cargo xtask` alias, kept for the new package | Present |
 | `Cargo.toml`, `Cargo.lock`, `src/` | The workspace and the one published package, `agenticforge`: a library and the binary ([ADR-0009](docs/adr/0009-one-published-package.md)) | Present, with the `cli`, `formats`, and `install` modules |
-| `src/formats/` | JSON and TOML readers and writers, wrapping the maintainer's `cargobay-codec` crate ([ADR-0016](docs/adr/0016-cargobay-codec-for-json-and-toml.md)), the YAML front matter subset, and the sections of a Markdown rule | Present: JSON and TOML, which `xtask` also uses (M4.1), and the compact JSON writer for MCP messages (M4.2); the front matter planned, M2.1, and the sections, M3.1 |
+| `src/formats/` | JSON and TOML readers and writers, wrapping the maintainer's `cargobay-codec` crate ([ADR-0016](docs/adr/0016-cargobay-codec-for-json-and-toml.md)), and the sections of a Markdown rule. The YAML front matter subset is read in `xtask` only, by `xtask/src/front_matter.rs` | Present: JSON and TOML, which `xtask` also uses (M4.1), and the compact JSON writer for MCP messages (M4.2); the sections planned, M3.1 |
 | `src/catalog/` | Entry types, numbers, and the generated index of embedded content | Planned, M2.2 |
 | `src/install/` | Root-confined reads and writes ([ADR-0010](docs/adr/0010-writes-confined-to-the-project-root.md)), plans, managed blocks (the marked sections Agenticforge owns in shared files such as `AGENTS.md`), the record of installed entries, and the update merge | Present: paths, plans, the checks before writing, and the writer (M2.5); the managed blocks, the record, and the update merge planned, M2.6, M2.7, and M3.1 |
 | `src/clients/` | Where each kind of entry goes for each client ([ADR-0004](docs/adr/0004-standard-conventions-for-any-llm.md)) | Planned, M2.6, M4.6, and M4.7 |
@@ -98,12 +98,12 @@ details** section holds Agenticforge's values. All 12 of Doctrina's skills are i
 | `src/cli/` | Arguments, the number prompt, commands, output, and exit codes | Present: the arguments, `--help`, `--version`, the output, and exit codes 0 to 2 (M2.3), and `agenticforge mcp <name>` (M4.2); the other commands and the prompt planned, M2.4 to M3.3 |
 | `src/temp_project.rs` | `TempProject`, the temporary-project helper, compiled only for the library's tests (`docs/04-quality.md`) | Present, M2.5 |
 | `src/test_rng.rs` | `TestRng`, the seeded generator for property tests, compiled only for the library's tests (`docs/04-quality.md`) | Present, M4.1 |
-| `catalog/doctrina/` | The copy of Doctrina's rules and skills, its license, and the commit it came from ([ADR-0006](docs/adr/0006-embedded-doctrina.md)). Written only by `cargo xtask sync-doctrina` | Planned, M2.1 |
+| `catalog/doctrina/` | The copy of Doctrina's rules and skills, its license and README, and `SOURCE`, the commit it came from ([ADR-0006](docs/adr/0006-embedded-doctrina.md)). Written only by `cargo xtask sync-doctrina` | Present (M2.1) |
 | `catalog/numbers.txt` | The number register: one number per entry, never reused ([ADR-0005](docs/adr/0005-stable-entry-numbers.md)) | Planned, M2.2 |
 | `catalog/agents/<name>/`, `catalog/mcp-servers/<name>/` | The agent and MCP server modules ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md)) | Planned, M4.3 |
 | `tests/` | Integration and end-to-end tests, shared helpers in `tests/common/`, and fixture projects in `tests/fixtures/` | `cli.rs`, the end-to-end tests of the built binary, and `cli_doc.rs`, the check of `docs/cli.md`, present (M2.3); `mcp.rs`, the MCP conversation tests, present (M4.2); the client configuration files that the `formats` tests edit, in `tests/fixtures/formats/`, present (M4.1); the helpers and fixture projects planned, M2.6 and M2.7 |
-| `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5), `links` (M1.6), and `coverage` (M1.10); the other commands are planned, M2.1 to M5.6 |
-| `.github/workflows/` | CI (`ci.yml`), CodeQL's scan (`codeql.yml`), the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | `ci.yml` (M1.7, with the coverage job from M1.10) and `codeql.yml` present; the sync and release workflows planned, M3.4 and M5.3 |
+| `xtask/` | `cargo xtask` commands: the dependency and link checks, the Doctrina sync, catalog generation, the benchmark, scaffolding, and the release pipeline ([ADR-0012](docs/adr/0012-first-party-release-and-check-tooling.md)) | Present, with `deps` (M1.5), `links` (M1.6), `coverage` (M1.10), and `sync-doctrina` with its front matter reader (M2.1); the other commands are planned, M2.2 to M5.6 |
+| `.github/workflows/` | CI (`ci.yml`), CodeQL's scan (`codeql.yml`), the weekly Doctrina sync, and the release workflow, using only the `actions` and `github` organizations' actions | `ci.yml` (M1.7, with the coverage job from M1.10 and the Doctrina copy job from M2.1) and `codeql.yml` present; the sync and release workflows planned, M3.4 and M5.3 |
 | `Dockerfile` | The container image, `FROM scratch` ([ADR-0011](docs/adr/0011-targets-and-channels.md)) | Planned, M6.1 |
 | `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | The community files, at the root. `README.md` is also the crates.io page of `agenticforge` | Written; the last three rewritten for Agenticforge in M1.8 |
 

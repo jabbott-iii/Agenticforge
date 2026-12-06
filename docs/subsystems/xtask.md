@@ -130,7 +130,7 @@ command line has anything after `links`.
 - **The placeholder:** a link whose whole destination is `…` is a placeholder in an example, such
   as `[v1.2.0 release notes](…)` in `.claude/rules/writing.md`, and isn't checked (the
   maintainer's choice on 2026-12-04). That rule's text comes from Doctrina, so it can't change
-  here, and `catalog/doctrina/` will carry the same line (M2.1).
+  here, and `catalog/doctrina/` carries the same line.
 - **Symbolic links:** a Markdown file that is a symbolic link fails, and `links` doesn't follow it.
   A link to one counts as a link to a file, with its anchor unchecked.
 
@@ -213,6 +213,18 @@ installs it.
 Cargo, and the LLVM tools. That keeps one copy of its code: `llvm-cov` counts each instantiation
 of a generic function on its own, so a copy that only the real run uses would show as unrun.
 
+## `sync-doctrina`
+
+Built in M2.1, in `xtask/src/sync_doctrina/`, as "The Doctrina copy" in
+[`catalog.md`](catalog.md) describes. `cargo xtask sync-doctrina --from <checkout>` replaces
+`catalog/doctrina/` with the commit at the checkout's `HEAD`, and `--check` compares the copy
+with that commit and writes nothing. It reads the checkout only through Git (`checkout.rs`),
+finds the README's links with the Markdown reader that `links` uses (`readme.rs`), reads front
+matter with `xtask/src/front_matter.rs` ([`formats.md`](formats.md), "YAML front matter"), and
+compares the copies in `compare.rs`. It exits with code 0 when the copy was written or matches,
+1 when the copy differs or the run failed, and 2 for a command line it can't use, such as a
+missing `--from`.
+
 ## Invariants
 
 1. A third-party package, action, or base image fails `deps`.
@@ -227,5 +239,5 @@ of a generic function on its own, so a copy that only the real run uses would sh
 | --- | --- |
 | 1 | unit tests beside the code in `xtask/src/deps/`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5); the JSON reader's tests are in `src/formats/json.rs` (M4.1) |
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
-| 3 | each command's tests run its `--check` mode on a clean and a changed fixture (M2.1, M2.2); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
+| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, M2.2; `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
 | 4 | unit tests beside the code in `xtask/src/coverage/`, with a fake for `rustup`, Cargo, and the LLVM tools: the exact command lines, every error, the totals at, above, and below each floor, and the report's text; the parsers' tests run on Cargo's messages and `llvm-cov`'s JSON, valid and malformed (M1.10) |

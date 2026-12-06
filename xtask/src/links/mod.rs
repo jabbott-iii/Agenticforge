@@ -31,7 +31,7 @@
 //! example, such as the one in `.claude/rules/writing.md`, and isn't checked (the maintainer's
 //! choice on 2026-12-04).
 
-mod markdown;
+pub(crate) mod markdown;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -46,7 +46,7 @@ use markdown::{Document, Issue, Link};
 const README: &str = "README.md";
 
 /// The destination of a placeholder link in an example.
-const PLACEHOLDER: &str = "…";
+pub(crate) const PLACEHOLDER: &str = "…";
 
 /// A broken link, or something `links` can't read and so can't show holds no broken link.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -320,7 +320,7 @@ fn classify(destination: &str) -> Kind<'_> {
 
 /// Says whether `destination` starts with a URI scheme and a colon (RFC 3986): an ASCII letter,
 /// then letters, digits, `+`, `-`, or `.`.
-fn has_scheme(destination: &str) -> bool {
+pub(crate) fn has_scheme(destination: &str) -> bool {
     destination.split_once(':').is_some_and(|(scheme, _)| {
         scheme.starts_with(|c: char| c.is_ascii_alphabetic())
             && scheme
@@ -455,7 +455,7 @@ fn parent(file: &str) -> &str {
 
 /// Joins `path` to `folder`, both relative to the root, resolving `.` and `..`. Returns `None`
 /// when a `..` would lead above the root.
-fn join(folder: &str, path: &str) -> Option<String> {
+pub(crate) fn join(folder: &str, path: &str) -> Option<String> {
     let mut parts: Vec<&str> = folder.split('/').filter(|part| !part.is_empty()).collect();
     for part in path.split('/') {
         match part {
@@ -471,7 +471,7 @@ fn join(folder: &str, path: &str) -> Option<String> {
 
 /// Decodes the `%XX` escapes in `text`, keeping a `%` that isn't followed by two hexadecimal
 /// digits, as browsers do. Returns `None` when the result isn't UTF-8.
-fn percent_decode(text: &str) -> Option<String> {
+pub(crate) fn percent_decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;

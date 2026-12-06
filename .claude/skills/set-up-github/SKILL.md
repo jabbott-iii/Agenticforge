@@ -3,6 +3,10 @@ name: set-up-github
 description: "Set up a repository's GitHub files: CodeQL, Dependabot, SECURITY.md, CONTRIBUTING.md, issue and pull request templates, CODEOWNERS, and a .gitignore."
 argument-hint: "[pieces, such as \"codeql dependabot gitignore\"; empty means all eight]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Set up a repository on GitHub

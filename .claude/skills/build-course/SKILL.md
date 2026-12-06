@@ -3,6 +3,10 @@ name: build-course
 description: "Build a complete course from a short description: syllabus, objectives, Markdown readings, interactive Jupyter labs, LaTeX problem sets, exams, and answer keys."
 argument-hint: "[what to teach, to whom, and for how long; or an existing course's code]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Build a course

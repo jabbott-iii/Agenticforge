@@ -3,6 +3,10 @@ name: fix-doc-drift
 description: Find statements in the project's documentation that no longer match the code, the tools, or the project's own records, and correct them, asking first wherever the documentation may be right and the code wrong.
 argument-hint: "[path, area, or Git range such as v1.2.0..HEAD; empty means every document]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Correct documentation drift

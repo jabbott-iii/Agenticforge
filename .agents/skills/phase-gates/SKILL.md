@@ -3,6 +3,10 @@ name: phase-gates
 description: Cluster roadmap tasks into phases that each end in a gate of checkable criteria, or evaluate a phase's gate with evidence gathered in this session and record the result.
 argument-hint: "[plan | a phase ID such as M3; empty shows every gate's state]"
 disable-model-invocation: true
+license: MIT
+metadata:
+  author: "Joseph Abbott III"
+  version: "1.0.0"
 ---
 
 # Cluster the roadmap into phase gates, or check a gate

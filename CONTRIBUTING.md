@@ -31,8 +31,8 @@ make a contribution that can be merged.
 
 Two kinds of change don't belong here:
 
-- **Rules and skills come only from Doctrina.** Agenticforge will carry a copy of Doctrina that
-  only a sync writes (task M2.1), so nobody edits it by hand
+- **Rules and skills come only from Doctrina.** Agenticforge carries a copy of Doctrina, in
+  `catalog/doctrina/`, that only `cargo xtask sync-doctrina` writes, so nobody edits it by hand
   ([ADR-0006](docs/adr/0006-embedded-doctrina.md), the embedded Doctrina). The rules and skills
   that this repository follows, in `.claude/` and `.agents/`, are copies too. To add or change
   one, open an issue or a pull request in
@@ -114,12 +114,13 @@ cargo +1.100 check --workspace --all-targets --locked
 cargo xtask deps
 cargo xtask links
 cargo xtask coverage
+cargo xtask sync-doctrina --check --from ../Doctrina
 ```
 
 - A passing run exits with code 0 from every command. The tests print `test result: ok.` for
   each test binary, and the `cargo xtask` commands each end with a line that starts
-  `cargo xtask deps: passed;`, `cargo xtask links: passed;`, or
-  `cargo xtask coverage: passed;`.
+  `cargo xtask deps: passed;`, `cargo xtask links: passed;`, `cargo xtask coverage: passed;`, or
+  `cargo xtask sync-doctrina: passed;`.
 - `cargo fmt --all`, without `--check`, formats the code for you.
 - `cargo xtask` is a Cargo alias, set in [`.cargo/config.toml`](.cargo/config.toml).
   `cargo xtask deps` checks every package, workflow action, and base image against the dependency
@@ -129,6 +130,11 @@ cargo xtask coverage
   floor in [`.claude/rules/testing.md`](.claude/rules/testing.md). Its HTML report,
   `target/coverage/html/index.html`, marks each line and branch that no test ran. A `cargo xtask`
   command that isn't built yet exits with code 2, so it can't seem to pass.
+- `cargo xtask sync-doctrina --check` needs a clone of
+  [Doctrina](https://github.com/jabbott-iii/Doctrina) beside this repository, checked out at the
+  commit that `catalog/doctrina/SOURCE` records, and checks that `catalog/doctrina/` matches it.
+  Without `--check`, the command copies whatever commit the clone has checked out, so a pull
+  request that changes the copy is a sync of a new Doctrina commit, never a hand edit.
 - CI treats warnings as errors. The lints are set once, in the root `Cargo.toml`. They include
   `unsafe_code = "forbid"`, which rejects any `unsafe` Rust
   ([ADR-0013](docs/adr/0013-no-unsafe-code.md), no `unsafe` code), and clippy pedantic, clippy's
@@ -253,14 +259,15 @@ These workflows run on every pull request to `main` and every push to `main`:
 
 - **CI** ([`ci.yml`](.github/workflows/ci.yml)), with one job for each check in
   [Checking a change](#checking-a-change): `rustfmt`, `clippy`, `test (ubuntu-24.04)`,
-  `test (macos-15)`, `test (windows-2025)`, `MSRV`, `API docs`, `deps`, `links`, and `coverage`.
+  `test (macos-15)`, `test (windows-2025)`, `MSRV`, `API docs`, `deps`, `links`,
+  `Doctrina copy`, and `coverage`.
 - **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)): CodeQL, GitHub's code analysis
   engine, runs its `security-extended` queries on the workflows, as `Analyze (actions)`, and on
   the Rust code, as `Analyze (rust)`. It also runs every week.
 
 The ruleset requires 11 of these jobs to pass before a pull request merges: every one but
-`coverage`, which task M1.10 added and which is required once the maintainer adds it to the
-ruleset. A branch doesn't need to be
+`coverage` and `Doctrina copy`, which tasks M1.10 and M2.1 added and which are required once the
+maintainer adds them to the ruleset. A branch doesn't need to be
 up to date with `main` first. Dependabot proposes updates to the actions, the crates, and the
 pinned toolchain each week, and its pull requests run the same checks. `docs/04-quality.md` says
 what each check covers, and the tasks that will add more.

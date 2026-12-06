@@ -96,6 +96,16 @@ pub(crate) fn describe(error: &dyn std::error::Error) -> String {
 
 /// Runs `command`, which messages call `name`, and returns what it printed on standard output.
 pub(crate) fn output(name: &'static str, command: &mut Command) -> Result<String, CommandError> {
+    String::from_utf8(output_bytes(name, command)?)
+        .map_err(|_| CommandError::NotUtf8 { command: name })
+}
+
+/// Runs `command`, which messages call `name`, and returns the bytes it printed on standard
+/// output, which need not be text.
+pub(crate) fn output_bytes(
+    name: &'static str,
+    command: &mut Command,
+) -> Result<Vec<u8>, CommandError> {
     let output = command.output().map_err(|source| CommandError::Spawn {
         command: name,
         source,
@@ -109,7 +119,7 @@ pub(crate) fn output(name: &'static str, command: &mut Command) -> Result<String
                 .to_owned(),
         });
     }
-    String::from_utf8(output.stdout).map_err(|_| CommandError::NotUtf8 { command: name })
+    Ok(output.stdout)
 }
 
 /// Lists the files under `root` that Git tracks, and the files it doesn't track that `.gitignore`
@@ -151,8 +161,9 @@ impl TempDir {
         TempDir(path)
     }
 
-    /// Writes `text` to `file`, a path relative to the folder, creating its parent folders.
-    pub(crate) fn write(&self, file: &str, text: &str) {
+    /// Writes `text`, which need not be UTF-8, to `file`, a path relative to the folder, creating
+    /// its parent folders.
+    pub(crate) fn write(&self, file: &str, text: impl AsRef<[u8]>) {
         let path = self.0.join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();

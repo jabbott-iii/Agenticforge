@@ -20,9 +20,9 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 
 | ID | Spec or source | Version checked | Primary URL | Status | Checked again in |
 | --- | --- | --- | --- | --- | --- |
-| DOCTRINA | Doctrina's layout, license, and conventions | commit `d1152234d1c6b5de739aabbe0bea9cf1bef99204` (2026-12-03) | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-03 | M2.1 |
+| DOCTRINA | Doctrina's layout, license, and conventions | commit `1f21b083548f1e26b11ade42908654e72549abd6` (2026-12-06) | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-06 | M2.2, M3.4 |
 | CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327 | https://code.claude.com/docs/en/ | Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
-| SKILLS | Agent Skills specification | unversioned; spec file at `217be54873` (2026-08-04) | https://agentskills.io/specification | Carried over, 2026-11-16 | M2.6 |
+| SKILLS | Agent Skills specification | unversioned; spec file at `217be54873` (2026-08-04); page read again 2026-12-06 | https://agentskills.io/specification | Front matter Verified 2026-12-06; the rest Carried over, 2026-11-16 | M2.6 |
 | AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10) | https://agents.md | Carried over, 2026-11-16 | M2.6 |
 | CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04) | https://github.com/openai/codex | Carried over, 2026-11-16; TOML version Partial, 2026-12-04 | M2.6, M4.6, M4.7 |
 | CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor | IDE 3.27 and CLI v2026.10.22 | https://cursor.com/docs/ | Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
@@ -42,7 +42,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
-| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, and the keys `ci.yml` uses | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 | M1.5, M1.7, M3.4, M5.3 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` uses, and the inputs of `actions/checkout` | docs fetched 2026-12-04; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06 | M1.5, M1.7, M3.4, M5.3 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
 | DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
 | GH-COMMUNITY | GitHub's issue forms and their `config.yml`, the pull request template, and `CODEOWNERS` | docs fetched 2026-12-05 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms | Partial, 2026-12-05 | M1.8 |
@@ -60,20 +60,30 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 
 ## DOCTRINA: Doctrina's layout, license, and conventions
 
-Read from a local checkout whose `main` equaled `origin/main` after `git fetch` on 2026-12-03,
-at commit `d1152234d1c6b5de739aabbe0bea9cf1bef99204`. Status: Verified.
+Read from a local checkout whose `main` equaled `origin/main` after `git fetch` on 2026-12-06,
+at commit `1f21b083548f1e26b11ade42908654e72549abd6`, the commit that `catalog/doctrina/SOURCE`
+records (task M2.1). Status: Verified. The entry was first read on 2026-12-03 at `d115223`.
+Since then, in the files the copy holds, Doctrina added a 13th skill, `add-roadmap-tasks`, gave
+every skill `license` and `metadata` front matter, changed `build-roadmap-and-docs`, and extended
+its README. The rules and `LICENSE` didn't change.
 
-- **Layout:** 25 rules as `rules/<name>.md` and 12 skills as `skills/<name>/SKILL.md`; each skill
-  folder held only `SKILL.md`. Neither folder held a symbolic link.
+- **Layout:** 25 rules as `rules/<name>.md` and 13 skills as `skills/<name>/SKILL.md`; each skill
+  folder held only `SKILL.md`. Every file in `rules/` and `skills/` had Git mode `100644`, so
+  neither folder held a symbolic link or a submodule. Doctrina's `.agents/rules` is a symbolic
+  link to `../.claude/rules`, outside the folders that the copy reads.
 - **License:** MIT License, "Copyright (c) 2026 Joseph Abbott III", in `LICENSE`.
 - **Rules:** every rule had a `## Project details` section of `- **Name:** value` bullets, which a
-  repository fills in; a placeholder reads `[FILL IN: …]`. 20 of the 25 rules had `paths` front
-  matter, a list of glob patterns.
-- **Skills:** front matter keys `name`, `description`, `disable-model-invocation`, and
-  `argument-hint`, in all 12.
+  repository fills in; a placeholder reads `[FILL IN: …]`. 20 of the 25 rules had front matter
+  with `paths`, a list of glob patterns; the other five start with their `#` title.
+- **Skills:** front matter keys `name`, `description`, `argument-hint`,
+  `disable-model-invocation`, `license` (`MIT` in all 13), and `metadata`, a map holding `author`
+  and `version`, in all 13. Each `name` matches its folder.
 - **README:** a "Rules" list with one bullet per rule (25) and a "Skills" list with one bullet per
-  skill (12), each starting with its linked path and a colon. Doctrina's `AGENTS.md` says to keep
-  that shape, because its website's build reads it.
+  skill (13), each starting with its linked path and a colon. Doctrina's `AGENTS.md` says to keep
+  that shape, because its website's build reads it. The README also links to three files that
+  the copy leaves out: the website's banner image in an HTML `img` tag, and two workflows under
+  `.github/workflows/`. `cargo xtask sync-doctrina` points those links at GitHub
+  (`docs/subsystems/catalog.md`, "The Doctrina copy").
 - **Copies:** Doctrina's `AGENTS.md` says a copy of a rule matches its source everywhere except
   **Project details**, and a copy of a skill matches exactly.
 
@@ -123,7 +133,9 @@ for 2.1.327 on 2026-11-17.
 - Front matter: `name` (required; 1 to 64 characters of lowercase `a-z`, `0-9`, and `-`; no
   leading, trailing, or double hyphen; must match the folder's name) and `description`
   (required, 1 to 1,024 characters); optional `license`, `compatibility`, `metadata`, and
-  `allowed-tools`.
+  `allowed-tools`. Read again on 2026-12-06 for task M2.1 (Verified): `metadata` is a "map from
+  string keys to string values", and `license` holds a license name or the name of a bundled
+  license file. The rest of this entry is still carried over.
 - The specification doesn't fix where skills live; its guidance for clients suggests
   `<project>/.<client>/skills/` and `<project>/.agents/skills/`, "a widely-adopted convention for
   cross-client skill sharing".
@@ -802,6 +814,12 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
   the same repository. A `./` or `$/` reference names a workflow "from the same commit as the
   caller workflow". The page lists the `./` form without `@{ref}` but forbids a suffix in words
   only for `$/`, so `deps` refuses a `./` reference with one.
+- `actions/checkout` v7.0.1, the release that `ci.yml` pins, read again on 2026-12-06 from its
+  `action.yml` for the "Doctrina copy" job (task M2.1): `repository` is the "Repository name with
+  owner", defaulting to the workflow's own; `ref` is "The branch, tag or SHA to checkout";
+  `path` is a "Relative path under $GITHUB_WORKSPACE to place the repository"; and
+  `persist-credentials` says "Whether to configure the token or SSH key with the local git
+  config", which `ci.yml` turns off in every job.
 
 ### CODEQL: CodeQL code scanning
 

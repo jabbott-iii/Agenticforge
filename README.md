@@ -26,8 +26,10 @@ servers, which `agenticforge mcp <name>` runs over standard input and output; no
 in yet. Task M1.7 set up CI, which runs the checks on Linux, macOS, and Windows, and the
 repository requires them to pass before a pull request merges. Task M1.8 rewrote the contributor
 guide, the security policy, and the code of conduct for Agenticforge. Task M1.10 added a
-coverage check that fails when the tests run less of the code than its floors allow. The next
-task, M2.1, copies Doctrina's rules and skills into the repository. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+coverage check that fails when the tests run less of the code than its floors allow. Task M2.1
+copied Doctrina's rules and skills into the repository from one recorded Doctrina commit, and
+CI checks that the copy still matches that commit. The next task, M2.2, gives each rule and
+skill a number that never changes. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
@@ -91,4 +93,5 @@ Agenticforge is licensed under the
 [Apache License, Version 2.0](https://github.com/jabbott-iii/Agenticforge/blob/main/LICENSE),
 only
 ([ADR-0003](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0003-apache-2-license.md)).
-The copy of Doctrina that Agenticforge will carry (task M2.1) keeps Doctrina's own MIT License.
+The copy of Doctrina that Agenticforge carries, in `catalog/doctrina/`, keeps Doctrina's own
+[MIT License](https://github.com/jabbott-iii/Agenticforge/blob/main/catalog/doctrina/LICENSE).

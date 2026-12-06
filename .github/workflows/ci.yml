@@ -161,6 +161,39 @@ jobs:
       - name: Check the links in the Markdown files
         run: cargo xtask links
 
+  doctrina:
+    name: Doctrina copy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out this repository and Doctrina, which is public
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # catalog/doctrina/SOURCE records Doctrina's URL and the commit the copy came from.
+      # Reading the commit from there means this job can't check the copy against another one.
+      - name: Read the recorded Doctrina commit
+        id: source
+        run: |
+          commit="$(sed -n 's|^https://github.com/jabbott-iii/Doctrina \([0-9a-f]\{40\}\)$|\1|p' catalog/doctrina/SOURCE)"
+          test -n "$commit"
+          echo "Doctrina commit: $commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      # target/ is ignored by Git, so the second checkout adds nothing to this one's status.
+      - name: Check out Doctrina at that commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jabbott-iii/Doctrina
+          ref: ${{ steps.source.outputs.commit }}
+          path: target/doctrina
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Check the copy against Doctrina
+        run: cargo xtask sync-doctrina --check --from target/doctrina
+
   coverage:
     name: coverage
     runs-on: ubuntu-24.04
