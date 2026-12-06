@@ -43,8 +43,9 @@ branches".
 - **CI:** `.github/workflows/ci.yml` (task M1.7) runs rustfmt, clippy, the tests on Linux,
   macOS, and Windows, the API docs, the MSRV check, `cargo xtask deps`, and `cargo xtask links`,
   each as a job of its own, on every pull request and every push to `main`; `codeql.yml` scans
-  the workflows and the Rust code. The branch ruleset requires none of them yet, so treat each one
-  as required anyway.
+  the workflows and the Rust code. The branch ruleset, `BestBranch`, requires every job of both
+  workflows to pass before a pull request merges (2026-12-05). A new job is required only once
+  the maintainer adds it there, so treat it as required from the start.
 
 ## A failing test means the code is wrong
 

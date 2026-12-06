@@ -4,15 +4,15 @@
 is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules and skills in
 line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task M1.4 licensed
 them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check that
-keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, and task M1.9
-chose the maintainer's `cargobay-codec` crate to read and write JSON and TOML. In milestone M2,
-task M2.3 gave `agenticforge` its argument parser, `--help`, `--version`, and the exit codes that
-`docs/cli.md` lists, and task M2.5 built the root-confined writes that later commands use to
-change files in a project. In milestone M4, task M4.1 built the JSON and TOML readers and writers
+keeps third-party code out, task M1.6 added `cargo xtask links`, the link check, task M1.7 made
+the checks run in CI on Linux, macOS, and Windows and required them to pass before a merge, and
+task M1.9 chose the maintainer's `cargobay-codec` crate to read and write JSON and TOML. In
+milestone M2, task M2.3 gave `agenticforge` its argument parser, `--help`, `--version`, and the
+exit codes that `docs/cli.md` lists, and task M2.5 built the root-confined writes that later
+commands use to change files in a project. In milestone M4, task M4.1 built the JSON and TOML readers and writers
 around `cargobay-codec`, and task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs,
-with no server built in yet. The next task is M1.7 in `docs/roadmap.md`, whose CI passed on a
-pull request and waits on the maintainer's change to the branch ruleset; every other task waits
-on it.
+with no server built in yet. The next task is M1.8 in `docs/roadmap.md`, which rewrites the
+community files for Agenticforge.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -118,11 +118,10 @@ These need the maintainer's accounts, and no workflow can do them:
 - Delete the repository variable `GRIMOIRE_RELEASES`, and the `npm` and `pypi` deployment
   environments if the repository has them. Only Grimoire's release workflow used them, and task
   M1.1 removed it.
-- Turn on secret scanning, push protection, and private vulnerability reporting, and require the
-  CI checks in the branch ruleset once they have run on GitHub (task M1.7). The checks are
-  `rustfmt`, `clippy`, `test (ubuntu-24.04)`, `test (macos-15)`, `test (windows-2025)`, `MSRV`,
-  `API docs`, `deps`, and `links` from `ci.yml`, and `Analyze (actions)` and `Analyze (rust)` from
-  `codeql.yml`.
+- Turn on secret scanning and push protection.
+- When a task adds a job to a workflow that runs on pull requests, add the job's name to the
+  required status checks in the branch ruleset, `BestBranch`, with GitHub Actions as its source.
+  GitHub requires only the checks the ruleset names.
 - Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
   has no pending publisher (`docs/specs.md`, CRATES-TP).
 - Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release

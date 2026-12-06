@@ -67,6 +67,11 @@ every runner image includes. The MSRV job reads the version from the workspace `
 the two can't disagree. Each task that adds a check above also adds its job to `ci.yml`, and the
 release dry run (task M5.3) builds all six targets on every pull request too.
 
+The branch ruleset requires every job of `ci.yml` and `codeql.yml` to pass, as reported by GitHub
+Actions, before a pull request merges. It names each job, so a new job is required only once the
+maintainer adds it (`docs/05-release.md`, "Maintainer steps"). The repository admin and some
+GitHub Apps, Dependabot among them, can bypass the ruleset.
+
 Every action is pinned to a full commit hash and comes from the organizations that
 `dependencies.md`'s **Platform** names; `ci.yml` uses only `actions/checkout`. Each workflow gives
 `GITHUB_TOKEN` no permissions at the top level and read access to the repository contents in each

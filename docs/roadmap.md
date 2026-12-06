@@ -1,20 +1,20 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.6, M1.9, M2.3, M2.5, M4.1, and M4.2
+**Status:** milestones M1, M2, and M4 under way. M1.1 to M1.7, M1.9, M2.3, M2.5, M4.1, and M4.2
 are ticked: Grimoire's code and files are gone, the rules and skills this repository follows
 match Doctrina, the `agenticforge` package and `xtask` build and pass the format, lint, test, and
 API docs checks, both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks
 the packages, the workflows' actions, and the base images against the dependency policy,
-`cargo xtask links` checks the links and anchors in the Markdown files, the maintainer's
+`cargo xtask links` checks the links and anchors in the Markdown files, the branch ruleset
+requires these checks to pass in CI on Linux, macOS, and Windows, the maintainer's
 `cargobay-codec` crate is chosen to read and write JSON and TOML, `agenticforge` parses its
 command line, prints `--help` and `--version`, and exits with the codes `docs/cli.md` lists, the
 library writes files only inside a project's root and refuses any symbolic link on the way, with
 its tests passing on Linux, macOS, and Windows, the library reads and writes JSON and edits a
 TOML file's tables through that crate, within its own limits, and `agenticforge mcp <name>` runs
 the MCP runtime for MCP 2025-11-25 and 2026-07-28, with no server built in yet. None of
-Agenticforge's features is built. The next task is M1.7, whose CI passed on a pull request and
-waits on the maintainer's change to the branch ruleset, which must require its checks; every
-other task waits on it. (2026-12-05)
+Agenticforge's features is built. The next task is M1.8, which rewrites the community files for
+Agenticforge. (2026-12-05)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -235,7 +235,7 @@ the checks that keep it that way.
     anchor, and a relative link in the root `README.md`.
   - Verify: `cargo xtask links` (expect exit 0); `cargo test -p xtask --locked links` (expect pass)
 
-- [ ] **M1.7 — ci: checks on Linux, macOS, and Windows with platform actions only**
+- [x] **M1.7 — ci: checks on Linux, macOS, and Windows with platform actions only**
   - Note (from M1.1): add `rust` to the language matrix in `codeql.yml`, and decide whether
     `.github/dependabot.yml` also watches the `cargo` and `rust-toolchain` ecosystems, as
     Grimoire's did.
@@ -277,7 +277,11 @@ the checks that keep it that way.
     47562819222), with 412 tests on Linux, 411 on macOS, and 400 on Windows, all passing; the
     others are compiled only for Unix or only for Linux. On 2026-12-05 the branch ruleset,
     `BestBranch`, required no status checks.
-  - ⏳ needs GitHub: the maintainer's ruleset change (`docs/05-release.md`, "Maintainer steps").
+  - Note: later on 2026-12-05 the maintainer added a rule to `BestBranch` that requires all 11
+    checks to pass: the nine jobs of `ci.yml`, and `Analyze (actions)` and `Analyze (rust)` from
+    `codeql.yml`. Each must come from GitHub Actions (app ID 15368), and a branch needn't be up to
+    date with `main` before it merges. `gh api repos/jabbott-iii/Agenticforge/rules/branches/main`
+    lists that rule. The ruleset covers every branch, but both workflows run only for `main`.
   - Depends: M1.5, M1.6
   - Do:
     - Check RUNNERS and GHA-SEC in `docs/specs.md`, then write `.github/workflows/ci.yml`:

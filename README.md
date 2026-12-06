@@ -23,8 +23,9 @@ path that leads outside the project and any symbolic link on the way. Task M4.1 
 and TOML readers and writers, around that crate, that later commands use to edit each client's
 configuration. Task M4.2 built the runtime for Model Context Protocol (MCP)
 servers, which `agenticforge mcp <name>` runs over standard input and output; no server is built
-in yet. The checks run in CI on Linux, macOS, and Windows, and the next task, M1.7, ends once
-the repository requires them to pass. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+in yet. Task M1.7 set up CI, which runs the checks on Linux, macOS, and Windows, and the
+repository requires them to pass before a pull request merges. The next task, M1.8, rewrites the
+community files for Agenticforge. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
