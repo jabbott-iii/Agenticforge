@@ -1,0 +1,8 @@
+Clients: claude-code
+Plan:
+  create        .claude/rules/rust.md
+  create        .agents/skills/next-task/SKILL.md
+  create        .claude/skills/next-task/SKILL.md
+  update block  AGENTS.md
+  create        .agenticforge/installed
+Done.

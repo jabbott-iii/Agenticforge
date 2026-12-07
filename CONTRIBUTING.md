@@ -162,6 +162,11 @@ Read the spec of the part you change, in [`docs/subsystems/`](docs/subsystems/),
   in [`tests/cli.rs`](tests/cli.rs). A bug fix comes with a test that fails without the fix.
 - **A failing test means the code is wrong.** Never change a test's expectation to match what the
   code now does, unless the maintainer agrees that the test itself is wrong.
+- **Read a changed snapshot before you keep it.** Some end-to-end tests compare output with a file
+  in `tests/snapshots/`. When the output changes, the test fails and writes the new output to
+  `<name>.new` beside the snapshot, which Git ignores. Compare the two, for example with
+  `git diff --no-index tests/snapshots/<name> tests/snapshots/<name>.new`, and replace the
+  snapshot with the `.new` file only if every difference is one you meant.
 - **The filesystem is hostile input.** Never follow a symbolic link in a user's project, and
   write in a project only through `src/install/`, which keeps every write inside the project root
   ([ADR-0010](docs/adr/0010-writes-confined-to-the-project-root.md), writes confined to the

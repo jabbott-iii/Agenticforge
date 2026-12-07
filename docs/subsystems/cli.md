@@ -5,7 +5,8 @@ codes. It is the public face of everything else, and the only part that prints t
 It has no full-screen interface and no colors ([ADR-0013](../adr/0013-no-unsafe-code.md)), and its
 argument parser is written here ([ADR-0002](../adr/0002-no-third-party-code.md)). Task M2.3 built
 the parser, the output, `--help`, `--version`, and the first exit codes in `src/cli/`; task M4.2
-added `mcp`, and task M2.4 `list` and `show`; tasks M2.7, M3.2, and M3.3 add the other commands.
+added `mcp`, task M2.4 `list` and `show`, and task M2.7 `add`, the number syntax, and the prompt;
+tasks M3.2 and M3.3 add `update` and `remove`.
 [`docs/cli.md`](../cli.md) is the user reference.
 
 ## Why line prompts and a small parser
@@ -66,7 +67,7 @@ M2.3 settled what the design left open:
 - An argument that starts with `-` is a flag, and every flag has the long form only, so `-h`, a
   lone `-`, and `--help=all` are unknown flags. An argument that isn't a flag names a command.
 - `--help` and `--version` must each be the only argument; anything after one is an error.
-- With no arguments, `agenticforge` prints the help until M2.7 gives it the list and the prompt.
+- With no arguments, `agenticforge` printed the help until M2.7 gave it the list and the prompt.
 - The parser reports the first problem it finds and stops.
 - An error shows the argument it is about the way Rust's `{:?}` shows a string: in double quotes,
   with control and invisible characters escaped, so a hostile argument can't move the cursor,
@@ -122,12 +123,51 @@ into the binary ([`catalog.md`](catalog.md)):
   `catalog::DOCTRINA_COMMIT`. The first line stays `agenticforge <version>`, so a script that
   reads only that line still works.
 
+M2.7 added `agenticforge add` and the prompt, the first commands that read or write a project:
+
+- **The context.** `run` takes a `Context` with three parts: standard input; the `Interaction`,
+  `Terminal` when standard input and standard output are both terminals
+  (`std::io::IsTerminal`), and `Script` otherwise; and the `Project`, which `main` makes from the
+  current folder, `Project::new(".")`. Only `add`, the prompt, and `mcp` use it, so the tests run
+  every other command with `Script` and a folder that doesn't exist.
+- **The arguments of `add`.** Its flags may come anywhere after `add`, and `--client` may come
+  more than once; every other argument is read as numbers ("Numbers" below). `--client` takes the
+  next argument, one of the names of `Client::name`. `add` without numbers, `--client` without a
+  client, an unknown client, and an argument that starts with `-` but isn't one of the three flags
+  are usage errors.
+- **What `add` does,** in `add` in `src/cli/add.rs`, in this order: it looks up every number in
+  the catalog, so an unknown or retired one exits with code 2 before the project is read; plans,
+  as "The record of installed entries" in [`install.md`](install.md) describes; prints the plan;
+  checks the plan, with consent to replace the conflicts, so a plan that can't be applied is
+  refused before anyone is asked; asks, or takes `--yes`; checks the plan it will apply again;
+  applies it; and prints `Done.`. Without consent, a conflict is still a `CreateFile`, which the
+  second check refuses with exit code 3.
+- **The question.** `Apply this plan? [y/N] `, or, when the plan has conflicts and `--force` wasn't
+  given, `Apply this plan, replacing the files Agenticforge didn't write? [y/N] `. The answer is
+  `y` or `yes` in any case, with spaces around it or not; anything else, and the end of input,
+  declines with exit code 4. Agreeing replaces the conflicts, since the question named them.
+- **Nothing to add.** When no file is missing and the record wouldn't change, `add` prints
+  `Nothing to add: every entry named is already installed.` and exits with code 0 without asking.
+
 ## Numbers
 
 `<numbers>` is one or more numbers or ranges, separated by spaces or commas: `3 7 12-14` or
 `3,7,12-14`. A range `a-b` needs `a <= b`. At most 1,000 numbers are expanded from one input, so a
 typo such as `1-100000` is refused instead of planned. A number that was never used, or that is
 retired, is an error that names it, and nothing is installed.
+
+Built in M2.7 as `parse` and `Numbers` in `src/cli/numbers.rs`, which settled these details:
+
+- A tab separates items too, and a run of separators counts as one, so `,3,,7 ,` is `3 7`. Text
+  with no items gives no numbers: at the prompt that quits, and `add` with only separators is a
+  usage error, as `add` without numbers is.
+- A number is what `show` takes: the digits 0 to 9, up to `u32::MAX`. A range is two numbers and
+  one `-`, so `3-`, `-3`, and `1-2-3` are invalid items, each named in the error.
+- The 1,000 counts each number in each range, and a number given twice twice, across every
+  argument of one `add` or one typed line. A range is measured before it is expanded, so
+  `0-4294967295` is refused without building a set of four billion numbers. `MAX_NUMBERS` holds
+  the limit.
+- Each number is planned once, in order, however many times it was given.
 
 ## The prompt
 
@@ -142,13 +182,29 @@ It reads one line, plans, prints the plan, and asks `Apply this plan? [y/N]`. Wh
 isn't a terminal, it prints the list and exits, and `add`, `update`, and `remove` refuse to write
 without `--yes`.
 
+Built in M2.7 as `prompt` in `src/cli/mod.rs`, which settled these details:
+
+- The prompt is `Terminal` only when standard output is a terminal too, so `agenticforge | less`
+  prints the list without asking a question no one would see.
+- The line is read through `Read::take`, so at most 4,098 bytes are held; a line longer than
+  4,096 bytes without its line break, `MAX_LINE`, exits with code 2. A `\r` before the `\n` is
+  dropped, and bytes that aren't UTF-8 become U+FFFD, which no number contains.
+- The end of input, an empty line, and a line with no numbers exit with code 0. Other numbers run
+  `add` with no flags, which prints the plan and asks the question above; the answer is the next
+  line.
+
 ## Output
 
 - Results go to standard output, as plain text. Errors go to standard error, starting with
   `error: ` and ending with what the user can do.
 - The plan lists each path with what will happen to it: `create`, `replace`, `update block`, or
   `add entry`, and for each MCP server the exact command a client will run, as MCP's security
-  guidance asks of installers.
+  guidance asks of installers. Built in M2.7 for the first three: the plan opens with
+  `Clients: ` and the clients' names, or `none`; then, when any entry named is installed,
+  `Already installed, left as they are: ` and their names; then `Plan:`, and one line for each
+  change, in the order it is applied: two spaces, the action padded to 12 characters, two spaces,
+  and the path, with `  (Agenticforge didn't write it)` after a conflict. `add entry` comes with
+  MCP servers in M4.6.
 - Library code never prints; the CLI writes through one output type, so tests can capture it.
   Built in M2.3: `Output` in `src/cli/output.rs` holds the writers for standard output and
   standard error, which `main` takes from the process and tests replace with byte vectors. It
@@ -159,9 +215,8 @@ without `--yes`.
 
 ## Exit codes
 
-Task M2.3 fixed these numbers, in the `Exit` enum in `src/cli/exit.rs`. `docs/cli.md` lists the
-ones the binary returns so far: 0, 1, and 2. Codes 3 and 4 join the enum and the reference with
-the plans in M2.7.
+Task M2.3 fixed these numbers, in the `Exit` enum in `src/cli/exit.rs`, with 0, 1, and 2. Task
+M2.7 added 3, `Refused`, and 4, `Declined`, with `add`, and `docs/cli.md` lists all five.
 
 | Code | Meaning |
 | --- | --- |
@@ -184,9 +239,10 @@ the plans in M2.7.
 | Invariant | Test |
 | --- | --- |
 | 1 | `tests/cli_doc.rs` compares `COMMANDS` and `Exit::ALL` with `docs/cli.md`, and checks that it catches a renamed, missing, or reordered flag, an extra command, and an extra or missing exit code (M2.3) |
-| 2 to 4 | end-to-end tests in `tests/cli.rs` with the built binary, standard input from a pipe (M2.7) |
+| 2 to 4 | end-to-end tests in `tests/cli.rs` with the built binary, standard input closed, in a temporary copy of the fixture project `tests/fixtures/projects/claude-code/`: `add` with `--yes` writes the files, the block, and the record, compared with the snapshots in `tests/snapshots/`; `add` again changes nothing; `add` one entry at a time leaves the same project as both at once; and without `--yes`, with a file in the way, and with an unknown number, `add` writes nothing (M2.7) |
 | 4, for the command line | unit tests in `src/cli/args.rs` for each form of argument and each error, including an empty argument, one that isn't UTF-8, and one with control characters; end-to-end tests in `tests/cli.rs` of `--help`, `--version`, an unknown flag, and a standard output that fails (M2.3) |
 | `list` and `show` | unit tests in `src/cli/args.rs` for `--kind` and the number of `show`, each with every error, and in `src/cli/mod.rs` for the layout of `list` with fixture entries, the shortening of a summary, every entry of the catalog within 100 characters, the text `show` prints for a rule and a skill, and each error with its exit code; end-to-end tests in `tests/cli.rs` of `list`, `list --kind`, `show`, and their errors (M2.4) |
-| number parsing | unit tests for every form, every error, and the 1,000-number limit (M2.7) |
+| number parsing | unit tests in `src/cli/numbers.rs` for every form, every error, and the 1,000-number limit, and in `src/cli/args.rs` for the arguments of `add`, each with every error (M2.7) |
+| `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7) |
 | 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2) |
 | 5 | the MCP conversation tests in `tests/mcp.rs`, through the library, and `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs`, through the built binary (M4.2) |

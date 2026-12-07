@@ -27,8 +27,9 @@ use super::block::{self, Misplaced};
 use super::hash::Fnv1a;
 use super::{Action, Change, Error, Expected, Plan, RelPath};
 
-/// The largest shared file, such as `AGENTS.md`, whose block Agenticforge edits: 1 MiB. The
-/// file is read whole to find the block, so a larger one is refused before it is read.
+/// The largest file that Agenticforge reads whole: 1 MiB. That is a shared file, such as
+/// `AGENTS.md`, whose block it edits, and the record of installed entries. A larger one is
+/// refused after reading one byte more than this.
 pub(crate) const MAX_SHARED_FILE: u64 = 1024 * 1024;
 
 /// What is at a path, looked at without following a symbolic link.
@@ -109,12 +110,21 @@ fn check_change(root: &Path, change: &Change) -> Result<(), Error> {
 /// The checks call it after walking `path`, and the writer after making its folders, so only the
 /// last part is looked at here: a symbolic link or a folder there appeared after the walk.
 pub(crate) fn spliced(root: &Path, path: &RelPath, block: &str) -> Result<String, Error> {
-    let text = read_shared(root, path)?;
+    let text = read_text(root, path)?;
     block::splice(text.as_deref(), block).map_err(|Misplaced| Error::Markers(path.clone()))
 }
 
-/// Reads the shared file at `path` as text, or returns `None` when nothing is there.
-fn read_shared(root: &Path, path: &RelPath) -> Result<Option<String>, Error> {
+/// Reads the text file at `path`, such as `AGENTS.md` or the record of installed entries, after
+/// checking each part of its path as the checks before writing do. Returns `None` when nothing
+/// is there.
+pub(crate) fn read(root: &Path, path: &RelPath) -> Result<Option<String>, Error> {
+    walk(root, path)?;
+    read_text(root, path)
+}
+
+/// Reads the file at `path` as text, at most [`MAX_SHARED_FILE`] bytes of it, or returns `None`
+/// when nothing is there. Only the last part of `path` is looked at.
+fn read_text(root: &Path, path: &RelPath) -> Result<Option<String>, Error> {
     let full = path.to_path(root);
     match inspect(&full).map_err(|source| Error::io(Action::Inspect, path.as_str(), source))? {
         Entry::Missing => return Ok(None),

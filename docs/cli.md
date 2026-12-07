@@ -12,18 +12,32 @@ the commands still to come, each with the task that adds it.
 agenticforge [--help | --version]
 agenticforge list [--kind rule|skill]
 agenticforge show <number>
+agenticforge add <numbers> [--client <name>]... [--yes] [--force]
 agenticforge mcp <name>
 ```
 
 Every flag starts with `--`; there are no short forms such as `-h`. Agenticforge reads no
-configuration file and no environment variable. The command line is its only input, except for
-`agenticforge mcp`, which also reads standard input. Every rule and skill is compiled into the
-binary, so `list` and `show` read no files and use no network.
+configuration file and no environment variable. Besides the command line, it reads standard
+input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add` reads the
+project in the current folder, the only place Agenticforge writes. Every rule and skill is
+compiled into the binary, so no command uses the network, and `list` and `show` read no files.
 
 ## `agenticforge`
 
-With no arguments, `agenticforge` prints the help and exits with code 0. Each flag must be the
-only argument.
+With no arguments, `agenticforge` prints the list, as `agenticforge list` does. When standard
+input and standard output are both terminals, it then asks for the numbers of the entries to add:
+
+```text
+Numbers to add (for example 1 4 7-9), or press Enter to quit:
+```
+
+It reads one line. An empty line, a line of only spaces and commas, and the end of input exit
+with code 0 and write nothing. Other numbers go to `add`, as `agenticforge add` with those numbers
+and no flags: it prints the plan and asks before it writes. A line longer than 4,096 bytes exits
+with code 2. When standard input or standard output isn't a terminal, as in a script or a pipe,
+`agenticforge` prints the list and exits with code 0 without asking.
+
+Each flag must be the only argument.
 
 | Flag | What it does |
 | --- | --- |
@@ -82,6 +96,109 @@ error: no entry has the number 9999
 Run `agenticforge list` to see the number of each entry.
 ```
 
+## `agenticforge add`
+
+`agenticforge add <numbers>` copies the entries with those numbers into the project in the
+current folder, for every agent and for the clients the project uses. It prints its plan before
+it writes, asks unless `--yes` is given, and writes only inside the current folder
+([ADR-0010](adr/0010-writes-confined-to-the-project-root.md), writes confined to the project
+root).
+
+| Flag | What it does |
+| --- | --- |
+| `--client` | Also installs for the client named after it, even when the project has none of its markers yet: `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`. Give it once for each client |
+| `--yes` | Applies the plan without asking. Without it, `add` writes nothing unless standard input and standard output are both terminals and you answer `y` |
+| `--force` | Also replaces the files the plan lists that Agenticforge didn't write. Without it, `--yes` refuses such a plan, and the question asks about them |
+
+Flags can come before, between, or after the numbers.
+
+### Numbers
+
+`<numbers>` is one or more numbers or ranges, separated by spaces or commas, in one argument or
+several: `19 33`, `19,33`, and `"19, 33"` name the same two entries. A range `a-b` names every
+number from `a` to `b`, and needs `a <= b`, so `12-14` is `12 13 14`. One command names at most
+1,000 numbers, counting each number in each range, and a number given twice twice. A number is
+written in the digits 0 to 9, as for `show`.
+
+An item that is neither a number nor a range, a range that ends before it starts, more than 1,000
+numbers, and a number that no entry has or that is retired exit with code 2 before the project is
+read. The numbers typed at the prompt follow the same rules.
+
+### The plan
+
+`add` installs each entry in the standard layout, which every agent can use, and adds bridges for
+the clients whose own locations differ. A rule goes to `.claude/rules/<name>.md`, and a skill to
+`.agents/skills/<name>/`, with a copy in `.claude/skills/<name>/` for Claude Code. A client counts
+as used when the project has one of its markers, such as `CLAUDE.md` for Claude Code, when
+`--client` names it, or when an earlier `add` recorded it.
+[`subsystems/clients.md`](subsystems/clients.md) lists every location and marker.
+
+The plan names the clients, the entries named that are already installed, and each file with what
+will happen to it. For example, `agenticforge add 19 33` in a project with a `CLAUDE.md` prints:
+
+```text
+Clients: claude-code
+Plan:
+  create        .claude/rules/rust.md
+  create        .agents/skills/next-task/SKILL.md
+  create        .claude/skills/next-task/SKILL.md
+  update block  AGENTS.md
+  create        .agenticforge/installed
+```
+
+- `create` writes a new file.
+- `replace` writes over a file. On a file the record doesn't list, the line ends with
+  `(Agenticforge didn't write it)`.
+- `update block` writes the list of every installed entry between two marker lines in
+  `AGENTS.md`, for agents to read, and leaves the rest of the file as it is. Without `AGENTS.md`,
+  `add` creates it.
+- The last line writes `.agenticforge/installed`, the record of installed entries.
+
+Without `--yes`, at a terminal, `add` then asks `Apply this plan? [y/N]`, or, when the plan
+replaces files Agenticforge didn't write and `--force` wasn't given,
+`Apply this plan, replacing the files Agenticforge didn't write? [y/N]`. `y` or `yes`, in upper or
+lower case, applies the plan and prints `Done.`; anything else, an empty line included, writes nothing
+and exits with code 4.
+
+### What `add` leaves alone
+
+- **Installed files.** `add` never changes a file that the record lists, so a rule whose
+  **Project details** you filled in stays as it is. Naming an installed entry again adds only the
+  files it lacks, such as the copy for a client found since. When there is nothing to add, `add`
+  prints `Nothing to add: every entry named is already installed.` and exits with code 0.
+- **Entries from another Doctrina commit.** An entry installed by an `agenticforge` built from
+  another commit is left as it is, without a copy for a client found since; `agenticforge update`
+  brings installed entries to this binary's commit, from task M3.2.
+- **Files you wrote.** A file the plan would write that already exists, but that the record
+  doesn't list, is yours. `add` replaces it only with `--force` or your `y` to the question that
+  names it.
+
+### The record
+
+`.agenticforge/installed` lists the clients and each installed entry: its number, kind, name,
+the Doctrina commit it came from, and each of its files with a hash of its content. `add` reads
+it first and writes it last, after the files it lists. Commit it with the project, so the next
+`add` knows what is installed, and don't edit it.
+
+### When `add` refuses
+
+`add` checks the whole plan against the project before it writes anything, and before it asks. It
+writes nothing and exits with code 3 when a path runs through a symbolic link, a folder stands
+where a file goes, two names differ only in case, a file it didn't write is in the way with
+`--yes` but without `--force`, `AGENTS.md` or the record is over 1 MiB or isn't UTF-8 text,
+`AGENTS.md` has its markers out of place, or the record isn't in the format Agenticforge writes
+or names an entry or a client this `agenticforge` doesn't have. For
+example, with your own `.claude/rules/rust.md`, `agenticforge add 19 --yes` prints the plan to
+standard output and this to standard error:
+
+```text
+error: ".claude/rules/rust.md" already exists
+Agenticforge didn't write that file. Pass `--force` to replace it, or move it away, then run the command again.
+```
+
+If a write fails, `add` exits with code 1. The files before that one in the plan may be written,
+each whole, and the record isn't, because it comes last.
+
 ## `agenticforge mcp`
 
 `agenticforge mcp <name>` runs the Model Context Protocol (MCP) server `<name>` on standard input
@@ -132,6 +249,8 @@ Run `agenticforge --help` to see how to use it.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success |
-| 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, or `agenticforge mcp` couldn't read standard input |
-| 2 | The command line was invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `mcp` without a server name, or an unknown MCP server |
+| 0 | Success, including a prompt left empty and an `add` with nothing to add |
+| 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add` couldn't read the project or write a file |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` without numbers or with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
+| 3 | `add` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, an `AGENTS.md` it can't edit, or a record it can't read |
+| 4 | `add` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |

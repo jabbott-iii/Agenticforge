@@ -46,7 +46,11 @@ for each marker with `Project::contains` in `src/install/`:
   in [`docs/specs.md`](../specs.md)).
 
 The record of installed entries keeps the set of clients, and later commands add to it, never
-remove from it (removing a client is in the backlog); `--client` and the record come in M2.7.
+remove from it (removing a client is in the backlog). Built in M2.7: `add` uses the clients the
+record lists, those `detect` finds, and those `--client` names, and writes all of them back to the
+record ("The record of installed entries" in [`install.md`](install.md)). A client found or named
+after an entry was installed gets that entry's bridges at the next `add`, when the entry came
+from the binary's own Doctrina commit.
 
 ## The layout
 
@@ -56,8 +60,12 @@ as `plan` in `src/clients/mod.rs`, except the Gemini CLI bridge for the block, w
 writer and comes with M4.6. `plan` takes the entries and the clients, and returns a `CreateFile`
 for each file and an `UpdateBlock` for `AGENTS.md`, last, so the block is written after the files
 it lists. It plans each entry once, in the order of the numbers, and each skill's files in the
-order of their paths, in `.agents/skills/` first, then in `.claude/skills/`. Choosing `ReplaceFile`
-for a file an earlier `add` wrote needs the record, from M2.7. On 2026-12-06 the register entries
+order of their paths, in `.agents/skills/` first, then in `.claude/skills/`. M2.7 split `plan` into
+the two parts it is built from, for `add` to use with the record: `files(entry, clients)` returns
+each file of one entry with its path and text, and `block_update(entries)` returns the
+`UpdateBlock` for `AGENTS.md`. `add` skips the files the record lists, and passes every installed
+entry to `block_update`, not only the new ones, so the block keeps listing the earlier ones;
+choosing `ReplaceFile` for a file an earlier `add` wrote comes with `update` in M3.2. On 2026-12-06 the register entries
 for rules and skills still held: Claude Code reads neither `.agents/skills/` nor anything else
 under `.agents/`, so its skill bridge stays.
 
@@ -151,7 +159,7 @@ For a client Agenticforge doesn't write, `add` prints the command and its argume
 
 | Invariant | Test |
 | --- | --- |
-| 1 | `installs_every_catalog_entry_for_every_client` and `plans_each_file_s_text_and_the_block_of_every_entry` in `src/clients/tests.rs`, and the tests in `src/clients/block.rs` (M2.6); end-to-end tests that compare the block with the record after `add`, `update`, and `remove` (M2.7, M3.3) |
+| 1 | `installs_every_catalog_entry_for_every_client` and `plans_each_file_s_text_and_the_block_of_every_entry` in `src/clients/tests.rs`, and the tests in `src/clients/block.rs` (M2.6); end-to-end tests that compare the block with the record after `add`, `update`, and `remove` (M2.7, M3.3). Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` compares the block and the record with their snapshots, `add_keeps_the_installed_entries_in_the_block_and_the_record` checks that adding two entries one at a time leaves the same project as adding both at once, and the unit tests in `src/cli/add.rs` compare the block with the entries installed after each `add` |
 | 2, 3 | `plans_exactly_the_layout_for_a_project_with_each_client_s_markers_and_with_none`, `detects_each_client_by_each_of_its_markers`, `detects_no_client_from_the_files_agenticforge_writes`, and `no_marker_is_a_path_that_agenticforge_writes` in `src/clients/tests.rs`, on temporary projects (M2.6); for agents, M4.7 |
 | 4 | unit tests on configuration files that hold other servers and settings, which must come back unchanged (M4.6) |
 | 5 | a review step: each task that changes the layout updates `docs/specs.md` in the same change |

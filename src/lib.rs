@@ -15,8 +15,8 @@
 
 //! The library behind the `agenticforge` command.
 //!
-//! Agenticforge lists the rules and skills of [Doctrina] under numbers that never change, and will
-//! copy the ones a user types into the project in the current folder. It will also install agents
+//! Agenticforge lists the rules and skills of [Doctrina] under numbers that never change, and
+//! copies the ones a user types into the project in the current folder. It will also install agents
 //! and Model Context Protocol (MCP) servers, programs that give AI coding agents tools to call.
 //! The [roadmap] says which parts are built.
 //!
@@ -39,9 +39,9 @@
 //! | [`formats`] | Reads and writes JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), within its own size and depth limits; it will also read the YAML front matter subset and the sections of a Markdown rule | no other module | M1.9, M4.1 |
 //! | [`catalog`] | Holds the entry types and the index that `cargo xtask catalog` generates: each of Doctrina's rules and skills under its number, with its summary, a rule's `paths` patterns, and its files compiled in, and each retired number; [`catalog::find`] turns a number into its entry. Agents and MCP servers join it in M4.3 | `formats` | M2.2, M4.3 |
 //! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry; no server is built in yet | `formats` | M4.2 |
-//! | [`install`] | Checks paths and plans against the project, writes files inside the project root only, and edits the managed block in a shared file such as `AGENTS.md`; it will also keep the record of installed entries | `formats` | M2.5, M2.6, M3.1 |
+//! | [`install`] | Checks paths and plans against the project, writes files inside the project root only, edits the managed block in a shared file such as `AGENTS.md`, and reads and writes the record of installed entries; it will also merge a rule's **Project details** into its new text | `formats` | M2.5, M2.6, M2.7, M3.1 |
 //! | [`clients`] | Finds the clients a project uses by their marker files ([ADR-0018]), and plans where rules and skills go and the text of the `AGENTS.md` block; it will also plan agents and MCP servers | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
-//! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, and runs `agenticforge list`, `show`, and `mcp`; it will also read the prompt and run the other commands | every module above | M2.3, M2.4, M4.2 |
+//! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, reads the numbers typed at the prompt, and runs `agenticforge list`, `show`, `add`, and `mcp`; it will also run `update` and `remove` | every module above | M2.3, M2.4, M2.7, M4.2 |
 //!
 //! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` will be
 //! compiled in through `modules.rs`, which `cargo xtask catalog` generates (M4.3). They may use
@@ -49,18 +49,31 @@
 //!
 //! # Example
 //!
-//! The binary is this `main`: it hands [`cli::run`] the arguments, standard input, standard
-//! output, and standard error, and exits with the code it returns.
+//! The binary is this `main`: it hands [`cli::run`] the arguments, a [`cli::Context`] with
+//! standard input, whether a person is at the terminal, and the project in the current folder,
+//! then standard output and standard error, and exits with the code it returns.
 //!
 //! ```no_run
+//! use std::io::IsTerminal;
 //! use std::process::ExitCode;
 //!
-//! use agenticforge::cli::{self, Output};
+//! use agenticforge::cli::{self, Context, Interaction, Output};
+//! use agenticforge::install::Project;
 //!
 //! fn main() -> ExitCode {
-//!     let mut output = Output::new(std::io::stdout().lock(), std::io::stderr().lock());
-//!     let input = std::io::stdin().lock();
-//!     cli::run(std::env::args_os().skip(1), input, &mut output).into()
+//!     let (stdin, stdout) = (std::io::stdin(), std::io::stdout());
+//!     let interaction = if stdin.is_terminal() && stdout.is_terminal() {
+//!         Interaction::Terminal
+//!     } else {
+//!         Interaction::Script
+//!     };
+//!     let context = Context {
+//!         input: stdin.lock(),
+//!         interaction,
+//!         project: Project::new("."),
+//!     };
+//!     let mut output = Output::new(stdout.lock(), std::io::stderr().lock());
+//!     cli::run(std::env::args_os().skip(1), context, &mut output).into()
 //! }
 //! ```
 //!

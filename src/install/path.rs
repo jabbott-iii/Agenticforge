@@ -181,8 +181,9 @@ pub enum PathProblem {
     EndsWithDot,
 }
 
-/// Checks a part of fixed text from the program.
-fn check_fixed(part: &str) -> Result<(), PathError> {
+/// Checks a part of fixed text from the program, or of a path that the record of installed
+/// entries lists.
+pub(super) fn check_fixed(part: &str) -> Result<(), PathError> {
     let refuse = |problem| {
         Err(PathError {
             part: part.to_owned(),

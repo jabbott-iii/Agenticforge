@@ -37,9 +37,9 @@ package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 | `src/catalog/` | Entry types, numbers, and the generated index of embedded content | `formats` | M2.2, M4.3 |
 | `src/mcp/` | The MCP runtime: JSON-RPC over stdio, protocol versions, and the tool registry | `formats` | M4.2 |
 | `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated index | `catalog`, `mcp`, `formats` | M4.3 |
-| `src/install/` | Root-confined reads and writes, plans, managed blocks, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M3.1 |
+| `src/install/` | Root-confined reads and writes, plans, managed blocks, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1 |
 | `src/clients/` | Where each kind of entry goes for each client, as a plan of writes | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
-| `src/cli/` | Arguments, prompts, commands, output, and exit codes | everything above | M2.3 |
+| `src/cli/` | Arguments, prompts, commands, output, and exit codes | everything above | M2.3, M2.7 |
 | `xtask/` | Development commands: sync, catalog generation, checks, and release; and the reader of the YAML front matter subset in Doctrina's files, which only `xtask` reads | the `agenticforge` library | M1.5, M2.1 |
 
 ## Source layout
@@ -71,7 +71,8 @@ prompt:
 1. `cli` parses the numbers, including ranges, and rejects anything else (M2.3, M2.7).
 2. `catalog` turns each number into an entry, and reports a number that was never used or has
    been retired (M2.2).
-3. `clients` finds the clients the project uses, from their marker files and `--client`
+3. `clients` finds the clients the project uses, from their marker files, `--client`, and the
+   record of installed entries
    ([ADR-0018](adr/0018-clients-detected-by-markers.md), clients detected by markers), and builds
    a plan: each file to create or replace, each managed block to update, and each configuration
    entry to add (M2.6, M4.6, M4.7).

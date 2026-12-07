@@ -77,10 +77,12 @@ Right before applying a plan, for every change, from the root down:
    For a rule, the update merge keeps the edit's **Project details**; for anything else, it is a
    conflict.
 
-Built in M2.5 in `src/install/check.rs`, for step 1. The record that steps 2 and 3 read comes
-with M2.7, and the merge with M3.1. Once the record exists, a plan asks for `CreateFile` when a
-file isn't there, for `ReplaceFile` with `Expected::Hash` when the record has it, and for
-`ReplaceFile` with `Expected::Anything` only when the user agreed. The checks, each of which
+Built in M2.5 in `src/install/check.rs`, for step 1. M2.7 built step 2 in `add`, which plans a
+`CreateFile` for each file the record doesn't list and a `ReplaceFile` with `Expected::Anything`
+for a conflict only once the user agreed; the checks refuse a `CreateFile` whose file exists. Step
+3 comes with the merge in M3.1 and `update` in M3.2, which plan `ReplaceFile` with
+`Expected::Hash` for a file the record lists; `add` plans none, since it never changes such a
+file. The checks, each of which
 refuses the whole plan with its own `Error` variant:
 
 1. No two changes write the same path, or a file where another needs a folder, compared without
@@ -169,20 +171,57 @@ the answer is the same on every operating system. It counts a file, a folder, or
 at the path, and never looks through a link: a marker inside a folder that is a symbolic link or a
 file doesn't count. A folder that can't be listed stops it with `Error::Io`.
 
+`Project::read(path)` reads a text file Agenticforge needs, such as the record, without writing
+anything (M2.7). It checks each part of the path as `Project::check` does, so a symbolic link, a
+case clash, or a file where a folder should be is refused with the same error, and reads at most
+1 MiB of UTF-8 text, as for `AGENTS.md`. It returns nothing when the file isn't there.
+
 ## The record of installed entries
 
 `.agenticforge/installed`, a text file in the project, committed with it so teammates can run
-`update`. Planned in M2.7; the format is settled there and recorded here. A sketch:
+`update`. Built in M2.7 as `Record` in `src/install/record.rs`, which `add` reads first and writes
+last, after the files it lists, so the record never lists a file that wasn't written:
 
 ```text
-# Written by agenticforge. Edit with `agenticforge add`, `update`, or `remove`.
-doctrina d115223…
-19 rule rust
-  .claude/rules/rust.md 9f3c…
-31 skill next-task
-  .agents/skills/next-task/SKILL.md 41b0…
-  .claude/skills/next-task/SKILL.md 41b0…
+# The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
+clients claude-code
+19 rule rust 1f21b083548f1e26b11ade42908654e72549abd6
+  .claude/rules/rust.md 040715ddfd0ab622
+33 skill next-task 1f21b083548f1e26b11ade42908654e72549abd6
+  .agents/skills/next-task/SKILL.md 86dbedb5bd66f3ee
+  .claude/skills/next-task/SKILL.md 86dbedb5bd66f3ee
 ```
+
+- **The lines.** A comment; `clients` and the names of the clients the project uses, from
+  `Client::name`; then each entry, in the order of the numbers, as its number, kind, name, and
+  the Doctrina commit it came from, followed by its files, each indented by two spaces, in the
+  order of their paths, with the hash of the bytes Agenticforge wrote as 16 lowercase
+  hexadecimal digits. Words are separated by one space, and lines end with `\n`.
+- **Each entry keeps its own commit,** the user's choice on 2026-12-06, so a record can hold
+  entries from two Doctrina commits after an `add` from a newer binary, and `update` (M3.2) knows
+  which entries are behind.
+- **Adding an installed entry again leaves it alone,** the user's choice on 2026-12-06: `add`
+  never changes a file the record lists, so filled-in **Project details** stay as they are, and
+  bringing entries to a newer commit is `update`'s job. `add` still creates the files an installed
+  entry lacks, such as the bridges of a client found since, but only for an entry from this
+  binary's commit; an entry from another commit is left as it is, bridges included, so its files
+  stay alike until `update` brings them all to one commit.
+- **Clients are added, never removed.** The clients line keeps every client recorded before, with
+  those found by their markers and those named with `--client`. An `add` that adds only a client
+  rewrites the record even when it writes no other file.
+- **Reading it.** The record comes from a project, so `Record::parse` reads it as hostile input:
+  through `Project::read`, at most 1 MiB, UTF-8 only. It skips blank lines and lines that start
+  with `#`, drops a `\r` before each `\n`, so a checkout with Windows line endings still reads,
+  and accepts only the lines above: a number in the digits 0 to 9 up to `u32::MAX`, a kind, a
+  name, and each client of `a`–`z`, `0`–`9`, and `-`, a commit of 40 lowercase hexadecimal digits,
+  and a path whose parts pass the checks for fixed paths in "Paths". Anything else, a second
+  `clients` line, a file before the first entry, an entry or a path listed twice, and an entry
+  with no files is a `RecordError` with the number of its line, and the command exits with code 3
+  before writing.
+- **What a path in it may do.** `add` only compares the record's paths with the paths of the
+  layout, to tell which files are its own; it never reads, writes, or removes a file because the
+  record names it. A number, kind, name, or client that this binary's catalog doesn't have is
+  refused, because the record is from a newer `agenticforge` or was edited.
 
 Each file's hash is a 64-bit FNV-1a of its bytes, used only to tell whether the user changed the
 file; it is not a security check ([`docs/02-dependency-policy.md`](../02-dependency-policy.md)).
@@ -231,8 +270,8 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 | Invariant | Test |
 | --- | --- |
 | 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs` |
-| 3 | end-to-end tests with an existing user file, with and without `--force` (M2.7) |
+| 3 | end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7) |
 | 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
 | 5 | unit tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1) |
 | 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
-| 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3) |
+| 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |

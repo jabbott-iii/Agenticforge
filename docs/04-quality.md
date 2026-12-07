@@ -25,10 +25,20 @@ Every test tool is written here or comes with the toolchain
 - **Snapshots:** a helper in `tests/common/` compares output with a file in
   `tests/snapshots/`. When the output changes, the test fails and writes the new output beside the
   old one; a person reads the difference before replacing the file, as `testing.md` requires
-  (M2.7).
+  (M2.7). Built as `assert_snapshot` in `tests/common/mod.rs`: it writes `<name>.new` beside the
+  snapshot `<name>`, or in its place when there is none yet, and fails, naming both files; it
+  never replaces a snapshot itself, and a passing test removes a `.new` left by an earlier run.
+  `.gitignore` keeps the `.new` files out of Git. A snapshot that holds a Doctrina commit or a
+  file's hash has them replaced by placeholders first, and the test checks them on its own, so a
+  Doctrina sync changes a snapshot only where the text a user sees changes.
 - **Generated inputs:** `TestRng` in `src/test_rng.rs`, a SplitMix64 generator compiled only for
   the library's tests, which hold the property tests. A property test runs a fixed range of seeds
   and names the seed in its failure message, so a failure can be run again exactly (M4.1).
+- **Fixture projects:** `tests/fixtures/projects/<name>/`, which `TempProject::from_fixture` in
+  `tests/common/mod.rs` copies into a fresh temporary folder, so the binary runs in its own copy
+  and the fixture never changes. `claude-code/` holds a `CLAUDE.md`, Claude Code's marker, and
+  an `AGENTS.md` of the project's own (M2.7). A fixture holds only files and folders. A test
+  that needs a variation, such as a file of the user's in the way, writes it into its copy.
 - **Temporary projects:** `TempProject` in `src/temp_project.rs`, compiled only for the
   library's tests, creates a fresh folder under the system's temporary folder for each test and
   removes it afterward, without following the symbolic links in it (M2.5). The hostile-input tests

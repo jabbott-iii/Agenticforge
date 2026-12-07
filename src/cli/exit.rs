@@ -29,13 +29,26 @@ pub enum Exit {
     /// The command failed while running, for example because its output couldn't be written.
     /// Exit code 1.
     Failure,
-    /// The command line was invalid. Exit code 2.
+    /// The command line, or the numbers typed at the prompt, were invalid. Exit code 2.
     Usage,
+    /// The plan was refused before anything was written, because of what is in the project: a
+    /// symbolic link, a file Agenticforge didn't write, or a record of installed entries it can't
+    /// use. Exit code 3.
+    Refused,
+    /// Nothing was written because the user declined the plan, or because no one could be asked
+    /// and `--yes` was missing. Exit code 4.
+    Declined,
 }
 
 impl Exit {
     /// Every outcome, in the order of its exit code.
-    pub const ALL: [Self; 3] = [Self::Success, Self::Failure, Self::Usage];
+    pub const ALL: [Self; 5] = [
+        Self::Success,
+        Self::Failure,
+        Self::Usage,
+        Self::Refused,
+        Self::Declined,
+    ];
 
     /// The exit code the process ends with.
     #[must_use]
@@ -44,6 +57,8 @@ impl Exit {
             Self::Success => 0,
             Self::Failure => 1,
             Self::Usage => 2,
+            Self::Refused => 3,
+            Self::Declined => 4,
         }
     }
 }
@@ -60,7 +75,7 @@ mod tests {
 
     #[test]
     fn all_lists_the_codes_from_zero_with_no_gaps() {
-        assert_eq!(Exit::ALL.map(Exit::code), [0, 1, 2]);
+        assert_eq!(Exit::ALL.map(Exit::code), [0, 1, 2, 3, 4]);
     }
 
     #[test]
@@ -68,6 +83,8 @@ mod tests {
         assert_eq!(Exit::Success.code(), 0);
         assert_eq!(Exit::Failure.code(), 1);
         assert_eq!(Exit::Usage.code(), 2);
+        assert_eq!(Exit::Refused.code(), 3);
+        assert_eq!(Exit::Declined.code(), 4);
     }
 
     #[test]

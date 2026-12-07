@@ -35,8 +35,9 @@ skills a number that never changes, and compiled them into the library. Task M2.
 the Doctrina commit they come from. Task M2.6 taught the library where each coding agent reads
 rules and skills: it finds the agents a project uses by files such as `CLAUDE.md` or `.codex/`,
 and plans a section in `AGENTS.md` that lists what is installed, leaving the rest of that file as
-it was. No command writes these files yet. The next task, M2.7, adds `agenticforge add` and the
-number prompt, which install rules and skills in a project. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+it was. Task M2.7 adds `agenticforge add` and the number prompt, which install rules and skills in
+a project; it passes its checks on Linux, and counts as done once its end-to-end tests pass on
+macOS and Windows in CI. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does

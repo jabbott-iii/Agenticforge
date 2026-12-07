@@ -21,10 +21,13 @@
 //! treats them as untrusted: it never panics on one, and an error shows the argument escaped, so
 //! a control character in it can't rewrite the terminal.
 
+use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 
+use super::numbers::{self, Numbers, NumbersError};
 use crate::catalog::Kind;
+use crate::clients::Client;
 
 /// One command of `agenticforge`: the words that start it, how to call it, what it does, and its
 /// flags.
@@ -57,6 +60,8 @@ pub struct Flag {
 /// What the command line asks `agenticforge` to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Request {
+    /// Print the list and, when a person is at the terminal, ask for numbers to add.
+    Prompt,
     /// Print the help.
     Help,
     /// Print the version.
@@ -65,15 +70,32 @@ pub(crate) enum Request {
     List(Option<Kind>),
     /// Print the text of the entry with this number, which may not exist.
     Show(u32),
+    /// Add entries to the project in the current folder.
+    Add(Add),
     /// Run the MCP server with this name, which may not exist.
     Mcp(OsString),
 }
 
-/// `agenticforge` itself. With no arguments it prints the help.
+/// What `agenticforge add` asks for: the entries, the clients named, and how to confirm.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Add {
+    /// The numbers of the entries to add, each once, which may not exist.
+    pub(crate) numbers: BTreeSet<u32>,
+    /// The clients named with `--client`, which count as used whether the project has their
+    /// markers or not.
+    pub(crate) clients: BTreeSet<Client>,
+    /// Whether `--yes` was given: apply the plan without asking.
+    pub(crate) yes: bool,
+    /// Whether `--force` was given: also replace the files Agenticforge didn't write.
+    pub(crate) force: bool,
+}
+
+/// `agenticforge` itself. With no arguments it prints the list and, on a terminal, asks for
+/// numbers to add.
 pub(crate) const ROOT: Command = Command {
     name: "agenticforge",
     usage: "agenticforge [--help | --version]",
-    summary: "Print the help, or the version",
+    summary: "Print the list, and on a terminal ask for numbers to add",
     flags: &[
         Flag {
             name: "--help",
@@ -111,6 +133,35 @@ pub(crate) const SHOW: Command = Command {
     flags: &[],
 };
 
+/// The flag of `agenticforge add` that names a client, which takes the client's name after it.
+const CLIENT: Flag = Flag {
+    name: "--client",
+    summary: "Also install for this client: claude-code, codex, cursor, gemini-cli, or copilot",
+    request: None,
+};
+
+/// The flag of `agenticforge add` that applies the plan without asking.
+const YES: Flag = Flag {
+    name: "--yes",
+    summary: "Apply the plan without asking",
+    request: None,
+};
+
+/// The flag of `agenticforge add` that also replaces the files Agenticforge didn't write.
+const FORCE: Flag = Flag {
+    name: "--force",
+    summary: "Also replace the files the plan lists that Agenticforge didn't write",
+    request: None,
+};
+
+/// `agenticforge add <numbers>`, which copies entries into the project in the current folder.
+pub(crate) const ADD: Command = Command {
+    name: "agenticforge add",
+    usage: "agenticforge add <numbers> [--client <name>]... [--yes] [--force]",
+    summary: "Copy the entries with <numbers> into the project in this folder",
+    flags: &[CLIENT, YES, FORCE],
+};
+
 /// `agenticforge mcp <name>`, which runs an MCP server built into the binary until standard input
 /// closes.
 pub(crate) const MCP: Command = Command {
@@ -121,7 +172,7 @@ pub(crate) const MCP: Command = Command {
 };
 
 /// Every command of `agenticforge`, starting with `agenticforge` itself.
-pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, MCP];
+pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, ADD, MCP];
 
 /// A command line that `agenticforge` doesn't accept.
 #[derive(Debug, PartialEq, Eq)]
@@ -151,6 +202,17 @@ pub(crate) enum UsageError {
     /// `agenticforge show` was given something other than a whole number from 0 to
     /// 4,294,967,295 (`u32::MAX`), written in the digits 0 to 9.
     InvalidNumber(OsString),
+    /// An item of the numbers for `agenticforge add`, or of those typed at the prompt, is neither
+    /// a number nor a range of two numbers.
+    InvalidNumbers(OsString),
+    /// A range of the numbers for `agenticforge add`, or of those typed at the prompt, ends before
+    /// it starts.
+    BackwardRange(OsString),
+    /// The numbers for `agenticforge add`, or those typed at the prompt, expand to more than
+    /// 1,000 numbers ([`numbers::MAX_NUMBERS`]).
+    TooManyNumbers,
+    /// `--client` names a client that Agenticforge doesn't know.
+    UnknownClient(OsString),
     /// `agenticforge mcp` names a server that isn't built into the binary.
     UnknownServer(OsString),
 }
@@ -166,12 +228,30 @@ impl fmt::Display for UsageError {
             Self::MissingArgument { command, what } => write!(f, "{command:?} needs {what}"),
             Self::UnknownKind(kind) => write!(f, "unknown kind {}", Shown(kind)),
             Self::InvalidNumber(number) => write!(f, "invalid entry number {}", Shown(number)),
+            Self::InvalidNumbers(item) => {
+                write!(f, "invalid entry number or range {}", Shown(item))
+            }
+            Self::BackwardRange(range) => {
+                write!(f, "the range {} ends before it starts", Shown(range))
+            }
+            Self::TooManyNumbers => f.write_str("the numbers expand to more than 1,000 entries"),
+            Self::UnknownClient(client) => write!(f, "unknown client {}", Shown(client)),
             Self::UnknownServer(name) => write!(f, "unknown MCP server {}", Shown(name)),
         }
     }
 }
 
 impl std::error::Error for UsageError {}
+
+impl From<NumbersError> for UsageError {
+    fn from(error: NumbersError) -> Self {
+        match error {
+            NumbersError::Invalid(item) => Self::InvalidNumbers(item.into()),
+            NumbersError::Backward(range) => Self::BackwardRange(range.into()),
+            NumbersError::TooMany => Self::TooManyNumbers,
+        }
+    }
+}
 
 /// An argument as an error shows it: in double quotes, escaped as Rust escapes a string, so a
 /// line break shows as `\n` and an invisible character as `\u{…}`. Bytes that aren't valid
@@ -186,29 +266,34 @@ impl fmt::Display for Shown<'_> {
 
 /// Reads the command line, without the program name, and returns what it asks for.
 ///
-/// With no arguments, it asks for the help. A flag that must stand alone, such as `--help`, has to
-/// be the only argument. `list` takes nothing more, or `--kind` and a kind. `show` takes exactly
-/// one more argument, an entry number, which the parser doesn't look up. `mcp` takes exactly one
-/// more argument, the server's name, which the parser doesn't look up either.
+/// With no arguments, it asks for the list and the prompt. A flag that must stand alone, such as
+/// `--help`, has to be the only argument. `list` takes nothing more, or `--kind` and a kind.
+/// `show` takes exactly one more argument, an entry number, which the parser doesn't look up.
+/// `add` takes entry numbers and its flags, in any order. `mcp` takes exactly one more argument,
+/// the server's name, which the parser doesn't look up either.
 ///
 /// # Errors
 ///
 /// Returns [`UsageError::UnknownFlag`] for an argument that starts with `-` and isn't one of the
 /// flags in [`ROOT`], or that follows a command and isn't one of its flags;
 /// [`UsageError::UnknownCommand`] for any other first argument that isn't one of those flags or a
-/// command; [`UsageError::MissingArgument`] for `show` without a number, `mcp` without a name, or
-/// `--kind` without a kind; [`UsageError::UnknownKind`] for a kind that isn't `rule` or `skill`;
-/// [`UsageError::InvalidNumber`] for a number that isn't one; and
+/// command; [`UsageError::MissingArgument`] for `show` without a number, `add` without numbers,
+/// `mcp` without a name, `--kind` without a kind, or `--client` without a client;
+/// [`UsageError::UnknownKind`] for a kind that isn't `rule` or `skill`;
+/// [`UsageError::UnknownClient`] for a client Agenticforge doesn't know;
+/// [`UsageError::InvalidNumber`] for a number that isn't one; [`UsageError::InvalidNumbers`],
+/// [`UsageError::BackwardRange`], or [`UsageError::TooManyNumbers`] for the numbers of `add`; and
 /// [`UsageError::UnexpectedArgument`] for an argument after a flag that must stand alone, or
 /// after the last argument a command takes.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request, UsageError> {
     let mut args = args.into_iter();
     let Some(first) = args.next() else {
-        return Ok(Request::Help);
+        return Ok(Request::Prompt);
     };
     match first.to_str() {
         Some("list") => return parse_list(args),
         Some("show") => return parse_show(args),
+        Some("add") => return parse_add(args),
         Some("mcp") => return parse_mcp(args),
         _ => {}
     }
@@ -280,6 +365,45 @@ fn parse_show(mut args: impl Iterator<Item = OsString>) -> Result<Request, Usage
     Ok(Request::Show(number))
 }
 
+/// Reads the arguments after `add`: entry numbers, and the flags of `add`, in any order.
+fn parse_add(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
+    let mut add = Add::default();
+    let mut numbers = Numbers::default();
+    while let Some(argument) = args.next() {
+        if argument == YES.name {
+            add.yes = true;
+        } else if argument == FORCE.name {
+            add.force = true;
+        } else if argument == CLIENT.name {
+            let Some(name) = args.next() else {
+                return Err(UsageError::MissingArgument {
+                    command: CLIENT.name,
+                    what: "a client: claude-code, codex, cursor, gemini-cli, or copilot",
+                });
+            };
+            let Some(client) = Client::ALL.into_iter().find(|client| name == client.name()) else {
+                return Err(UsageError::UnknownClient(name));
+            };
+            add.clients.insert(client);
+        } else if starts_with_dash(&argument) {
+            return Err(UsageError::UnknownFlag(argument));
+        } else {
+            match argument.into_string() {
+                Ok(text) => numbers.read(&text)?,
+                Err(argument) => return Err(UsageError::InvalidNumbers(argument)),
+            }
+        }
+    }
+    add.numbers = numbers.into_set();
+    if add.numbers.is_empty() {
+        return Err(UsageError::MissingArgument {
+            command: ADD.name,
+            what: "entry numbers, such as 1 4 7-9",
+        });
+    }
+    Ok(Request::Add(add))
+}
+
 /// Reads the arguments after `mcp`: one server name, which isn't a flag.
 fn parse_mcp(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
     let Some(name) = args.next() else {
@@ -300,14 +424,9 @@ fn starts_with_dash(argument: &OsStr) -> bool {
     argument.as_encoded_bytes().starts_with(b"-")
 }
 
-/// Reads an entry number: one or more of the digits 0 to 9, for a number up to `u32::MAX`. A
-/// sign, a space, or another script's digits make it no number.
+/// Reads an entry number, as [`numbers::number`] does.
 fn entry_number(argument: &OsStr) -> Option<u32> {
-    argument
-        .to_str()
-        .filter(|text| text.bytes().all(|byte| byte.is_ascii_digit()))?
-        .parse()
-        .ok()
+    numbers::number(argument.to_str()?)
 }
 
 /// Checks that nothing follows the last argument that `command` takes.
@@ -330,8 +449,8 @@ mod tests {
     }
 
     #[test]
-    fn asks_for_the_help_with_no_arguments() {
-        assert_eq!(parse_strs(&[]), Ok(Request::Help));
+    fn asks_for_the_list_and_the_prompt_with_no_arguments() {
+        assert_eq!(parse_strs(&[]), Ok(Request::Prompt));
     }
 
     #[test]
@@ -439,8 +558,8 @@ mod tests {
     #[test]
     fn rejects_a_planned_command_as_unknown() {
         assert_eq!(
-            parse_strs(&["add"]),
-            Err(UsageError::UnknownCommand("add".into()))
+            parse_strs(&["update"]),
+            Err(UsageError::UnknownCommand("update".into()))
         );
     }
 
@@ -730,6 +849,184 @@ mod tests {
             error.to_string(),
             r#"unknown flag "--a\nb\u{1b}[31m\"\u{202e}c""#
         );
+    }
+
+    /// What `add` asks for with `numbers` and no flags.
+    fn add_of(numbers: &[u32]) -> Add {
+        Add {
+            numbers: numbers.iter().copied().collect(),
+            ..Add::default()
+        }
+    }
+
+    #[test]
+    fn asks_to_add_the_numbers_given() {
+        assert_eq!(
+            parse_strs(&["add", "3", "7", "12-14"]),
+            Ok(Request::Add(add_of(&[3, 7, 12, 13, 14])))
+        );
+        assert_eq!(
+            parse_strs(&["add", "3,7,12-14", "7"]),
+            Ok(Request::Add(add_of(&[3, 7, 12, 13, 14])))
+        );
+    }
+
+    #[test]
+    fn reads_the_flags_of_add_anywhere_among_the_numbers() {
+        let args = [
+            "add",
+            "--yes",
+            "3",
+            "--client",
+            "codex",
+            "--force",
+            "7",
+            "--client",
+            "claude-code",
+            "--yes",
+            "--client",
+            "codex",
+        ];
+        assert_eq!(
+            parse_strs(&args),
+            Ok(Request::Add(Add {
+                numbers: [3, 7].into(),
+                clients: [Client::ClaudeCode, Client::Codex].into(),
+                yes: true,
+                force: true,
+            }))
+        );
+    }
+
+    #[test]
+    fn reads_every_client_by_its_name() {
+        for client in Client::ALL {
+            assert_eq!(
+                parse_strs(&["add", "1", "--client", client.name()]),
+                Ok(Request::Add(Add {
+                    clients: [client].into(),
+                    ..add_of(&[1])
+                })),
+                "{client}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_add_without_numbers() {
+        for args in [&["add"][..], &["add", "--yes"], &["add", ",", " "]] {
+            assert_eq!(
+                parse_strs(args),
+                Err(UsageError::MissingArgument {
+                    command: "agenticforge add",
+                    what: "entry numbers, such as 1 4 7-9",
+                }),
+                "{args:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_client_without_a_client() {
+        assert_eq!(
+            parse_strs(&["add", "1", "--client"]),
+            Err(UsageError::MissingArgument {
+                command: "--client",
+                what: "a client: claude-code, codex, cursor, gemini-cli, or copilot",
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_a_client_agenticforge_does_not_know() {
+        for client in ["claude", "Codex", "", "--yes"] {
+            assert_eq!(
+                parse_strs(&["add", "1", "--client", client]),
+                Err(UsageError::UnknownClient(client.into())),
+                "{client:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_an_unknown_flag_or_a_negative_number_after_add() {
+        for flag in ["--help", "--Yes", "-5", "--force=yes"] {
+            assert_eq!(
+                parse_strs(&["add", "1", flag]),
+                Err(UsageError::UnknownFlag(flag.into())),
+                "{flag}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_numbers_that_are_not_numbers_or_ranges() {
+        assert_eq!(
+            parse_strs(&["add", "1", "2,1.5"]),
+            Err(UsageError::InvalidNumbers("1.5".into()))
+        );
+        assert_eq!(
+            parse_strs(&["add", "14-12"]),
+            Err(UsageError::BackwardRange("14-12".into()))
+        );
+        assert_eq!(
+            parse_strs(&["add", "1-600", "601-1001"]),
+            Err(UsageError::TooManyNumbers)
+        );
+    }
+
+    #[test]
+    fn reports_the_first_problem_after_add() {
+        assert_eq!(
+            parse_strs(&["add", "x", "--bad"]),
+            Err(UsageError::InvalidNumbers("x".into()))
+        );
+        assert_eq!(
+            parse_strs(&["add", "--bad", "x"]),
+            Err(UsageError::UnknownFlag("--bad".into()))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_numbers_that_are_not_utf8() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let numbers = OsString::from_vec(vec![b'1', 0xFF]);
+        assert_eq!(
+            parse([OsString::from("add"), numbers.clone()]),
+            Err(UsageError::InvalidNumbers(numbers))
+        );
+    }
+
+    #[test]
+    fn names_the_problem_with_the_numbers_of_add() {
+        assert_eq!(
+            UsageError::InvalidNumbers("1\n".into()).to_string(),
+            r#"invalid entry number or range "1\n""#
+        );
+        assert_eq!(
+            UsageError::BackwardRange("14-12".into()).to_string(),
+            r#"the range "14-12" ends before it starts"#
+        );
+        assert_eq!(
+            UsageError::TooManyNumbers.to_string(),
+            "the numbers expand to more than 1,000 entries"
+        );
+        assert_eq!(numbers::MAX_NUMBERS, 1000, "the message names the limit");
+    }
+
+    #[test]
+    fn names_an_unknown_client_escaped_in_quotes() {
+        let error = UsageError::UnknownClient("co\u{1b}dex".into());
+        assert_eq!(error.to_string(), r#"unknown client "co\u{1b}dex""#);
+    }
+
+    #[test]
+    fn the_client_flag_names_every_client() {
+        for client in Client::ALL {
+            assert!(CLIENT.summary.contains(client.name()), "{client}");
+        }
     }
 
     #[test]

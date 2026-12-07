@@ -197,11 +197,11 @@ fn cli_doc_check_catches_a_command_the_code_does_not_have() {
 
 #[test]
 fn cli_doc_check_catches_an_exit_code_the_code_does_not_have() {
-    let two = line_starting("| 2 |");
     let mut expected = from_code();
+    let last = line_starting(&format!("| {} |", expected.exit_codes.last().unwrap()));
     expected.exit_codes.push(9);
     assert_eq!(
-        from_reference(&edited(&two, &format!("{two}| 9 | Invented |\n"))),
+        from_reference(&edited(&last, &format!("{last}| 9 | Invented |\n"))),
         expected
     );
     assert_ne!(expected, from_code());

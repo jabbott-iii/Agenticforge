@@ -179,42 +179,69 @@ pub fn detect(project: &Project) -> Result<BTreeSet<Client>, Error> {
 /// Returns the plan that installs `entries` for a project that uses `clients`: each entry's
 /// files where the layout puts them, then the `AGENTS.md` block, which lists every entry.
 ///
-/// Each entry is planned once, in the order of the numbers. A rule's file goes to
-/// `.claude/rules/`, and a skill's folder to `.agents/skills/<name>/`, and also to
-/// `.claude/skills/<name>/` when `clients` holds [`Client::ClaudeCode`]. Every file is a
-/// [`Change::CreateFile`]; replacing what an earlier `add` wrote is the record's job (task
-/// M2.7).
+/// Each entry is planned once, in the order of the numbers, with a [`Change::CreateFile`] for
+/// each of the files that [`files`] gives it, and the block comes last, as [`block_update`] gives
+/// it. `agenticforge add` builds its plan from the same two functions, and leaves out the files
+/// that the record of installed entries lists.
 ///
 /// # Errors
 ///
 /// Returns [`Error::Path`] when an entry's name or a file's path can't be a path in a project.
 pub fn plan(entries: &[&Entry], clients: &BTreeSet<Client>) -> Result<Plan, Error> {
-    let entries = by_number(entries);
     let mut changes = Vec::new();
-    for entry in entries.values() {
-        for folder in folders(entry.kind, clients) {
-            let path_error = |source| Error::Path {
-                name: entry.name,
-                source,
-            };
-            let base = fixed(folder)?;
-            let base = match entry.kind {
-                Kind::Rule => base,
-                Kind::Skill => base.join_name(entry.name, "").map_err(path_error)?,
-            };
-            for file in entry.files {
-                changes.push(Change::CreateFile {
-                    path: base.join(file.path).map_err(path_error)?,
-                    content: file.text.to_owned(),
-                });
-            }
+    for entry in by_number(entries).values() {
+        for (path, text) in files(entry, clients)? {
+            changes.push(Change::CreateFile {
+                path,
+                content: text.to_owned(),
+            });
         }
     }
-    changes.push(Change::UpdateBlock {
-        path: fixed(AGENTS_MD)?,
-        block: block(&entries.into_values().collect::<Vec<_>>()),
-    });
+    changes.push(block_update(entries)?);
     Ok(Plan { changes })
+}
+
+/// Returns each file of `entry` in a project that uses `clients`: where it goes, and its text.
+///
+/// A rule's file goes to `.claude/rules/`, and a skill's folder to `.agents/skills/<name>/`,
+/// and also to `.claude/skills/<name>/` when `clients` holds [`Client::ClaudeCode`]. The files
+/// of each folder are in the order of their paths, and the standard folder comes first.
+///
+/// # Errors
+///
+/// Returns [`Error::Path`] when the entry's name or a file's path can't be a path in a project.
+pub fn files(
+    entry: &Entry,
+    clients: &BTreeSet<Client>,
+) -> Result<Vec<(RelPath, &'static str)>, Error> {
+    let path_error = |source| Error::Path {
+        name: entry.name,
+        source,
+    };
+    let mut files = Vec::new();
+    for folder in folders(entry.kind, clients) {
+        let base = fixed(folder)?;
+        let base = match entry.kind {
+            Kind::Rule => base,
+            Kind::Skill => base.join_name(entry.name, "").map_err(path_error)?,
+        };
+        for file in entry.files {
+            files.push((base.join(file.path).map_err(path_error)?, file.text));
+        }
+    }
+    Ok(files)
+}
+
+/// Returns the [`Change::UpdateBlock`] that puts the [`block`] for `entries` in `AGENTS.md`.
+///
+/// # Errors
+///
+/// Returns [`Error::Path`] only if the path of `AGENTS.md` were refused, which a test rules out.
+pub fn block_update(entries: &[&Entry]) -> Result<Change, Error> {
+    Ok(Change::UpdateBlock {
+        path: fixed(AGENTS_MD)?,
+        block: block(entries),
+    })
 }
 
 /// `path`, one of this module's own paths, as a path in the project.

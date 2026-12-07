@@ -20,8 +20,9 @@ task M2.5 built the root-confined writes that later commands use to change files
 and task M2.6 built the plan of where each client reads rules and skills, with clients found by
 their marker files, and the edit of the block in `AGENTS.md`. In milestone M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and
 task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
-The next task is M2.7 in `docs/roadmap.md`, which adds `agenticforge add`, the number prompt, and
-the record of installed entries.
+Task M2.7 in `docs/roadmap.md`, which adds `agenticforge add`, the number prompt, and the record
+of installed entries, passes every check on Linux and stays unticked until its end-to-end tests
+pass on macOS and Windows in CI.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

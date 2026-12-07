@@ -15,22 +15,31 @@
 
 //! The `agenticforge` command line: its arguments, its output, and its exit codes.
 //!
-//! [`run`] is the whole command. The binary calls it with the process's arguments, standard
-//! input, standard output, and standard error, and exits with the code it returns. It parses the
+//! [`run`] is the whole command. The binary calls it with the process's arguments, a [`Context`]
+//! (standard input, whether a person is at the terminal, and the project in the current folder),
+//! standard output, and standard error, and exits with the code it returns. It parses the
 //! arguments against [`COMMANDS`], does what they ask, writes through [`Output`], and gives each
 //! outcome one [`Exit`] code. `agenticforge list` and `show` read the [`catalog`] compiled into
-//! the binary. Only `agenticforge mcp <name>` reads standard input: it hands it to [`mcp::serve`]
-//! with standard output. `docs/cli.md` is the user reference, and `docs/subsystems/cli.md` the
-//! design.
+//! the binary. `agenticforge add`, and `agenticforge` with no arguments at a terminal, plan
+//! entries for the project with [`clients`] and write them with [`install`], reading the numbers
+//! and the answer to "Apply this plan?" from standard input. `agenticforge mcp <name>` hands
+//! standard input to [`mcp::serve`] with standard output. `docs/cli.md` is the user reference, and
+//! `docs/subsystems/cli.md` the design.
 //!
 //! # Example
 //!
 //! ```
 //! use agenticforge::catalog;
-//! use agenticforge::cli::{self, Exit, Output};
+//! use agenticforge::cli::{self, Context, Exit, Interaction, Output};
+//! use agenticforge::install::Project;
 //!
+//! let context = Context {
+//!     input: std::io::empty(),
+//!     interaction: Interaction::Script,
+//!     project: Project::new("."),
+//! };
 //! let mut output = Output::new(Vec::new(), Vec::new());
-//! let exit = cli::run(["--version".into()], std::io::empty(), &mut output);
+//! let exit = cli::run(["--version".into()], context, &mut output);
 //! let (stdout, stderr) = output.into_parts();
 //!
 //! assert_eq!(exit, Exit::Success);
@@ -44,18 +53,22 @@
 //! # Ok::<(), std::string::FromUtf8Error>(())
 //! ```
 
+mod add;
 mod args;
 mod exit;
+mod numbers;
 mod output;
 
 use std::borrow::Cow;
 use std::ffi::OsString;
 use std::fmt;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 
 use args::{Request, UsageError};
 
 use crate::catalog::{self, Entry, Kind};
+use crate::clients;
+use crate::install::{self, PathError, Project, RecordError};
 use crate::mcp;
 
 pub use args::{COMMANDS, Command, Flag};
@@ -69,17 +82,46 @@ const REFERENCE: &str = "https://github.com/jabbott-iii/Agenticforge/blob/main/d
 /// a terminal 100 columns wide.
 const LIST_WIDTH: usize = 100;
 
-/// Runs `agenticforge` with `args`, the command line without the program name, reads `input` if
-/// the command needs it, writes what it prints to `output`, and returns how it ended.
+/// What `agenticforge` with no arguments asks at a terminal, after the list.
+const PROMPT: &str = "Numbers to add (for example 1 4 7-9), or press Enter to quit: ";
+
+/// The most bytes read for one line typed at a prompt, without its line break: 4 KiB.
+const MAX_LINE: u64 = 4096;
+
+/// What a run of `agenticforge` works with besides its command line and its output.
+#[derive(Debug)]
+pub struct Context<I> {
+    /// Standard input: the numbers and the answers a person types, or what `agenticforge mcp`
+    /// reads.
+    pub input: I,
+    /// Whether a person is at the terminal to answer a question.
+    pub interaction: Interaction,
+    /// The project that `agenticforge add` writes in: the current folder.
+    pub project: Project,
+}
+
+/// Whether `agenticforge` can ask its user a question.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Interaction {
+    /// Standard input and standard output are both terminals, so a person can read a question
+    /// and type the answer.
+    Terminal,
+    /// Standard input or standard output isn't a terminal, as when a script or a pipe runs the
+    /// command, so nothing is asked.
+    Script,
+}
+
+/// Runs `agenticforge` with `args`, the command line without the program name, in `context`,
+/// writes what it prints to `output`, and returns how it ended.
 ///
 /// Every failure is written to standard error and returned as an [`Exit`] other than
 /// [`Exit::Success`]; `run` never panics on its input.
 pub fn run<I: BufRead, O: Write, E: Write>(
     args: impl IntoIterator<Item = OsString>,
-    input: I,
+    context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Exit {
-    run_with(mcp::SERVERS, args, input, output)
+    run_with(mcp::SERVERS, args, context, output)
 }
 
 /// [`run`], with `servers` as the MCP servers that `agenticforge mcp` can run, so tests can give
@@ -87,10 +129,10 @@ pub fn run<I: BufRead, O: Write, E: Write>(
 fn run_with<I: BufRead, O: Write, E: Write>(
     servers: &[mcp::Server],
     args: impl IntoIterator<Item = OsString>,
-    input: I,
+    context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Exit {
-    match try_run(servers, args, input, output) {
+    match try_run(servers, args, context, output) {
         Ok(()) => Exit::Success,
         Err(error) => {
             output.error(&error, error.advice());
@@ -102,10 +144,12 @@ fn run_with<I: BufRead, O: Write, E: Write>(
 fn try_run<I: BufRead, O: Write, E: Write>(
     servers: &[mcp::Server],
     args: impl IntoIterator<Item = OsString>,
-    input: I,
+    context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Result<(), Error> {
     let text: Cow<'static, str> = match args::parse(args).map_err(Error::Usage)? {
+        Request::Prompt => return prompt(context, output),
+        Request::Add(request) => return add::add(&request, context, output),
         Request::Help => help(&args::ROOT, COMMANDS.get(1..).unwrap_or_default()).into(),
         Request::Version => version().into(),
         Request::List(kind) => list(catalog::ENTRIES, kind).into(),
@@ -114,10 +158,60 @@ fn try_run<I: BufRead, O: Write, E: Write>(
             let Some(server) = servers.iter().find(|server| name == server.name) else {
                 return Err(Error::Usage(UsageError::UnknownServer(name)));
             };
-            return mcp::serve(server, input, output.stdout()).map_err(Error::from);
+            return mcp::serve(server, context.input, output.stdout()).map_err(Error::from);
         }
     };
     output.result(&text).map_err(Error::Output)
+}
+
+/// What `agenticforge` with no arguments does: prints the list, and at a terminal asks for
+/// numbers and adds the entries they name. An empty answer, or the end of input, quits.
+fn prompt<I: BufRead, O: Write, E: Write>(
+    mut context: Context<I>,
+    output: &mut Output<O, E>,
+) -> Result<(), Error> {
+    let entries = list(catalog::ENTRIES, None);
+    if context.interaction == Interaction::Script {
+        return output.result(&entries).map_err(Error::Output);
+    }
+    output
+        .result(&format!("{entries}\n{PROMPT}"))
+        .map_err(Error::Output)?;
+    let Some(line) = read_line(&mut context.input)? else {
+        return Ok(());
+    };
+    let numbers = numbers::parse([line.as_str()]).map_err(|error| Error::Usage(error.into()))?;
+    if numbers.is_empty() {
+        return Ok(());
+    }
+    let request = args::Add {
+        numbers,
+        ..args::Add::default()
+    };
+    add::add(&request, context, output)
+}
+
+/// Reads one line that a person typed, without its line break, or `None` at the end of input.
+/// Bytes that aren't UTF-8 become U+FFFD, the replacement character.
+fn read_line(input: &mut impl BufRead) -> Result<Option<String>, Error> {
+    let mut bytes = Vec::new();
+    input
+        .take(MAX_LINE + 2)
+        .read_until(b'\n', &mut bytes)
+        .map_err(Error::Prompt)?;
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    if bytes.last() == Some(&b'\n') {
+        bytes.pop();
+        if bytes.last() == Some(&b'\r') {
+            bytes.pop();
+        }
+    }
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_LINE {
+        return Err(Error::LongLine);
+    }
+    Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 /// The help for `command`: its usage line, the other `commands` with what each does, its flags,
@@ -290,6 +384,36 @@ enum Error {
     Output(io::Error),
     /// The definition of an MCP server built into the binary is wrong.
     Server(mcp::ServerError),
+    /// What a person typed at a prompt couldn't be read.
+    Prompt(io::Error),
+    /// A line typed at a prompt is longer than [`MAX_LINE`].
+    LongLine,
+    /// Reading the project, or checking a plan against it, failed or refused the plan, before
+    /// anything was written.
+    Project(install::Error),
+    /// Writing the plan failed partway.
+    Apply(install::Error),
+    /// The record of installed entries couldn't be read.
+    Record(RecordError),
+    /// The record lists an entry that this binary's catalog doesn't have under that number.
+    RecordedEntry {
+        /// The entry's number in the record.
+        number: u32,
+        /// Its kind in the record.
+        kind: String,
+        /// Its name in the record.
+        name: String,
+    },
+    /// The record lists a client that this binary doesn't know.
+    RecordedClient(String),
+    /// Looking for the clients' markers failed, or the layout couldn't make a path.
+    Clients(clients::Error),
+    /// One of the module's own paths was refused, which is a bug.
+    Path(PathError),
+    /// No one could be asked to approve the plan, and `--yes` was missing.
+    NeedsYes,
+    /// The user didn't agree to the plan.
+    Declined,
 }
 
 impl From<mcp::Error> for Error {
@@ -306,8 +430,21 @@ impl Error {
     /// The exit code this failure gives.
     const fn exit(&self) -> Exit {
         match self {
-            Self::Usage(_) | Self::Catalog(_) => Exit::Usage,
-            Self::Input(_) | Self::Output(_) | Self::Server(_) | Self::Index(_) => Exit::Failure,
+            Self::Usage(_) | Self::Catalog(_) | Self::LongLine => Exit::Usage,
+            Self::Project(install::Error::Io { .. })
+            | Self::Input(_)
+            | Self::Output(_)
+            | Self::Server(_)
+            | Self::Index(_)
+            | Self::Prompt(_)
+            | Self::Apply(_)
+            | Self::Clients(_)
+            | Self::Path(_) => Exit::Failure,
+            Self::Project(_)
+            | Self::Record(_)
+            | Self::RecordedEntry { .. }
+            | Self::RecordedClient(_) => Exit::Refused,
+            Self::NeedsYes | Self::Declined => Exit::Declined,
         }
     }
 
@@ -323,10 +460,41 @@ impl Error {
             Self::Output(_) => {
                 "Check where standard output goes: the pipe may have closed, or the disk may be full."
             }
-            Self::Server(_) | Self::Index(_) => {
+            Self::Server(_)
+            | Self::Index(_)
+            | Self::Path(_)
+            | Self::Clients(clients::Error::Path { .. }) => {
                 "This is a bug in Agenticforge. Please report it at \
                  https://github.com/jabbott-iii/Agenticforge/issues."
             }
+            Self::Prompt(_) => {
+                "Check the terminal, or run `agenticforge add` with the numbers and `--yes` instead."
+            }
+            Self::LongLine => {
+                "Type a range, such as 1-9, to name many entries in a few characters."
+            }
+            Self::Project(install::Error::Exists(_)) => {
+                "Agenticforge didn't write that file. Pass `--force` to replace it, or move it \
+                 away, then run the command again."
+            }
+            Self::Project(install::Error::Io { .. }) | Self::Clients(_) => {
+                "Nothing was written. Check that you can read the project's folders and files."
+            }
+            Self::Project(_) => {
+                "Nothing was written. Fix or move what it names, then run the command again."
+            }
+            Self::Apply(_) => {
+                "The files the plan lists before that one may be written already, and the record \
+                 of installed entries isn't."
+            }
+            Self::Record(_) => {
+                "Restore `.agenticforge/installed` from version control, or fix the line it names."
+            }
+            Self::RecordedEntry { .. } | Self::RecordedClient(_) => {
+                "Use the version of agenticforge that wrote `.agenticforge/installed`, or a newer one."
+            }
+            Self::NeedsYes => "Pass `--yes` to apply the plan without asking.",
+            Self::Declined => "Run the command again to make another plan.",
         }
     }
 }
@@ -342,6 +510,27 @@ impl fmt::Display for Error {
             Self::Input(_) => f.write_str("couldn't read standard input"),
             Self::Output(_) => f.write_str("couldn't write to standard output"),
             Self::Server(_) => f.write_str("the MCP server's definition is wrong"),
+            Self::Prompt(_) => f.write_str("couldn't read what was typed"),
+            Self::LongLine => write!(f, "the line typed is longer than 4,096 bytes"),
+            Self::Project(error) => error.fmt(f),
+            Self::Apply(_) => f.write_str("couldn't apply the whole plan"),
+            Self::Record(error) => error.fmt(f),
+            Self::RecordedEntry { number, kind, name } => write!(
+                f,
+                "the record lists the {kind} {name} as entry {number}, which this agenticforge \
+                 doesn't have"
+            ),
+            Self::RecordedClient(name) => write!(
+                f,
+                "the record lists the client {name:?}, which this agenticforge doesn't know"
+            ),
+            Self::Clients(error) => error.fmt(f),
+            Self::Path(_) => f.write_str("couldn't make one of Agenticforge's own paths"),
+            Self::NeedsYes => f.write_str(
+                "nothing was written, because no one can be asked: standard input or standard \
+                 output isn't a terminal",
+            ),
+            Self::Declined => f.write_str("the plan wasn't applied, so nothing was written"),
         }
     }
 }
@@ -349,9 +538,21 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Usage(_) | Self::Catalog(_) | Self::Index(_) => None,
-            Self::Input(error) | Self::Output(error) => Some(error),
+            Self::Usage(_)
+            | Self::Catalog(_)
+            | Self::Index(_)
+            | Self::LongLine
+            | Self::Record(_)
+            | Self::RecordedEntry { .. }
+            | Self::RecordedClient(_)
+            | Self::NeedsYes
+            | Self::Declined => None,
+            Self::Input(error) | Self::Output(error) | Self::Prompt(error) => Some(error),
             Self::Server(error) => Some(error),
+            Self::Project(error) => error.source(),
+            Self::Apply(error) => Some(error),
+            Self::Clients(error) => error.source(),
+            Self::Path(error) => Some(error),
         }
     }
 }
@@ -360,14 +561,16 @@ impl std::error::Error for Error {
 mod tests {
     use super::output::tests::Failing;
     use super::*;
+    use crate::temp_project::TempProject;
 
     const HELP: &str = "\
 Usage: agenticforge [--help | --version]
 
 Commands:
-  agenticforge list [--kind rule|skill]  Print every rule and skill with its number
-  agenticforge show <number>             Print the text of the entry with <number>
-  agenticforge mcp <name>                Run the MCP server <name> on standard input and output
+  agenticforge list [--kind rule|skill]                              Print every rule and skill with its number
+  agenticforge show <number>                                         Print the text of the entry with <number>
+  agenticforge add <numbers> [--client <name>]... [--yes] [--force]  Copy the entries with <numbers> into the project in this folder
+  agenticforge mcp <name>                                            Run the MCP server <name> on standard input and output
 
 Flags:
   --help     Print this help and exit
@@ -383,10 +586,24 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     const BUG_ADVICE: &str = "This is a bug in Agenticforge. Please report it at \
                               https://github.com/jabbott-iii/Agenticforge/issues.\n";
 
+    /// A context with `input`, no person at the terminal, and a project that the commands these
+    /// tests run never read.
+    fn script<I: BufRead>(input: I) -> Context<I> {
+        Context {
+            input,
+            interaction: Interaction::Script,
+            project: Project::new("no-project"),
+        }
+    }
+
     /// Runs `run` on `args` and returns how it ended and what it wrote to each stream.
     fn run_on(args: &[&str]) -> (Exit, String, String) {
         let mut output = Output::new(Vec::new(), Vec::new());
-        let exit = run(args.iter().map(OsString::from), io::empty(), &mut output);
+        let exit = run(
+            args.iter().map(OsString::from),
+            script(io::empty()),
+            &mut output,
+        );
         let (stdout, stderr) = output.into_parts();
         (
             exit,
@@ -419,8 +636,137 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     }
 
     #[test]
-    fn no_arguments_print_the_help() {
-        assert_eq!(run_on(&[]), (Exit::Success, HELP.to_owned(), String::new()));
+    fn no_arguments_print_the_list_when_no_one_can_be_asked() {
+        assert_eq!(
+            run_on(&[]),
+            (Exit::Success, list(catalog::ENTRIES, None), String::new())
+        );
+    }
+
+    /// Runs `agenticforge` with no arguments at a terminal in `project`, with `input` typed.
+    fn prompt_in(project: &TempProject, input: &[u8]) -> (Exit, String, String) {
+        let mut output = Output::new(Vec::new(), Vec::new());
+        let context = Context {
+            input,
+            interaction: Interaction::Terminal,
+            project: Project::new(project.root()),
+        };
+        let exit = run(std::iter::empty::<OsString>(), context, &mut output);
+        let (stdout, stderr) = output.into_parts();
+        (
+            exit,
+            String::from_utf8(stdout).unwrap(),
+            String::from_utf8(stderr).unwrap(),
+        )
+    }
+
+    /// What the prompt prints before it reads a line.
+    fn asked() -> String {
+        format!("{}\n{PROMPT}", list(catalog::ENTRIES, None))
+    }
+
+    #[test]
+    fn the_prompt_adds_the_numbers_typed_and_applies_the_plan_on_yes() {
+        let project = TempProject::new();
+        assert_eq!(
+            prompt_in(&project, b"19, 33\ny\n"),
+            (
+                Exit::Success,
+                format!(
+                    "{}Clients: none\n\
+                     Plan:\n  \
+                     create        .claude/rules/rust.md\n  \
+                     create        .agents/skills/next-task/SKILL.md\n  \
+                     update block  AGENTS.md\n  \
+                     create        .agenticforge/installed\n\
+                     Apply this plan? [y/N] Done.\n",
+                    asked()
+                ),
+                String::new()
+            )
+        );
+        let rust = catalog::find(19).unwrap().files[0].text;
+        assert_eq!(
+            std::fs::read_to_string(project.path(".claude/rules/rust.md")).unwrap(),
+            rust
+        );
+    }
+
+    #[test]
+    fn the_prompt_quits_with_0_on_an_empty_line_no_numbers_or_the_end_of_input() {
+        for input in ["", "\n", "\r\n", " ,\t,\n", "\n19\ny\n"] {
+            let project = TempProject::new();
+            assert_eq!(
+                prompt_in(&project, input.as_bytes()),
+                (Exit::Success, asked(), String::new()),
+                "{input:?}"
+            );
+            assert_eq!(project.tree(), Vec::<String>::new(), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn the_prompt_rejects_invalid_numbers_with_2_and_writes_nothing() {
+        let usage = "Run `agenticforge --help` to see how to use it.\n";
+        for (input, error) in [
+            (&b"19 x\n"[..], r#"invalid entry number or range "x""#),
+            (b"33-19\n", r#"the range "33-19" ends before it starts"#),
+            (b"1-1001\n", "the numbers expand to more than 1,000 entries"),
+            (b"19\xFF\n", "invalid entry number or range \"19\u{FFFD}\""),
+        ] {
+            let project = TempProject::new();
+            assert_eq!(
+                prompt_in(&project, input),
+                (Exit::Usage, asked(), format!("error: {error}\n{usage}")),
+                "{input:?}"
+            );
+            assert_eq!(project.tree(), Vec::<String>::new(), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn the_prompt_reads_a_line_of_4096_bytes_and_rejects_one_byte_more() {
+        let line = format!("19{}", " ".repeat(4094));
+        for ending in ["\n", "\r\n", ""] {
+            let project = TempProject::new();
+            // The line is read, so `add` plans entry 19 and asks; the end of input declines.
+            let (exit, stdout, _) = prompt_in(&project, format!("{line}{ending}").as_bytes());
+            assert_eq!(exit, Exit::Declined, "{ending:?}");
+            assert!(stdout.ends_with("Apply this plan? [y/N] "), "{stdout}");
+        }
+        for ending in ["\n", "\r\n", ""] {
+            let project = TempProject::new();
+            assert_eq!(
+                prompt_in(&project, format!("{line} {ending}").as_bytes()),
+                (
+                    Exit::Usage,
+                    asked(),
+                    "error: the line typed is longer than 4,096 bytes\n\
+                     Type a range, such as 1-9, to name many entries in a few characters.\n"
+                        .to_owned()
+                ),
+                "{ending:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_prompt_exits_with_1_when_what_was_typed_can_not_be_read() {
+        let mut output = Output::new(Vec::new(), Vec::new());
+        let context = Context {
+            input: io::BufReader::new(Gone),
+            interaction: Interaction::Terminal,
+            project: Project::new("no-project"),
+        };
+        let exit = run(std::iter::empty::<OsString>(), context, &mut output);
+        let (stdout, stderr) = output.into_parts();
+        assert_eq!(exit, Exit::Failure);
+        assert_eq!(String::from_utf8(stdout).unwrap(), asked());
+        assert_eq!(
+            String::from_utf8(stderr).unwrap(),
+            "error: couldn't read what was typed: gone\n\
+             Check the terminal, or run `agenticforge add` with the numbers and `--yes` instead.\n"
+        );
     }
 
     #[test]
@@ -454,11 +800,11 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     #[test]
     fn an_unknown_command_exits_with_2_and_names_the_command() {
         assert_eq!(
-            run_on(&["add"]),
+            run_on(&["update"]),
             (
                 Exit::Usage,
                 String::new(),
-                format!("error: unknown command \"add\"\n{USAGE_ADVICE}")
+                format!("error: unknown command \"update\"\n{USAGE_ADVICE}")
             )
         );
     }
@@ -741,6 +1087,22 @@ Skills:
         );
     }
 
+    /// No path of Agenticforge's own is refused, so this builds the error from a path that is.
+    #[test]
+    fn a_path_of_its_own_that_is_refused_exits_with_1_and_asks_for_a_bug_report() {
+        let error = Error::Path(install::RelPath::fixed("rules.").unwrap_err());
+        assert_eq!(
+            report(&error),
+            (
+                Exit::Failure,
+                format!(
+                    "error: couldn't make one of Agenticforge's own paths: the path part \
+                     \"rules.\" ends with a dot\n{BUG_ADVICE}"
+                )
+            )
+        );
+    }
+
     #[test]
     fn an_argument_after_version_exits_with_2() {
         assert_eq!(
@@ -758,7 +1120,11 @@ Skills:
     #[test]
     fn a_standard_output_that_fails_exits_with_1() {
         let mut output = Output::new(Failing { only_flush: false }, Vec::new());
-        let exit = run([OsString::from("--version")], io::empty(), &mut output);
+        let exit = run(
+            [OsString::from("--version")],
+            script(io::empty()),
+            &mut output,
+        );
         assert_eq!(exit, Exit::Failure);
         assert_eq!(
             String::from_utf8(output.into_parts().1).unwrap(),
@@ -770,7 +1136,11 @@ Skills:
     #[test]
     fn a_standard_error_that_fails_still_gives_the_exit_code() {
         let mut output = Output::new(Vec::new(), Failing { only_flush: false });
-        let exit = run([OsString::from("--no-such-flag")], io::empty(), &mut output);
+        let exit = run(
+            [OsString::from("--no-such-flag")],
+            script(io::empty()),
+            &mut output,
+        );
         assert_eq!(exit, Exit::Usage);
         assert_eq!(output.into_parts().0, Vec::<u8>::new());
     }
@@ -869,7 +1239,7 @@ Skills:
         let exit = run_with(
             SERVERS,
             args.iter().map(OsString::from),
-            input.as_bytes(),
+            script(input.as_bytes()),
             &mut output,
         );
         let (stdout, stderr) = output.into_parts();
@@ -955,7 +1325,7 @@ Skills:
     /// A reader that always fails with the message `gone`.
     struct Gone;
 
-    impl io::Read for Gone {
+    impl Read for Gone {
         fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
             Err(io::Error::other("gone"))
         }
@@ -965,7 +1335,7 @@ Skills:
     fn mcp_with_a_standard_input_that_fails_exits_with_1() {
         let mut output = Output::new(Vec::new(), Vec::new());
         let args = ["mcp", "fixture"].map(OsString::from);
-        let exit = run_with(SERVERS, args, io::BufReader::new(Gone), &mut output);
+        let exit = run_with(SERVERS, args, script(io::BufReader::new(Gone)), &mut output);
         let (stdout, stderr) = output.into_parts();
         assert_eq!(exit, Exit::Failure);
         assert_eq!(stdout, Vec::<u8>::new());
@@ -982,7 +1352,7 @@ Skills:
         let mut output = Output::new(Failing { only_flush: false }, Vec::new());
         let args = ["mcp", "fixture"].map(OsString::from);
         let input = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n";
-        let exit = run_with(SERVERS, args, input.as_bytes(), &mut output);
+        let exit = run_with(SERVERS, args, script(input.as_bytes()), &mut output);
         assert_eq!(exit, Exit::Failure);
         assert_eq!(
             String::from_utf8(output.into_parts().1).unwrap(),

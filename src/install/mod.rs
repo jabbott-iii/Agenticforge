@@ -56,6 +56,7 @@ mod check;
 mod hash;
 mod path;
 mod plan;
+mod record;
 mod write;
 
 use std::fmt;
@@ -65,6 +66,7 @@ use std::path::{Path, PathBuf};
 pub use hash::fnv1a;
 pub use path::{PathError, PathProblem, RelPath};
 pub use plan::{Change, Expected, Plan};
+pub use record::{Installed, RECORD, Record, RecordError, RecordProblem};
 
 /// The project in one folder, its root, which Agenticforge reads and writes only through this
 /// type.
@@ -135,6 +137,20 @@ impl Project {
     pub fn contains(&self, path: &RelPath) -> Result<bool, Error> {
         check::contains(&self.root, path)
     }
+
+    /// Reads the text file at `path`, such as the [record of installed entries](RECORD), or
+    /// returns `None` when nothing is there. Each part of `path` is checked first, as
+    /// [`Project::check`] checks a path it writes, and at most 1 MiB is read. Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::CaseClash`], [`Error::SymbolicLink`], [`Error::NotAFolder`], or
+    /// [`Error::NotAFile`] for a part of `path`, [`Error::TooLarge`] for a file larger than 1
+    /// MiB, [`Error::NotUtf8`] for one that isn't UTF-8 text, and [`Error::Io`] when a folder or
+    /// the file can't be read.
+    pub fn read(&self, path: &RelPath) -> Result<Option<String>, Error> {
+        check::read(&self.root, path)
+    }
 }
 
 /// Why a plan was refused, or why applying it failed.
@@ -166,10 +182,10 @@ pub enum Error {
     Missing(RelPath),
     /// The file the plan replaces doesn't hold what Agenticforge wrote anymore.
     Changed(RelPath),
-    /// The shared file whose block the plan edits is larger than 1 MiB, the most Agenticforge
-    /// reads to find the block.
+    /// A file that Agenticforge reads whole is larger than 1 MiB, the most it reads: the shared
+    /// file whose block the plan edits, or the record of installed entries.
     TooLarge(RelPath),
-    /// The shared file whose block the plan edits isn't UTF-8 text.
+    /// A file that Agenticforge reads whole isn't UTF-8 text.
     NotUtf8(RelPath),
     /// The shared file whose block the plan edits has its marker lines out of order, only one of
     /// them, or either one more than once, so Agenticforge can't tell which lines are its own.
@@ -219,12 +235,12 @@ impl fmt::Display for Error {
             Self::Changed(path) => write!(f, "\"{path}\" changed since Agenticforge wrote it"),
             Self::TooLarge(path) => write!(
                 f,
-                "\"{path}\" is larger than {} bytes, the most Agenticforge reads to edit its block",
+                "\"{path}\" is larger than {} bytes, the most Agenticforge reads of a file it edits",
                 check::MAX_SHARED_FILE
             ),
             Self::NotUtf8(path) => write!(
                 f,
-                "\"{path}\" isn't UTF-8 text, so Agenticforge can't edit its block"
+                "\"{path}\" isn't UTF-8 text, so Agenticforge can't edit it"
             ),
             Self::Markers(path) => write!(
                 f,
@@ -1000,12 +1016,12 @@ mod tests {
             ),
             (
                 Error::TooLarge(path("AGENTS.md")),
-                "\"AGENTS.md\" is larger than 1048576 bytes, the most Agenticforge reads to edit \
-                 its block",
+                "\"AGENTS.md\" is larger than 1048576 bytes, the most Agenticforge reads of a file \
+                 it edits",
             ),
             (
                 Error::NotUtf8(path("AGENTS.md")),
-                "\"AGENTS.md\" isn't UTF-8 text, so Agenticforge can't edit its block",
+                "\"AGENTS.md\" isn't UTF-8 text, so Agenticforge can't edit it",
             ),
             (
                 Error::Markers(path("AGENTS.md")),
@@ -1051,6 +1067,100 @@ mod tests {
             assert_eq!(error.to_string(), message);
             assert_eq!(error.source().unwrap().to_string(), "disk full");
         }
+    }
+
+    #[test]
+    fn install_reads_a_text_file_and_nothing_where_none_is() {
+        let project = TempProject::new();
+        project.write(".agenticforge/installed", "clients\n");
+        let read = |text| Project::new(project.root()).read(&path(text)).unwrap();
+        assert_eq!(
+            read(".agenticforge/installed").as_deref(),
+            Some("clients\n")
+        );
+        assert_eq!(read(".agenticforge/missing"), None);
+        assert_eq!(read(".missing/installed"), None, "a missing folder");
+    }
+
+    #[test]
+    fn install_reads_a_file_at_the_size_limit_and_refuses_one_byte_more() {
+        let limit = usize::try_from(check::MAX_SHARED_FILE).unwrap();
+        let project = TempProject::new();
+        project.write("at-limit", &"a".repeat(limit));
+        project.write("over-limit", &"a".repeat(limit + 1));
+        let read = |text| Project::new(project.root()).read(&path(text));
+        assert_eq!(
+            read("at-limit").unwrap().map(|text| text.len()),
+            Some(limit)
+        );
+        let error = read("over-limit").unwrap_err();
+        assert!(
+            matches!(&error, Error::TooLarge(path) if path.as_str() == "over-limit"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_to_read_a_file_that_is_not_utf8() {
+        let project = TempProject::new();
+        fs::write(project.path("installed"), b"caf\xe9\n").unwrap();
+        let error = Project::new(project.root())
+            .read(&path("installed"))
+            .unwrap_err();
+        assert!(
+            matches!(&error, Error::NotUtf8(path) if path.as_str() == "installed"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_to_read_through_a_symbolic_link_or_a_case_clash() {
+        let outside = TempProject::new();
+        outside.write("installed", "clients\n");
+        let record = path(".agenticforge/installed");
+
+        let project = TempProject::new();
+        project.link_folder(".agenticforge", outside.root());
+        let error = Project::new(project.root()).read(&record).unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == ".agenticforge"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.folder(".agenticforge");
+        project.link_file(".agenticforge/installed", &outside.path("installed"));
+        let error = Project::new(project.root()).read(&record).unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if *path == record),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.write(".Agenticforge/installed", "clients\n");
+        let error = Project::new(project.root()).read(&record).unwrap_err();
+        assert!(
+            matches!(&error, Error::CaseClash { existing, .. } if existing == ".Agenticforge"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_to_read_a_folder_or_through_a_file() {
+        let project = TempProject::new();
+        project.folder(".agenticforge/installed");
+        project.write("file", "");
+        let read = |text| Project::new(project.root()).read(&path(text)).unwrap_err();
+        let error = read(".agenticforge/installed");
+        assert!(
+            matches!(&error, Error::NotAFile(path) if path.as_str() == ".agenticforge/installed"),
+            "{error:?}"
+        );
+        let error = read("file/installed");
+        assert!(
+            matches!(&error, Error::NotAFolder(path) if path.as_str() == "file"),
+            "{error:?}"
+        );
     }
 
     #[test]

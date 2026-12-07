@@ -1,0 +1,17 @@
+# Notes for agents
+
+This text is the project's own. `agenticforge add` adds its block after it and keeps it as it is.
+
+<!-- agenticforge:begin -->
+## Installed by Agenticforge
+
+Read every rule below before you plan, edit, or run project checks. Follow a rule that applies to
+every file throughout the task. Follow a rule with patterns only when your work touches a file
+that one of them matches, including files added to the task later.
+
+| Rule | File | Applies to |
+| --- | --- | --- |
+| `rust` | `.claude/rules/rust.md` | `**/*.rs`, `**/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `.cargo/**` |
+
+Skills are in `.agents/skills/`: `next-task`.
+<!-- agenticforge:end -->

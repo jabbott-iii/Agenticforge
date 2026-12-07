@@ -23,8 +23,9 @@ the library, which a CI job checks against the register on `main`, and `agenticf
 every rule and skill with its number, `agenticforge show <number>` prints one, and `--version`
 names the Doctrina commit, and the library finds the clients a project uses by their marker
 files, plans where each one reads rules and skills, and edits the block in `AGENTS.md` without
-changing the text around it. Nothing is installed in a project yet. The next task is M2.7, which
-adds `agenticforge add`, the number prompt, and the record of installed entries. (2026-12-06)
+changing the text around it. M2.7, which adds `agenticforge add`, the number prompt, and the
+record of installed entries, passes every check on Linux and stays unticked until its end-to-end
+tests pass on macOS and Windows in CI. (2026-12-06)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -706,6 +707,35 @@ reads `AGENTS.md` or Agent Skills can use them.
     passed to `plan`, so `add` passes every installed entry from the record, not only the new
     ones, or the block forgets the earlier ones. `Project::contains` finds a file under its exact
     name, without following a symbolic link.
+  - Note: on 2026-12-06 the maintainer chose two things about the record of installed entries:
+    each entry keeps the Doctrina commit it came from, and `add` of an installed entry leaves its
+    files alone, adding only the files it lacks. "The record of installed entries" in
+    `docs/subsystems/install.md` gives the format, and `docs/cli.md` describes `add`.
+  - Note: built `add` in `src/cli/add.rs`, the number syntax in `src/cli/numbers.rs`, the prompt
+    in `src/cli/mod.rs`, `Record` in `src/install/record.rs`, `Project::read`, and
+    `clients::files` and `clients::block_update`, which `clients::plan` now uses too. Exit codes 3,
+    `Refused`, and 4, `Declined`, joined `Exit`. The end-to-end tests run the binary in a
+    temporary copy of `tests/fixtures/projects/claude-code/`, made by a `TempProject` of their own
+    in `tests/common/mod.rs`, beside `assert_snapshot`; the three snapshots in `tests/snapshots/`
+    were each read before they were stored. The prompt is asked only when standard output is a
+    terminal too, so `agenticforge | less` prints the list without a question.
+  - Note: tests changed with the behavior this task changes, as the note from M2.3 above asks:
+    with no arguments, `parse` returns `Prompt`, not `Help`, and the binary prints the
+    list, not the help; `update`, not `add`, is the unknown command in two tests; `Exit::ALL` is
+    `[0, 1, 2, 3, 4]`; the help lists `add`; and the `install` tests expect the reworded
+    `TooLarge` and `NotUtf8` messages, which now cover the record too. In `tests/cli_doc.rs`, the
+    check that catches an invented exit code adds it after the last code instead of after code 2,
+    which is no longer last; its assertion is unchanged.
+  - Note: on 2026-12-06 with Rust 1.100.0 on Linux, `cargo test --workspace --locked --test cli`
+    passed (28 tests), and the workspace's 772 tests and the other checks in "Everyday commands"
+    passed, the MSRV check with `+1.100.1`. Clippy also passed for `aarch64-apple-darwin` and
+    `x86_64-pc-windows-msvc`, after it found an import that only the Unix-only tests used, which
+    would have failed on Windows. Coverage went from lines 98.95%, branches 87.86%, regions
+    98.41%, and functions 98.59% to 99.01%, 88.15%, 98.40%, and 98.73%; the one new line no test
+    runs is the `?` after a write into a `String` in the plan's `Display`, which can't fail. By
+    hand, `agenticforge` run in an empty folder under `script`, which gave it a terminal, printed
+    the list and the prompt, and typing `19 33` and then `y` wrote exactly the four files the plan
+    listed. The tests haven't run on macOS or Windows yet; CI runs them after a push.
   - Depends: M2.4, M2.6
   - Do: build `add`, the number syntax, the prompt, and the record of installed entries, as
     `docs/subsystems/cli.md` and `install.md`, "The record of installed entries", describe; add the
@@ -749,6 +779,14 @@ and `agenticforge update` brings it into their projects without losing the value
   - Verify: `cargo test --workspace --locked merge` (expect pass)
 
 - [ ] **M3.2 — cli: `update`**
+  - Note (from M2.7): each entry in `.agenticforge/installed` has its own Doctrina commit, and
+    `add` leaves an entry from another commit as it is, without the bridges of a client found
+    since, so its files stay alike; `update` brings such an entry to the binary's commit and adds
+    the bridges it lacks. `add` reads the record with `Project::read` and `Record::parse`, and
+    plans with `clients::files` and `clients::block_update`. The record's hashes are of the bytes
+    Agenticforge wrote, with `\n` line endings, so a checkout that converts a file to `\r\n`
+    makes it look edited; decide whether `update` compares the hash with line endings
+    normalized.
   - Depends: M3.1
   - Do: build `update` as `docs/subsystems/cli.md` describes.
   - Accept: in a project with an older rule whose **Project details** are filled in, `update`
@@ -758,6 +796,10 @@ and `agenticforge update` brings it into their projects without losing the value
 - [ ] **M3.3 — cli: `remove`**
   - Note (from M2.5): add `Change::RemoveFile { path, expected: u64 }` to `src/install/plan.rs`,
     with its check (a regular file with that hash) in `check.rs` and the removal in `write.rs`.
+  - Note (from M2.7): `add` refuses a record that names a retired or unknown entry, with
+    `Error::RecordedEntry` and exit code 3, because it resolves every recorded entry against the
+    catalog to list it in the `AGENTS.md` block; `remove` needs a way to remove such an entry from
+    the record, whose files it knows from the record alone.
   - Depends: M2.7
   - Do: build `remove` as `docs/subsystems/cli.md` describes.
   - Accept: `remove` deletes only the files the record lists for those entries, refuses a file the
