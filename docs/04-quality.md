@@ -86,8 +86,10 @@ out at that commit into `target/doctrina`, and runs
 `cargo xtask sync-doctrina --check --from target/doctrina`. The catalog job (task M2.2) checks
 out with `fetch-depth: 0`, which fetches every branch, so `cargo xtask catalog --check` can
 compare `catalog/numbers.txt` with the register on `origin/main`. Each task that adds a check
-above also adds its job to `ci.yml`, and the release dry run (task M5.3)
-builds all six targets on every pull request too.
+above also adds its job to `ci.yml`, except `cargo xtask bench` (task M2.8): its limit holds only
+on the hardware it was set for, so the maintainer runs it on that machine before each release
+(`docs/05-release.md`). The release dry run (task M5.3) builds all six targets on every pull
+request too.
 
 The branch ruleset requires every job of `ci.yml` and `codeql.yml` to pass, as reported by GitHub
 Actions, before a pull request merges. It names each job, so a new job is required only once the

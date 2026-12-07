@@ -75,7 +75,7 @@ maintainer's accounts, or part of the platform; no third-party code
 
 | Budget | Target |
 | :- | :- |
-| `agenticforge list`, wall time from start to exit | 20 ms or less on an Intel Core i7-11800H (16 threads, 16 GB) under Linux, the maintainer's machine. Task M2.8 measures it first and adds `cargo xtask bench`, which fails above the limit. |
+| `agenticforge list`, wall time from start to exit | 20 ms or less on an Intel Core i7-11800H (16 threads, 16 GB) under Linux, the maintainer's machine. `cargo xtask bench` (task M2.8) runs it 50 times and fails when the median is over the limit. |
 | Binary size | Not a budget: reported for each target in every release dry run, and never failed on ([ADR-0014](adr/0014-binary-size-tracked.md)) |
 
 ## Assumptions

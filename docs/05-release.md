@@ -1,6 +1,7 @@
 # 05 — Release
 
-**Status:** nothing is released, and of Agenticforge's features only `list` and `show` are built.
+**Status:** nothing is released, and of Agenticforge's features only `list`, `show`, and `add` are
+built.
 Milestone M1 is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules
 and skills in line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task
 M1.4 licensed them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check
@@ -17,12 +18,13 @@ argument parser, `--help`, `--version`, and the exit codes that `docs/cli.md` li
 `agenticforge list`, which prints every rule and skill with its number, and
 `agenticforge show <number>`, which prints one, and named the Doctrina commit in `--version`, and
 task M2.5 built the root-confined writes that later commands use to change files in a project,
-and task M2.6 built the plan of where each client reads rules and skills, with clients found by
-their marker files, and the edit of the block in `AGENTS.md`. In milestone M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and
-task M4.2 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
-Task M2.7 in `docs/roadmap.md`, which adds `agenticforge add`, the number prompt, and the record
-of installed entries, passes every check on Linux and stays unticked until its end-to-end tests
-pass on macOS and Windows in CI.
+task M2.6 built the plan of where each client reads rules and skills, with clients found by
+their marker files, and the edit of the block in `AGENTS.md`, task M2.7 added
+`agenticforge add`, the number prompt, and the record of installed entries, and task M2.8 added
+`cargo xtask bench`, which checks that `agenticforge list` takes 20 ms or less on the
+maintainer's machine. Every task of M2 is ticked, and its exit criteria wait for the maintainer. In milestone
+M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and task M4.2
+built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

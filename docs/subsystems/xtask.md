@@ -240,6 +240,34 @@ are in `register.rs`, the summaries in `summary.rs`, and the index's text, in ru
 in `index.rs`. It exits with code 0 when the files were written or match, 1 when they differ or
 the run failed, and 2 for a command line it can't use, such as `--rename` with `--check`.
 
+## `bench`
+
+Built in M2.8 as described here, in `xtask/src/bench.rs`. It checks the one performance budget in
+[`00-overview.md`](../00-overview.md#budgets): `agenticforge list` takes 20 ms or less, from the
+start of the process to its exit, on an Intel Core i7-11800H under Linux, the maintainer's
+machine.
+
+1. Builds the release binary with
+   `cargo build --release --locked --package agenticforge --bin agenticforge`, and reads its path
+   from Cargo's JSON messages: the `executable` of the `compiler-artifact` message that has one.
+   Cargo is the one in `CARGO`, which Cargo sets for the programs it runs.
+2. Runs `agenticforge list` 50 times, one after another, and times each run from just before the
+   process starts to its exit. Standard output goes to the null device, so the time is the
+   program's own and not a terminal's; standard error is kept, to report a run that fails. The
+   first run that fails ends the command.
+3. Prints the median, the fastest, and the slowest time, in milliseconds to the microsecond, and
+   the limit with the hardware it was set for. With 50 runs, the median is the mean of the 25th
+   and 26th fastest. The median isn't moved by the few runs that something else on the machine
+   slows down, such as a first run that reads the binary from disk.
+4. Passes when the median is 20 ms or less. The slowest run doesn't count.
+
+It exits with code 0 when the median is within the limit, 1 when it is over or the build or a run
+failed, and 2 when the command line has anything after `bench`. CI doesn't run it, because the
+limit holds only on the hardware it was set for; the maintainer runs it before each release
+(`docs/05-release.md`, "Release checklist"). `measure` takes the programs it runs as
+`dyn Programs`, as `coverage` does, so the tests can stand in for Cargo, the binary, and the
+clock.
+
 ## Invariants
 
 1. A third-party package, action, or base image fails `deps`.
@@ -247,6 +275,8 @@ the run failed, and 2 for a command line it can't use, such as `--rename` with `
 3. No `xtask` command changes a file outside `target/` unless its job is to write one, and every
    such command has a `--check` mode that writes nothing.
 4. `coverage` fails when any total is below its floor, or when a test fails.
+5. `bench` fails when the median time of `agenticforge list` is over the limit, or when the build
+   or a run fails, and passes at the limit.
 
 ## Tests
 
@@ -256,3 +286,4 @@ the run failed, and 2 for a command line it can't use, such as `--rename` with `
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
 | 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, `check_passes_when_everything_matches_and_writes_nothing` and `check_reports_each_stale_file_and_writes_nothing` (M2.2); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
 | 4 | unit tests beside the code in `xtask/src/coverage/`, with a fake for `rustup`, Cargo, and the LLVM tools: the exact command lines, every error, the totals at, above, and below each floor, and the report's text; the parsers' tests run on Cargo's messages and `llvm-cov`'s JSON, valid and malformed (M1.10) |
+| 5 | unit tests beside the code in `xtask/src/bench.rs`, with a fake for Cargo, the binary, and the clock: the exact command lines, a median at, below, and one microsecond past the limit, a build or a run that fails, Cargo's messages valid and malformed, and the median of an odd, an even, and an empty count (M2.8) |

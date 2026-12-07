@@ -8,7 +8,8 @@ agents, and an MCP server is a program that gives an agent tools to call.
 
 ## Status
 
-Early development. Only `agenticforge list` and `show` are built, and nothing is released yet.
+Early development. Only `agenticforge list`, `show`, and `add` are built, and nothing is
+released yet.
 Task M1.1 removed the code of Grimoire, the project this repository held before
 ([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
 Task M1.2 brought the rules and skills this repository follows in line with Doctrina. Task M1.3
@@ -35,16 +36,17 @@ skills a number that never changes, and compiled them into the library. Task M2.
 the Doctrina commit they come from. Task M2.6 taught the library where each coding agent reads
 rules and skills: it finds the agents a project uses by files such as `CLAUDE.md` or `.codex/`,
 and plans a section in `AGENTS.md` that lists what is installed, leaving the rest of that file as
-it was. Task M2.7 adds `agenticforge add` and the number prompt, which install rules and skills in
-a project; it passes its checks on Linux, and counts as done once its end-to-end tests pass on
-macOS and Windows in CI. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+it was. Task M2.7 added `agenticforge add` and the number prompt, which install rules and skills
+in a project and record what is installed, with its tests passing on Linux, macOS, and Windows.
+Task M2.8 added `cargo xtask bench`, which checks that `agenticforge list` takes 20 ms or less
+on the maintainer's machine. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
 
-Each item names the roadmap task that builds it. Only the first is built, for rules and skills;
-the rest is planned. The library already plans the rules, skills, and `AGENTS.md` section of the
-third (M2.6), for the command that M2.7 adds.
+Each item names the roadmap task that builds it. For rules and skills, the first three items and
+the last two are built. The rest is planned: agents and MCP servers, `agenticforge update`, and
+the servers built into the binary.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints

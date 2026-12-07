@@ -16,14 +16,15 @@
 //! The repository's development tool, run as `cargo xtask <command>` through the alias in
 //! `.cargo/config.toml`.
 //!
-//! Its commands so far are `catalog`, the number register and the generated index in
-//! [`catalog`], `coverage`, the coverage measurement in [`coverage`], `deps`, the dependency check
-//! in [`deps`], `links`, the link check in [`links`], and `sync-doctrina`, the Doctrina copy in
-//! [`sync_doctrina`].
+//! Its commands so far are `bench`, the timing of `agenticforge list` in [`bench`](mod@bench),
+//! `catalog`, the number register and the generated index in [`catalog`], `coverage`, the coverage
+//! measurement in [`coverage`], `deps`, the dependency check in [`deps`], `links`, the link check
+//! in [`links`], and `sync-doctrina`, the Doctrina copy in [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
-//! other command line is a usage error, so that a planned check such as `cargo xtask bench` can't
-//! appear to pass before it exists.
+//! other command line is a usage error, so that a planned command such as `cargo xtask release`
+//! can't appear to pass before it exists.
 
+mod bench;
 mod catalog;
 mod coverage;
 mod deps;
@@ -63,10 +64,11 @@ fn run(
             (Some("sync-doctrina"), first) => {
                 return sync_doctrina::run(first.into_iter().chain(args), stdout, stderr);
             }
+            (Some("bench"), None) => return bench::run(stdout, stderr),
             (Some("coverage"), None) => return coverage::run(stdout, stderr),
             (Some("deps"), None) => return deps::run(stdout, stderr),
             (Some("links"), None) => return links::run(stdout, stderr),
-            (Some(name @ ("coverage" | "deps" | "links")), Some(extra)) => {
+            (Some(name @ ("bench" | "coverage" | "deps" | "links")), Some(extra)) => {
                 format!("unexpected argument `{}` after `{name}`", extra.display())
             }
             _ => format!("unknown command `{}`", command.display()),
@@ -79,6 +81,7 @@ fn run(
         "cargo xtask: {problem}\n\
          usage: cargo xtask <command>\n\
          commands:\n\
+         \x20 bench          time `agenticforge list` and fail above its budget\n\
          \x20 catalog        number the catalog and write its index, or --check them\n\
          \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
          \x20 deps           check the packages, actions, and base images against dependencies.md\n\
@@ -107,6 +110,7 @@ mod tests {
             "cargo xtask: {problem}\n\
              usage: cargo xtask <command>\n\
              commands:\n\
+             \x20 bench          time `agenticforge list` and fail above its budget\n\
              \x20 catalog        number the catalog and write its index, or --check them\n\
              \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
              \x20 deps           check the packages, actions, and base images against dependencies.md\n\
@@ -124,8 +128,16 @@ mod tests {
     #[test]
     fn rejects_a_planned_command_as_unknown() {
         assert_eq!(
-            run_on(vec!["bench".into()]),
-            (2, message("unknown command `bench`"))
+            run_on(vec!["release".into()]),
+            (2, message("unknown command `release`"))
+        );
+    }
+
+    #[test]
+    fn rejects_an_argument_after_bench() {
+        assert_eq!(
+            run_on(vec!["bench".into(), "--check".into()]),
+            (2, message("unexpected argument `--check` after `bench`"))
         );
     }
 

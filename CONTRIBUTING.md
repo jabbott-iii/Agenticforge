@@ -143,6 +143,10 @@ cargo xtask catalog --check
   `--check`, to number each new rule or skill and retire each one that left. When the sync's
   report says that a rule or skill looks renamed, and it was, add
   `--rename <old name> <new name>` so it keeps its number. Never edit either file by hand.
+- `cargo xtask bench` times `agenticforge list` 50 times and fails when the median is over the
+  20 ms budget in [`docs/00-overview.md`](docs/00-overview.md#budgets). That budget is set for the
+  maintainer's machine, so the command isn't one of the checks above and CI doesn't run it; the
+  maintainer runs it before each release.
 - CI treats warnings as errors. The lints are set once, in the root `Cargo.toml`. They include
   `unsafe_code = "forbid"`, which rejects any `unsafe` Rust
   ([ADR-0013](docs/adr/0013-no-unsafe-code.md), no `unsafe` code), and clippy pedantic, clippy's

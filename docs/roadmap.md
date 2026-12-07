@@ -1,7 +1,7 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way, with every task of M1 ticked and its exit
-criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.6, M4.1, and M4.2 are ticked:
+**Status:** milestones M1, M2, and M4 under way, with every task of M1 and M2 ticked and their
+exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M4.1, and M4.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -23,9 +23,10 @@ the library, which a CI job checks against the register on `main`, and `agenticf
 every rule and skill with its number, `agenticforge show <number>` prints one, and `--version`
 names the Doctrina commit, and the library finds the clients a project uses by their marker
 files, plans where each one reads rules and skills, and edits the block in `AGENTS.md` without
-changing the text around it. M2.7, which adds `agenticforge add`, the number prompt, and the
-record of installed entries, passes every check on Linux and stays unticked until its end-to-end
-tests pass on macOS and Windows in CI. (2026-12-06)
+changing the text around it, `agenticforge add` and the number prompt install rules and skills
+in a project and record them in `.agenticforge/installed`, with the end-to-end tests passing on
+Linux, macOS, and Windows, and `cargo xtask bench` times `agenticforge list`, whose median over 50
+runs was 0.908 to 1.476 ms on the maintainer's machine, against a budget of 20 ms. (2026-12-07)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -683,7 +684,7 @@ reads `AGENTS.md` or Agent Skills can use them.
     the changes the layout lists; the block edit leaves text outside the markers unchanged.
   - Verify: `cargo test --workspace --locked clients` (expect pass)
 
-- [ ] **M2.7 — cli: `add` and the number prompt**
+- [x] **M2.7 — cli: `add` and the number prompt**
   - Note (from M2.3): with no arguments, `parse` in `src/cli/args.rs` asks for the help; this task
     replaces that with the list and the prompt, in `docs/cli.md` too. Add exit codes 3 and 4 to
     `Exit` and `Exit::ALL` in `src/cli/exit.rs` and to the table in `docs/cli.md`.
@@ -736,20 +737,35 @@ reads `AGENTS.md` or Agent Skills can use them.
     hand, `agenticforge` run in an empty folder under `script`, which gave it a terminal, printed
     the list and the prompt, and typing `19 33` and then `y` wrote exactly the four files the plan
     listed. The tests haven't run on macOS or Windows yet; CI runs them after a push.
+  - Note: on 2026-12-07, CI run 47730519666 on commit `bc6a12e` ran the end-to-end tests on
+    `macos-15` and `windows-2025`, and all 27 tests in `tests/cli.rs` passed on each; the 28th,
+    `a_standard_output_that_fails_exits_with_1`, runs only on Linux. The maintainer chose on
+    2026-12-07 to tick the task on that run.
   - Depends: M2.4, M2.6
   - Do: build `add`, the number syntax, the prompt, and the record of installed entries, as
     `docs/subsystems/cli.md` and `install.md`, "The record of installed entries", describe; add the
     snapshot helper and the end-to-end tests in `tests/cli.rs` (`docs/04-quality.md`).
-  - ⏳ needs macOS and Windows: the end-to-end tests in CI.
   - Accept: in a temporary project, `add` writes the plan's files and the record; it refuses to
     write without `--yes` when input isn't a terminal; an existing user file isn't replaced
     without `--force`.
   - Verify: `cargo test --workspace --locked --test cli` (expect pass); by hand, in an empty
     folder, run `agenticforge`, type two numbers, and answer `y` (expect the files the plan listed)
 
-- [ ] **M2.8 — cli: measure `list` and enforce its budget**
+- [x] **M2.8 — cli: measure `list` and enforce its budget**
   - Note (from M2.4): `agenticforge list` reads nothing from disk: it formats the entries that
     the binary embeds into one `String` and writes it with one `write_all` and one `flush`.
+  - Note: built `cargo xtask bench` in `xtask/src/bench.rs`, as "`bench`" in
+    `docs/subsystems/xtask.md` describes. Each run's standard output goes to the null device, so
+    the time is the program's own and not a terminal's, and with 50 runs the median is the mean
+    of the 25th and 26th fastest. CI doesn't run it, because the limit holds only on the machine
+    it was set for, as `docs/04-quality.md` now says. In `xtask/src/main.rs`, the test
+    `rejects_a_planned_command_as_unknown` names `release` instead of `bench`, which now exists.
+  - Note: on 2026-12-07, on the Intel Core i7-11800H under Linux 7.2.15 with Rust 1.100.0, five
+    runs of `cargo xtask bench` gave medians of 1.276, 1.476, 1.151, 1.219, and 0.908 ms, each with
+    exit code 0; the slowest single run took 8.403 ms. Other programs were running on the
+    machine. Coverage went from lines 99.01%, branches 88.15%, regions 98.40%, and functions
+    98.73% to 98.98%, 88.22%, 98.37%, and 98.56%; the lines no test runs in `bench.rs` are its
+    entry point, `run`, which builds the release binary, as `coverage` and `deps` leave theirs.
   - Depends: M2.4
   - Do: build `cargo xtask bench`, which builds the release binary, runs `list` 50 times, and
     fails when the median wall time is over the budget in `docs/00-overview.md`. Record the

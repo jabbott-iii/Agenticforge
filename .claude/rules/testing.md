@@ -40,8 +40,8 @@ branches".
 - **Mutation command:** "none". Mutation tools are third party; the backlog in `docs/roadmap.md`
   says what would schedule a first-party one.
 - **Performance budgets:** `agenticforge list` finishes within 20 ms on an Intel Core i7-11800H
-  under Linux (`docs/00-overview.md`). Task M2.8 measures it and adds `cargo xtask bench`, which
-  fails above the limit. Binary size is reported, never limited (ADR-0014).
+  under Linux (`docs/00-overview.md`). `cargo xtask bench` (task M2.8) runs it 50 times and fails
+  when the median is over the limit. Binary size is reported, never limited (ADR-0014).
 - **Security checks:** no fuzz targets, because the fuzzing tools are third party. The
   hostile-input tests sit beside the code that reads the input, the **Untrusted input** modules
   in `rust.md`, and the parsers also get seeded property tests from first-party generators (task
