@@ -1,7 +1,8 @@
 # Roadmap
 
-**Status:** milestones M1, M2, and M4 under way, with every task of M1 and M2 ticked and their
-exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M4.1, and M4.2 are ticked:
+**Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
+exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1, M4.1, and M4.2 are
+ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -25,8 +26,10 @@ names the Doctrina commit, and the library finds the clients a project uses by t
 files, plans where each one reads rules and skills, and edits the block in `AGENTS.md` without
 changing the text around it, `agenticforge add` and the number prompt install rules and skills
 in a project and record them in `.agenticforge/installed`, with the end-to-end tests passing on
-Linux, macOS, and Windows, and `cargo xtask bench` times `agenticforge list`, whose median over 50
-runs was 0.908 to 1.476 ms on the maintainer's machine, against a budget of 20 ms. (2026-12-07)
+Linux, macOS, and Windows, `cargo xtask bench` times `agenticforge list`, whose median over 50
+runs was 0.908 to 1.476 ms on the maintainer's machine, against a budget of 20 ms, and the library
+merges a rule's new text with the **Project details** values a project filled in, keeping each
+value whose name the new rule still has and listing the others. (2026-12-07)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -785,7 +788,36 @@ the rules and skills load in at least two clients.
 **Goal:** a change in Doctrina reaches users: a weekly pull request brings it into the catalog,
 and `agenticforge update` brings it into their projects without losing the values they filled in.
 
-- [ ] **M3.1 — install: merge new rule text and keep Project details**
+- [x] **M3.1 — install: merge new rule text and keep Project details**
+  - Note: done on 2026-12-07. `formats::markdown::project_details` splits a rule into pieces:
+    the text before each value of its **Project details**, the value, and the rest, which join
+    back into the rule byte for byte. `install::merge_rule(installed, new)` returns `Merged`, the
+    new text with each filled-in value of the same name and the filled-in values the new rule has
+    no name for (`dropped`), or a `MergeError` that names the text it couldn't read. It plans and
+    writes nothing.
+  - Note: choices the spec left open, recorded in `docs/subsystems/install.md` and `formats.md`:
+    a placeholder (a value that starts with `[FILL IN`, after any whitespace) whose name the new
+    rule lacks isn't in `dropped`, since it holds nothing the user wrote; a value's blank lines at
+    its end belong to the layout, which is the new rule's; values taken from the installed rule get
+    `\n` line endings; the section ends at a heading of level 1 or 2; and a bullet in the section
+    that isn't a value, a name given twice, and a code fence that never closes are refused, as are
+    a missing or second section.
+  - Note: the fixtures in `tests/fixtures/rules/` are the 12 rules whose text changed between
+    Doctrina first adding them and commit `1f21b08`, each as first added, with each commit in
+    `SOURCE` and Doctrina's MIT `LICENSE` beside them; the other 13 rules haven't changed, so
+    their current text is also their first. Since then Doctrina added `Languages` to four rules
+    and `Gate evidence` to `roadmap-and-docs`, and removed or renamed no value, so the removed and
+    renamed cases are small fixtures in the tests. The tests on the real rules are in
+    `tests/merge.rs`, since the `formats` and `install` layers may not use `catalog`; the package's
+    `include` leaves out `tests/`, so their fixtures and `.claude/rules/` aren't published.
+  - Note: on 2026-12-07 with Rust 1.100.0 on Linux, `cargo test --workspace --locked merge`
+    passed (11 unit tests in `src/install/merge.rs` and 6 in `tests/merge.rs`), and so did the
+    workspace's tests. Breaking each check in turn (the placeholder test and the whitespace before
+    it, keeping installed placeholders, listing them as dropped, both line-ending conversions, the
+    fences, the closing fence's length and character, inline code, two-character runs, the blank
+    lines at a value's end, both heading levels and a bare `#`, the spaces after the heading, the
+    name's checks, a bare `-`, the repeated name and section, the unclosed fence, and the `\r`
+    before `\n`) failed at least one named test.
   - Depends: M2.7
   - Do: build the merge as `docs/subsystems/install.md`, "Updating a rule", and `formats.md`,
     "Markdown sections", describe ([ADR-0006](adr/0006-embedded-doctrina.md)).
@@ -803,6 +835,12 @@ and `agenticforge update` brings it into their projects without losing the value
     Agenticforge wrote, with `\n` line endings, so a checkout that converts a file to `\r\n`
     makes it look edited; decide whether `update` compares the hash with line endings
     normalized.
+  - Note (from M3.1): `install::merge_rule(installed, catalog_text)` gives the rule's new text and
+    `dropped`, the filled-in values whose names the new rule doesn't have; show them and drop them
+    only when the user agrees (`docs/subsystems/install.md`, "Updating a rule"). The merge takes
+    all general text from the new rule, so a user's edit outside **Project details** is lost
+    without a word; decide whether `update` shows it, which the record's hash can tell. A
+    `MergeError` leaves the rule as it is; give it an exit code in `docs/cli.md`.
   - Depends: M3.1
   - Do: build `update` as `docs/subsystems/cli.md` describes.
   - Accept: in a project with an older rule whose **Project details** are filled in, `update`
@@ -833,6 +871,10 @@ and `agenticforge update` brings it into their projects without losing the value
     branch before merging. Once the new name has a number on `main`, `--rename` refuses it, and
     the old number stays retired for good. `cargo xtask catalog --check` needs `origin/main`, so
     the workflow fetches it, as the `catalog` job in `ci.yml` does with `fetch-depth: 0`.
+  - Note (from M3.1): Doctrina's `main` at `d1320e9` (2026-12-06) adds `rules/<name>.mdc`, a copy
+    of each rule, and `cargo xtask sync-doctrina --check` on it stops at `rules/android.mdc`, a file
+    the catalog can't hold, and exits with 1 (2026-12-07). Until the sync skips those files or
+    Doctrina moves them, every run fails before it can open a pull request.
   - Depends: M1.7, M2.2
   - Do: write `.github/workflows/doctrina-sync.yml`: weekly and on demand, check out Doctrina's
     `main`, run `cargo xtask sync-doctrina` and `cargo xtask catalog`, and open a pull request

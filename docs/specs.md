@@ -90,6 +90,19 @@ its README. The rules and `LICENSE` didn't change.
   list, the section under `## Rules`, has a bullet for each of the 25 rules, so every rule's
   summary comes from its bullet and none from its first paragraph. Each of the 13 skills has a
   `description` that `xtask/src/front_matter.rs` reads as text.
+- **Project details (task M3.1, read again on 2026-12-07 in the copy of the same commit, and in
+  each rule's first version in the local checkout's history, as `tests/fixtures/rules/SOURCE`
+  lists them):** in all 25 rules and in the 12 first versions that differ from them, the line
+  `## Project details` appears once, outside every code fence, and the section ends at the next
+  `## ` heading. No section holds a code fence. A paragraph on how to fill it in comes first, with
+  no bullet, then the values, with no blank line between them: each starts with a line that
+  starts `- **Name:** [FILL IN: `, continues on lines indented by two spaces, and ends with `]`.
+  Since the first versions, Doctrina added one value, `Languages`, to `kotlin.md`, `lua.md`,
+  `rust.md`, and `web-front-end.md`, and `Gate evidence` to `roadmap-and-docs.md`, and removed or
+  renamed none. The local checkout's `origin/main`, at `d1320e9` from its last fetch on
+  2026-12-06, changes no `rules/*.md` file since `1f21b08`, and adds `rules/<name>.mdc`, a copy of
+  each rule. `cargo xtask sync-doctrina --check` on that checkout stops at `rules/android.mdc`,
+  a file the catalog can't hold, and exits with 1 (2026-12-07).
 
 ## Claude Code
 

@@ -23,6 +23,8 @@ their marker files, and the edit of the block in `AGENTS.md`, task M2.7 added
 `agenticforge add`, the number prompt, and the record of installed entries, and task M2.8 added
 `cargo xtask bench`, which checks that `agenticforge list` takes 20 ms or less on the
 maintainer's machine. Every task of M2 is ticked, and its exit criteria wait for the maintainer. In milestone
+M3, task M3.1 built the merge that carries the values a project filled in under a rule's
+**Project details** into the rule's new text, which `agenticforge update` will use. In milestone
 M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and task M4.2
 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
 

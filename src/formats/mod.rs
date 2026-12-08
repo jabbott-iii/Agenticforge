@@ -14,11 +14,13 @@
 // limitations under the License.
 
 //! The file formats Agenticforge reads and writes: [`json`] for client configuration and MCP
-//! messages, and [`toml`] for Codex's `.codex/config.toml`.
+//! messages, [`toml`] for Codex's `.codex/config.toml`, and [`markdown`] for the
+//! **Project details** section of a Doctrina rule.
 //!
-//! Both wrap the maintainer's `cargobay-codec` crate (ADR-0016, `cargobay-codec` reads and writes
-//! JSON and TOML). This is the only module that names the crate, so replacing it changes one
-//! place. The wrappers add what Agenticforge needs on top of the codec: its own [limits], a
+//! [`markdown`] is written here, for the one shape it reads (ADR-0002, no third-party code). The
+//! other two wrap the maintainer's `cargobay-codec` crate (ADR-0016, `cargobay-codec` reads and
+//! writes JSON and TOML). This is the only module that names the crate, so replacing it changes
+//! one place. The wrappers add what Agenticforge needs on top of the codec: its own [limits], a
 //! refusal of what can't be read or edited safely, and, for TOML, the removal and replacement of
 //! a whole table. `docs/subsystems/formats.md` is the design.
 //!
@@ -29,6 +31,7 @@
 //! [limits]: MAX_INPUT_BYTES
 
 pub mod json;
+pub mod markdown;
 pub mod toml;
 
 use std::fmt;

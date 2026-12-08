@@ -7,8 +7,9 @@ maintainer's account that this module wraps
 ([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md), `cargobay-codec` reads and writes
 JSON and TOML); the front matter and the Markdown sections are written here
 ([ADR-0002](../adr/0002-no-third-party-code.md), no third-party code). Task M4.1 built the JSON
-and TOML parts, in `src/formats/`, and task M2.1 built the front matter reader, in
-`xtask/src/front_matter.rs`; task M3.1 builds the Markdown sections.
+and TOML parts, in `src/formats/`, task M2.1 built the front matter reader, in
+`xtask/src/front_matter.rs`, and task M3.1 built the Markdown sections, in
+`src/formats/markdown.rs`.
 
 ## Why a wrapper, and subsets written for this tool
 
@@ -121,10 +122,37 @@ instead of being read wrong.
 
 ## Markdown sections
 
-Planned in M3.1. A rule's `## Project details` section runs from that heading to the next `## `
-heading, ignoring headings inside fenced code blocks. Its values are bullets of the form
-`- **Name:** value`, each running to the next bullet at the same indentation or the end of the
-section ([`install.md`](install.md), "Updating a rule").
+A rule's `## Project details` section runs from that heading to the next `## ` heading, ignoring
+headings inside fenced code blocks. Its values are bullets of the form `- **Name:** value`, each
+running to the next bullet at the same indentation or the end of the section
+([`install.md`](install.md), "Updating a rule").
+
+Built in M3.1 as `project_details` in `src/formats/markdown.rs`, which splits a rule into pieces:
+for each value, the text before it and the value itself, then the rest of the rule. Joined in that
+order, the pieces give back the rule byte for byte, so the merge rebuilds a rule without slicing
+it by offsets. The code settled these details:
+
+- **Lines** end with `\n` or `\r\n`. The heading is the line `## Project details`, which may end
+  with spaces or tabs, and the section ends at the next heading of level 1 or 2: a line that is
+  `#` or `##`, or starts with `# ` or `## `. A heading of level 3 or more stays in the section.
+- **Code fences** are runs of three or more backticks or tildes that open and close at any
+  indentation, as in `cargo xtask links`, so a fence inside a list item counts. A closing fence is
+  a run of the same character, at least as long, with only spaces and tabs after it. A run of
+  backticks with a backtick after it on the line is inline code, not a fence. Nothing inside a
+  fence is a heading or a bullet.
+- **A value** starts at a line of the section that starts with `- `, or is `-`, and ends at the
+  next such line or the end of the section. Its blank lines at the end belong to the text after
+  it, so a merge keeps the new rule's layout between values. Its line starts with `- **`, the
+  name, and `:**`; the name has no `*` and no whitespace at either end, which would keep Markdown
+  from showing it in bold. A value's text starts right after `:**` and keeps its line endings.
+- **Refused:** a rule without the heading (`NoSection`), with it twice (`SecondSection`), with a
+  bullet in the section that isn't a value, before the first value included (`NotAValue`), with a
+  name given twice (`SecondValue`), or with a fence that never closes, wherever it opens
+  (`UnclosedFence`). Each but `NoSection` names its lines. The error is for the first line with a
+  problem; an unclosed fence hides every line after it.
+- **Limits:** none of its own. It looks at each line once and never recurses, and it keeps the
+  names in a `BTreeMap` to find a repeated one, so its time grows with the text, which the caller
+  limits: `Project::read` reads at most 1 MiB.
 
 ## Invariants
 
@@ -133,11 +161,13 @@ section ([`install.md`](install.md), "Updating a rule").
    file's other bytes unchanged.
 3. Input over a limit, or malformed, gives an error and never a panic.
 4. The front matter reader accepts every front matter in Doctrina at the recorded commit.
+5. Splitting a rule at the values of its **Project details** and joining the pieces gives back
+   the rule, byte for byte, and every rule in Doctrina at the recorded commit splits.
 
 ## Tests
 
-The tests are unit tests beside the code, in `src/formats/json.rs`, `src/formats/toml.rs`, and
-`xtask/src/front_matter.rs`.
+The tests are unit tests beside the code, in `src/formats/json.rs`, `src/formats/toml.rs`,
+`src/formats/markdown.rs`, and `xtask/src/front_matter.rs`.
 The property tests draw values from `TestRng` in `src/test_rng.rs`, a seeded generator, and name
 the seed when they fail.
 
@@ -147,4 +177,6 @@ the seed when they fail.
 | 2 | JSON: `adding_a_server_to_a_real_file_leaves_the_others_as_they_were`, on `tests/fixtures/formats/mcp.json`. TOML: a test for each case of adding, removing, and replacing, most on `tests/fixtures/formats/codex-config.toml`, with other servers, settings, comments, and a multi-line string that looks like headers and comments; and `adding_removing_and_replacing_change_only_the_table`, over 256 seeds and six base texts (M4.1, M4.6) |
 | 3 | hostile-input tests in both files, each with its exact error: truncated, nested one level past the limit, one byte past the size limit, and invalid UTF-8; for JSON also a byte order mark, comments, repeated keys, 1 MiB of `[`, and numbers and escapes outside the grammar; for TOML also a key or a table defined twice, a lone carriage return, and an integer outside 64 bits (M4.1) |
 | 3 | for front matter: a test for each refused construct and each problem, with its exact error and line (M2.1) |
+| 3 | for the Markdown sections: a test for each refusal, with its exact error and lines, including bullets that look like values but aren't, and the first of two problems (M3.1) |
 | 4 | `cargo xtask sync-doctrina --check`, which parses the front matter of every rule and skill, in the "Doctrina copy" job of CI; and `reads_a_rule_with_a_list_of_paths` and `reads_a_skill_with_scalars_and_a_map`, on the forms Doctrina uses (M2.1) |
+| 5 | every test in `src/formats/markdown.rs` joins the pieces and compares them with the rule, among them `ignores_headings_and_bullets_inside_code_fences` and `reads_windows_line_endings_and_keeps_them_inside_a_value`; `merge_reads_every_rule_in_the_catalog_into_pieces_that_join_back`, in `tests/merge.rs` because `formats` may not use `catalog`, does the same for every rule in the catalog (M3.1) |

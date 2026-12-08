@@ -39,7 +39,9 @@ and plans a section in `AGENTS.md` that lists what is installed, leaving the res
 it was. Task M2.7 added `agenticforge add` and the number prompt, which install rules and skills
 in a project and record what is installed, with its tests passing on Linux, macOS, and Windows.
 Task M2.8 added `cargo xtask bench`, which checks that `agenticforge list` takes 20 ms or less
-on the maintainer's machine. The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
+on the maintainer's machine. Task M3.1 built the merge that `agenticforge update` will use: it
+carries the values you filled into a rule's **Project details** section into the rule's new text.
+The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
@@ -65,7 +67,7 @@ the servers built into the binary.
 - **It stays in line with Doctrina.** A weekly pull request brings Doctrina's changes into the
   catalog (M3.4), each release carries them, and `agenticforge update` brings a rule's new text
   into your project while keeping the values you filled into its **Project details** section
-  (M3.2).
+  (M3.1, M3.2).
 - **It runs its own MCP servers.** `agenticforge mcp <name>` runs a server built into the binary,
   such as `doctrina`, which lets an agent list and read Doctrina's rules and skills (M4.2, M4.4).
 - **It writes only inside your project.** It refuses any path that leads outside the folder you

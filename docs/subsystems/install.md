@@ -5,8 +5,9 @@ project root, planning each change, writing files safely, managing its blocks in
 recording what it installed, and merging updated rules with the values a user filled in. A
 project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-root.md)), and
 this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
-writer in `src/install/`, and task M2.6 the managed block and the look for a client's markers;
-tasks M2.7, M3.1, and M3.3 build the rest.
+writer in `src/install/`, task M2.6 the managed block and the look for a client's markers, task
+M2.7 the record of installed entries, and task M3.1 the merge of a rule's **Project details**;
+task M3.3 adds the removal of files.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -79,10 +80,10 @@ Right before applying a plan, for every change, from the root down:
 
 Built in M2.5 in `src/install/check.rs`, for step 1. M2.7 built step 2 in `add`, which plans a
 `CreateFile` for each file the record doesn't list and a `ReplaceFile` with `Expected::Anything`
-for a conflict only once the user agreed; the checks refuse a `CreateFile` whose file exists. Step
-3 comes with the merge in M3.1 and `update` in M3.2, which plan `ReplaceFile` with
-`Expected::Hash` for a file the record lists; `add` plans none, since it never changes such a
-file. The checks, each of which
+for a conflict only once the user agreed; the checks refuse a `CreateFile` whose file exists.
+M3.1 built the merge that step 3 uses, and step 3 comes with `update` in M3.2, which plans
+`ReplaceFile` with `Expected::Hash` for a file the record lists; `add` plans none, since it never
+changes such a file. The checks, each of which
 refuses the whole plan with its own `Error` variant:
 
 1. No two changes write the same path, or a file where another needs a folder, compared without
@@ -230,9 +231,9 @@ file; it is not a security check ([`docs/02-dependency-policy.md`](../02-depende
 
 ## Updating a rule
 
-Planned in M3.1. A Doctrina rule has a `## Project details` section, which runs to the next `## `
-heading outside a fenced code block, and whose values are bullets of the form
-`- **Name:** value`, each value running to the next bullet or the end of the section.
+A Doctrina rule has a `## Project details` section, which runs to the next `## ` heading outside a
+fenced code block, and whose values are bullets of the form `- **Name:** value`, each value
+running to the next bullet or the end of the section.
 
 1. Split the installed rule and the new rule into the text before the section, the section, and
    the text after it.
@@ -244,6 +245,27 @@ heading outside a fenced code block, and whose values are bullets of the form
 5. If either file has no section, or has it twice, the rule isn't changed and the plan says why.
 
 A skill is replaced whole when its recorded hashes match; otherwise it is a conflict.
+
+Built in M3.1 as `merge_rule(installed, new)` in `src/install/merge.rs`, which reads both texts
+with `formats::markdown` ("Markdown sections" in [`formats.md`](formats.md)) and returns a
+`Merged`: the new text, with the project's values in it, and the values it dropped. It plans and
+writes nothing; `update` (M3.2) shows the dropped values and asks before it plans a write. The code
+settled these details:
+
+- **The text between values is the new rule's,** blank lines and order included, so the values
+  follow the new rule's order and layout.
+- **A placeholder is a value whose text starts with `[FILL IN`,** after any whitespace. A value
+  that mentions one later, or is empty, counts as filled in, and is kept.
+- **`dropped` lists only filled-in values,** in the installed rule's order, each with its name and
+  text. A placeholder whose name the new rule doesn't have is left out without a word, since it
+  holds nothing the user wrote. A renamed value is a removal and an addition: its new name gets
+  its placeholder, and its old value is in `dropped`.
+- **Line endings:** a value taken from the installed rule has its `\r\n` written as `\n`, the
+  catalog's, so a rule checked out with Windows line endings merges into a text with one kind.
+- **Refusals** are a `MergeError`, which names the text, `RuleText::New` or
+  `RuleText::Installed`, and keeps the reason from `formats::markdown` as its source: no section,
+  the section twice, a bullet in it that isn't a value, a name given twice, or a fence that never
+  closes. The new text is read first.
 
 ## The remaining race
 
@@ -272,6 +294,6 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 | 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs` |
 | 3 | end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7) |
 | 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
-| 5 | unit tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1) |
+| 5 | tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1). Built in `tests/merge.rs`, through the public API, because `install` may not use `catalog` (`docs/01-architecture.md`, "Layers"): `merge_of_each_rule_from_its_first_doctrina_version_keeps_every_filled_in_value` fills in every value of each rule as Doctrina first added it, from `tests/fixtures/rules/`, or of its current text for the 13 rules that haven't changed, merges it into the current text, and compares the result with the current text filled in by name; `merge_of_a_rule_from_its_first_version_adds_each_new_value_as_a_placeholder` checks the five values Doctrina added since; `merge_of_this_repository_s_own_rules_keeps_each_value_it_filled_in` merges the seven rules in `.claude/rules/`. Built in `src/install/merge.rs`, as unit tests: `merge_gives_an_added_value_its_placeholder`, `merge_drops_a_removed_value_only_from_the_text_and_lists_it`, and `merge_gives_a_renamed_value_its_placeholder_and_lists_the_old_one` on small fixtures; and `merge_keeps_every_filled_in_value_of_generated_rules`, over 512 seeds, which also merges each result again and gets it back unchanged |
 | 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
 | 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |

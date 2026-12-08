@@ -1,0 +1,17 @@
+# Each rule here is a Doctrina rule as Doctrina first added it, for every rule whose text changed
+# between then and commit 1f21b083548f1e26b11ade42908654e72549abd6, which catalog/doctrina/ held
+# when these were written: the rule's name, then the commit, from
+# https://github.com/jabbott-iii/Doctrina. Each file is `git show <commit>:rules/<name>.md`, under
+# Doctrina's MIT license, which LICENSE holds.
+android 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+commits 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+flutter 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+kotlin 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+kotlin-multiplatform 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+lua 9054016648baeb5d0a494deb2d212def7c9f51f6
+perl 3da4b6c0a71844f19f83e9da37f9f9aa0ddc0ef2
+roadmap-and-docs 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+rust 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+swift 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+teaching-materials 859b86d535a2a5c540e7884c4a5455ab8b2e3401
+web-front-end 859b86d535a2a5c540e7884c4a5455ab8b2e3401
