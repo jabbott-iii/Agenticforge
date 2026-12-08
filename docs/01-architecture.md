@@ -84,7 +84,8 @@ prompt:
 
 `agenticforge update` reads that record, compares each entry with the catalog in the binary, and
 builds a plan that replaces each rule's general text while keeping its **Project details**, and
-replaces each skill a user hasn't changed (M3.1, M3.2). It then follows steps 4 to 6.
+replaces each skill; a file the user changed is replaced only with their consent (M3.1, M3.2). It
+then follows steps 4 to 6.
 
 `agenticforge mcp <name>` finds the server in `mcp::SERVERS` and runs the MCP loop on standard
 input and output until standard input closes (M4.2). The first server joins the list in M4.4.

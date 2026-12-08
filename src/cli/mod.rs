@@ -58,6 +58,8 @@ mod args;
 mod exit;
 mod numbers;
 mod output;
+mod planned;
+mod update;
 
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -68,7 +70,7 @@ use args::{Request, UsageError};
 
 use crate::catalog::{self, Entry, Kind};
 use crate::clients;
-use crate::install::{self, PathError, Project, RecordError};
+use crate::install::{self, MergeError, PathError, Project, RecordError, RelPath, RuleText};
 use crate::mcp;
 
 pub use args::{COMMANDS, Command, Flag};
@@ -150,6 +152,7 @@ fn try_run<I: BufRead, O: Write, E: Write>(
     let text: Cow<'static, str> = match args::parse(args).map_err(Error::Usage)? {
         Request::Prompt => return prompt(context, output),
         Request::Add(request) => return add::add(&request, context, output),
+        Request::Update(request) => return update::update(&request, context, output),
         Request::Help => help(&args::ROOT, COMMANDS.get(1..).unwrap_or_default()).into(),
         Request::Version => version().into(),
         Request::List(kind) => list(catalog::ENTRIES, kind).into(),
@@ -410,6 +413,16 @@ enum Error {
     Clients(clients::Error),
     /// One of the module's own paths was refused, which is a bug.
     Path(PathError),
+    /// A rule's **Project details** can't be read: in the project, which refuses the plan, or in
+    /// the catalog, which is a bug.
+    Merge {
+        /// The rule's file.
+        path: RelPath,
+        /// Which text can't be read, and why.
+        error: MergeError,
+    },
+    /// Updating this rule drops values the project filled in, and the user didn't agree.
+    Drops(RelPath),
     /// No one could be asked to approve the plan, and `--yes` was missing.
     NeedsYes,
     /// The user didn't agree to the plan.
@@ -439,11 +452,28 @@ impl Error {
             | Self::Prompt(_)
             | Self::Apply(_)
             | Self::Clients(_)
-            | Self::Path(_) => Exit::Failure,
+            | Self::Path(_)
+            | Self::Merge {
+                error:
+                    MergeError {
+                        text: RuleText::New,
+                        ..
+                    },
+                ..
+            } => Exit::Failure,
             Self::Project(_)
             | Self::Record(_)
             | Self::RecordedEntry { .. }
-            | Self::RecordedClient(_) => Exit::Refused,
+            | Self::RecordedClient(_)
+            | Self::Merge {
+                error:
+                    MergeError {
+                        text: RuleText::Installed,
+                        ..
+                    },
+                ..
+            }
+            | Self::Drops(_) => Exit::Refused,
             Self::NeedsYes | Self::Declined => Exit::Declined,
         }
     }
@@ -463,7 +493,15 @@ impl Error {
             Self::Server(_)
             | Self::Index(_)
             | Self::Path(_)
-            | Self::Clients(clients::Error::Path { .. }) => {
+            | Self::Clients(clients::Error::Path { .. })
+            | Self::Merge {
+                error:
+                    MergeError {
+                        text: RuleText::New,
+                        ..
+                    },
+                ..
+            } => {
                 "This is a bug in Agenticforge. Please report it at \
                  https://github.com/jabbott-iii/Agenticforge/issues."
             }
@@ -476,6 +514,10 @@ impl Error {
             Self::Project(install::Error::Exists(_)) => {
                 "Agenticforge didn't write that file. Pass `--force` to replace it, or move it \
                  away, then run the command again."
+            }
+            Self::Project(install::Error::Changed(_)) => {
+                "Nothing was written. Pass `--force` to replace your changes with the new version, \
+                 or leave its entry's number out, then run the command again."
             }
             Self::Project(install::Error::Io { .. }) | Self::Clients(_) => {
                 "Nothing was written. Check that you can read the project's folders and files."
@@ -492,6 +534,14 @@ impl Error {
             }
             Self::RecordedEntry { .. } | Self::RecordedClient(_) => {
                 "Use the version of agenticforge that wrote `.agenticforge/installed`, or a newer one."
+            }
+            Self::Merge { .. } => {
+                "Nothing was written. Fix the rule's Project details, or leave its entry's number \
+                 out, then run the command again."
+            }
+            Self::Drops(_) => {
+                "Nothing was written. Copy the values the plan lists if you need them, then pass \
+                 `--force` to drop them."
             }
             Self::NeedsYes => "Pass `--yes` to apply the plan without asking.",
             Self::Declined => "Run the command again to make another plan.",
@@ -526,6 +576,12 @@ impl fmt::Display for Error {
             ),
             Self::Clients(error) => error.fmt(f),
             Self::Path(_) => f.write_str("couldn't make one of Agenticforge's own paths"),
+            Self::Merge { path, .. } => write!(f, "couldn't update \"{path}\""),
+            Self::Drops(path) => write!(
+                f,
+                "updating \"{path}\" drops values the project filled in, which the new rule has no \
+                 name for"
+            ),
             Self::NeedsYes => f.write_str(
                 "nothing was written, because no one can be asked: standard input or standard \
                  output isn't a terminal",
@@ -545,6 +601,7 @@ impl std::error::Error for Error {
             | Self::Record(_)
             | Self::RecordedEntry { .. }
             | Self::RecordedClient(_)
+            | Self::Drops(_)
             | Self::NeedsYes
             | Self::Declined => None,
             Self::Input(error) | Self::Output(error) | Self::Prompt(error) => Some(error),
@@ -553,6 +610,7 @@ impl std::error::Error for Error {
             Self::Apply(error) => Some(error),
             Self::Clients(error) => error.source(),
             Self::Path(error) => Some(error),
+            Self::Merge { error, .. } => Some(error),
         }
     }
 }
@@ -570,6 +628,7 @@ Commands:
   agenticforge list [--kind rule|skill]                              Print every rule and skill with its number
   agenticforge show <number>                                         Print the text of the entry with <number>
   agenticforge add <numbers> [--client <name>]... [--yes] [--force]  Copy the entries with <numbers> into the project in this folder
+  agenticforge update [<numbers>] [--yes] [--force]                  Update the installed entries, or those with <numbers>, keeping their Project details
   agenticforge mcp <name>                                            Run the MCP server <name> on standard input and output
 
 Flags:
@@ -800,11 +859,11 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     #[test]
     fn an_unknown_command_exits_with_2_and_names_the_command() {
         assert_eq!(
-            run_on(&["update"]),
+            run_on(&["remove"]),
             (
                 Exit::Usage,
                 String::new(),
-                format!("error: unknown command \"update\"\n{USAGE_ADVICE}")
+                format!("error: unknown command \"remove\"\n{USAGE_ADVICE}")
             )
         );
     }
@@ -1090,7 +1149,7 @@ Skills:
     /// No path of Agenticforge's own is refused, so this builds the error from a path that is.
     #[test]
     fn a_path_of_its_own_that_is_refused_exits_with_1_and_asks_for_a_bug_report() {
-        let error = Error::Path(install::RelPath::fixed("rules.").unwrap_err());
+        let error = Error::Path(RelPath::fixed("rules.").unwrap_err());
         assert_eq!(
             report(&error),
             (

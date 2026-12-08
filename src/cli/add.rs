@@ -14,40 +14,28 @@
 // limitations under the License.
 
 //! `agenticforge add`, which also runs for the numbers typed at the prompt: it plans the entries
-//! against the record of installed entries, prints the plan, asks, and writes.
+//! against the record of installed entries, then prints the plan, asks, and writes, as
+//! [`Planned::apply`] does for every command that changes a project.
 //!
 //! `add` never changes a file that the record lists, so a rule whose **Project details** the user
 //! filled in stays as it is; bringing installed entries to a newer Doctrina commit is
-//! `agenticforge update`'s job, in task M3.2. It creates the files the record doesn't list: the
-//! new entries' files, and the bridges that a client found since then needs for the entries
-//! already installed. The `AGENTS.md` block lists every installed entry, and the record is written
-//! last, after the files it lists.
+//! `agenticforge update`'s job. It creates the files the record doesn't list: the new entries'
+//! files, and the bridges that a client found since then needs for the entries already installed.
+//! The `AGENTS.md` block lists every installed entry, and the record is written last, after the
+//! files it lists.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::io::{BufRead, Write};
 
 use super::args::Add;
-use super::{Context, Error, Interaction, Output, read_line};
+use super::planned::{Conflict, Planned, Recorded, written};
+use super::{Context, Error, Output};
 use crate::catalog::{self, Entry};
 use crate::clients::{self, Client};
-use crate::install::{Change, Expected, Installed, Plan, Project, RECORD, Record, RelPath, fnv1a};
-
-/// The question asked before a plan is applied.
-const APPLY: &str = "Apply this plan? [y/N] ";
-
-/// The question asked before a plan that replaces files Agenticforge didn't write is applied.
-const APPLY_AND_REPLACE: &str =
-    "Apply this plan, replacing the files Agenticforge didn't write? [y/N] ";
-
-/// What `add` prints once the plan is applied.
-const DONE: &str = "Done.\n";
+use crate::install::{Change, Installed, Plan, Project};
 
 /// What `add` prints when every entry named is installed and nothing would change.
 const NOTHING: &str = "Nothing to add: every entry named is already installed.\n";
-
-/// The width of the widest action a plan line names, `update block`.
-const ACTION_WIDTH: usize = 12;
 
 /// Adds the entries `add` names to the project in `context`, writing what it prints to `output`.
 ///
@@ -55,7 +43,7 @@ const ACTION_WIDTH: usize = 12;
 /// writes anything, checks the plan against the project, then asks, unless `--yes` was given.
 pub(super) fn add<I: BufRead, O: Write, E: Write>(
     add: &Add,
-    mut context: Context<I>,
+    context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Result<(), Error> {
     let requested = add
@@ -64,116 +52,10 @@ pub(super) fn add<I: BufRead, O: Write, E: Write>(
         .map(|&number| catalog::find(number))
         .collect::<Result<Vec<_>, _>>()
         .map_err(Error::Catalog)?;
-    let project = &context.project;
-    let Some(planned) = plan(project, &requested, &add.clients)? else {
+    let Some(planned) = plan(&context.project, &requested, &add.clients)? else {
         return output.result(NOTHING).map_err(Error::Output);
     };
-    output.result(&planned.to_string()).map_err(Error::Output)?;
-    // Refuse a plan that can't be applied before asking about it.
-    let agreed = planned.agreed();
-    project.check(&agreed).map_err(Error::Project)?;
-    let replace = if add.yes {
-        add.force
-    } else {
-        if context.interaction == Interaction::Script {
-            return Err(Error::NeedsYes);
-        }
-        let question = if planned.conflicts.is_empty() || add.force {
-            APPLY
-        } else {
-            APPLY_AND_REPLACE
-        };
-        output.result(question).map_err(Error::Output)?;
-        let answer = read_line(&mut context.input)?;
-        if !answer.as_deref().is_some_and(is_yes) {
-            return Err(Error::Declined);
-        }
-        true
-    };
-    let plan = if replace { agreed } else { planned.plan };
-    // Without consent to replace them, a file Agenticforge didn't write refuses the plan here.
-    project.check(&plan).map_err(Error::Project)?;
-    project.apply(&plan).map_err(Error::Apply)?;
-    output.result(DONE).map_err(Error::Output)
-}
-
-/// Whether `answer` agrees: `y` or `yes`, in any case, with spaces around it or not.
-fn is_yes(answer: &str) -> bool {
-    let answer = answer.trim();
-    answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes")
-}
-
-/// What `add` will do, as it prints it before asking.
-#[derive(Debug)]
-struct Planned {
-    /// The clients the project uses: those it has markers for, those the record lists, and those
-    /// named with `--client`.
-    clients: BTreeSet<Client>,
-    /// The entries named that were installed already, which keep their files.
-    installed: Vec<&'static Entry>,
-    /// The changes, with a [`Change::CreateFile`] for each file that exists but that
-    /// Agenticforge didn't write.
-    plan: Plan,
-    /// The files that exist but that Agenticforge didn't write, which it replaces only with
-    /// the user's consent.
-    conflicts: BTreeSet<RelPath>,
-}
-
-impl Planned {
-    /// The plan, with each file Agenticforge didn't write replaced instead of created.
-    fn agreed(&self) -> Plan {
-        let changes = self.plan.changes.iter().map(|change| match change {
-            Change::CreateFile { path, content } if self.conflicts.contains(path) => {
-                Change::ReplaceFile {
-                    path: path.clone(),
-                    content: content.clone(),
-                    expected: Expected::Anything,
-                }
-            }
-            other => other.clone(),
-        });
-        Plan {
-            changes: changes.collect(),
-        }
-    }
-}
-
-impl fmt::Display for Planned {
-    /// Writes the clients, the entries named that were installed already, and each change: what
-    /// happens, and to which path. A file Agenticforge didn't write is marked.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let clients: Vec<&str> = self.clients.iter().map(|client| client.name()).collect();
-        if clients.is_empty() {
-            f.write_str("Clients: none\n")?;
-        } else {
-            writeln!(f, "Clients: {}", clients.join(", "))?;
-        }
-        if !self.installed.is_empty() {
-            let names: Vec<&str> = self.installed.iter().map(|entry| entry.name).collect();
-            writeln!(
-                f,
-                "Already installed, left as they are: {}",
-                names.join(", ")
-            )?;
-        }
-        f.write_str("Plan:\n")?;
-        for change in &self.plan.changes {
-            let path = change.path();
-            let conflict = self.conflicts.contains(path);
-            let action = match change {
-                Change::CreateFile { .. } if conflict => "replace",
-                Change::CreateFile { .. } => "create",
-                Change::ReplaceFile { .. } => "replace",
-                Change::UpdateBlock { .. } => "update block",
-            };
-            write!(f, "  {action:ACTION_WIDTH$}  {path}")?;
-            if conflict {
-                f.write_str("  (Agenticforge didn't write it)")?;
-            }
-            f.write_str("\n")?;
-        }
-        Ok(())
-    }
+    planned.apply(add.yes, add.force, context, output)
 }
 
 /// Plans adding `requested` to `project`, with the clients `named` added to those it uses.
@@ -184,44 +66,32 @@ fn plan(
     requested: &[&'static Entry],
     named: &BTreeSet<Client>,
 ) -> Result<Option<Planned>, Error> {
-    let record_path = RelPath::fixed(RECORD).map_err(Error::Path)?;
-    let text = project.read(&record_path).map_err(Error::Project)?;
-    let record = match &text {
-        Some(text) => Record::parse(text).map_err(Error::Record)?,
-        None => Record::default(),
-    };
-    let mut entries = recorded_entries(&record)?;
-    let mut clients = recorded_clients(&record)?;
-    clients.extend(clients::detect(project).map_err(Error::Clients)?);
+    let recorded = Recorded::read(project)?;
+    let mut entries = recorded.entries.clone();
+    let mut clients = recorded.clients.clone();
     clients.extend(named);
 
     let mut installed = Vec::new();
     for entry in requested {
         if entries.insert(entry.number, entry).is_some() {
-            installed.push(*entry);
+            installed.push(entry.name);
         }
     }
-    let mut next = Record {
-        clients: clients
-            .iter()
-            .map(|client| client.name().to_owned())
-            .collect(),
-        entries: record.entries.clone(),
-    };
+    let mut next = recorded.next(&clients);
     let mut changes = Vec::new();
     for entry in entries.values() {
-        let recorded = record.entries.get(&entry.number);
+        let previous = recorded.record.entries.get(&entry.number);
         // An entry from another Doctrina commit keeps its files as they are, so that its copies
-        // stay alike; `update` brings it, and any bridge it lacks, to this commit (M3.2).
-        if recorded.is_some_and(|recorded| recorded.commit != catalog::DOCTRINA_COMMIT) {
+        // stay alike; `update` brings it, and any bridge it lacks, to this commit.
+        if previous.is_some_and(|previous| previous.commit != catalog::DOCTRINA_COMMIT) {
             continue;
         }
-        let mut files = recorded.map_or_else(BTreeMap::new, |recorded| recorded.files.clone());
+        let mut files = previous.map_or_else(BTreeMap::new, |previous| previous.files.clone());
         for (path, text) in clients::files(entry, &clients).map_err(Error::Clients)? {
             if files.contains_key(path.as_str()) {
                 continue;
             }
-            files.insert(path.as_str().to_owned(), fnv1a(text.as_bytes()));
+            files.insert(path.as_str().to_owned(), written(entry, &path, text)?);
             changes.push(Change::CreateFile {
                 path,
                 content: text.to_owned(),
@@ -237,75 +107,40 @@ fn plan(
             },
         );
     }
-    if changes.is_empty() && next == record {
+    if changes.is_empty() && next == recorded.record {
         return Ok(None);
     }
 
-    let mut conflicts = BTreeSet::new();
+    let mut conflicts = BTreeMap::new();
     for change in &changes {
         let path = change.path();
         if project.contains(path).map_err(Error::Project)? {
-            conflicts.insert(path.clone());
+            conflicts.insert(path.clone(), Conflict::NotWritten);
         }
     }
-    let all: Vec<&Entry> = entries.values().copied().collect();
-    changes.push(clients::block_update(&all).map_err(Error::Clients)?);
-    let content = next.to_string();
-    changes.push(match text {
-        None => Change::CreateFile {
-            path: record_path,
-            content,
-        },
-        Some(text) => Change::ReplaceFile {
-            path: record_path,
-            content,
-            expected: Expected::Hash(fnv1a(text.as_bytes())),
-        },
-    });
+    changes.extend(recorded.closing(&entries, &next)?);
     Ok(Some(Planned {
         clients,
-        installed,
+        note: (!installed.is_empty()).then(|| {
+            format!(
+                "Already installed, left as they are: {}",
+                installed.join(", ")
+            )
+        }),
         plan: Plan { changes },
         conflicts,
+        merged: BTreeSet::new(),
+        dropped: Vec::new(),
     }))
-}
-
-/// The catalog's entry for each entry the record lists, by number.
-fn recorded_entries(record: &Record) -> Result<BTreeMap<u32, &'static Entry>, Error> {
-    let mut entries = BTreeMap::new();
-    for (&number, recorded) in &record.entries {
-        let entry = catalog::find(number)
-            .ok()
-            .filter(|entry| entry.kind.name() == recorded.kind && entry.name == recorded.name)
-            .ok_or_else(|| Error::RecordedEntry {
-                number,
-                kind: recorded.kind.clone(),
-                name: recorded.name.clone(),
-            })?;
-        entries.insert(number, entry);
-    }
-    Ok(entries)
-}
-
-/// The clients the record lists.
-fn recorded_clients(record: &Record) -> Result<BTreeSet<Client>, Error> {
-    record
-        .clients
-        .iter()
-        .map(|name| {
-            Client::ALL
-                .into_iter()
-                .find(|client| client.name() == name)
-                .ok_or_else(|| Error::RecordedClient(name.clone()))
-        })
-        .collect()
 }
 
 #[cfg(test)]
 mod tests {
 
-    use super::super::{Exit, run};
+    use super::super::{Exit, Interaction, run};
     use super::*;
+    use crate::catalog::Kind;
+    use crate::install::{fnv1a, general_hash};
     use crate::temp_project::TempProject;
 
     /// The rule `rust`, the rule `writing`, and the skill `next-task`, which each have one file.
@@ -358,9 +193,15 @@ mod tests {
         entry(number).files[0].text
     }
 
-    /// The line of the record for the file at `path` with the text of entry `number`.
+    /// The line of the record for the file at `path` with the text of entry `number`: its hash,
+    /// then, for a rule, the hash of its general text.
     fn file_line(path: &str, number: u32) -> String {
-        format!("  {path} {:016x}\n", fnv1a(text(number).as_bytes()))
+        let text = text(number);
+        let general = match entry(number).kind {
+            Kind::Rule => format!(" {:016x}", general_hash(text).unwrap()),
+            Kind::Skill => String::new(),
+        };
+        format!("  {path} {:016x}{general}\n", fnv1a(text.as_bytes()))
     }
 
     /// The record's first line.
@@ -879,15 +720,5 @@ mod tests {
              The files the plan lists before that one may be written already, and the record of \
              installed entries isn't.\n"
         );
-    }
-
-    #[test]
-    fn is_yes_accepts_y_and_yes_in_any_case() {
-        for answer in ["y", "Y", "yes", "Yes", " yes\t"] {
-            assert!(is_yes(answer), "{answer:?}");
-        }
-        for answer in ["", "n", "no", "yess", "y es", "oui"] {
-            assert!(!is_yes(answer), "{answer:?}");
-        }
     }
 }

@@ -5,8 +5,8 @@ codes. It is the public face of everything else, and the only part that prints t
 It has no full-screen interface and no colors ([ADR-0013](../adr/0013-no-unsafe-code.md)), and its
 argument parser is written here ([ADR-0002](../adr/0002-no-third-party-code.md)). Task M2.3 built
 the parser, the output, `--help`, `--version`, and the first exit codes in `src/cli/`; task M4.2
-added `mcp`, task M2.4 `list` and `show`, and task M2.7 `add`, the number syntax, and the prompt;
-tasks M3.2 and M3.3 add `update` and `remove`.
+added `mcp`, task M2.4 `list` and `show`, task M2.7 `add`, the number syntax, and the prompt, and
+task M3.2 `update`; task M3.3 adds `remove`.
 [`docs/cli.md`](../cli.md) is the user reference.
 
 ## Why line prompts and a small parser
@@ -149,6 +149,41 @@ M2.7 added `agenticforge add` and the prompt, the first commands that read or wr
 - **Nothing to add.** When no file is missing and the record wouldn't change, `add` prints
   `Nothing to add: every entry named is already installed.` and exits with code 0 without asking.
 
+M3.2 added `agenticforge update`, and moved what `add` and `update` share into
+`src/cli/planned.rs`: `Recorded`, which reads the record, its entries, and its clients, and plans
+the closing changes, the block and the record; `written`, a file's line in the record; and
+`Planned`, a plan with what needs the user's consent, which prints it, asks, and applies it.
+
+- **The arguments of `update`.** Its flags, `--yes` and `--force`, may come anywhere after
+  `update`, and every other argument is read as numbers. Without numbers, it updates every
+  installed entry. An argument with only separators in it, such as `""`, is a usage error, so a
+  script that builds an empty list doesn't update everything by mistake.
+- **What `update` does,** in `update` in `src/cli/update.rs`: it looks up every number, so an
+  unknown or retired one exits with code 2 before the project is read; reads the record; and plans
+  each installed entry named, or each one, as "Updating a rule" in [`install.md`](install.md)
+  describes. An entry named that isn't installed is listed in a note, `Not installed, left out:`,
+  and skipped. An entry at this binary's commit gets only the files its layout lists and the
+  record lacks, as with `add`. When the plan has no changes, `update` prints the note, if any, and
+  `Nothing to update: the installed entries are up to date.`, and exits with code 0. Otherwise
+  `Planned::apply` goes on as for `add`.
+- **What needs consent.** Three things: a file Agenticforge didn't write where the plan creates
+  one, as for `add`; a file the user changed since Agenticforge wrote it; and a value the new rule
+  has no name for, which the merge would drop. `--force`, or `y` to the question, agrees to all
+  three. With `--yes` alone, a file the user changed refuses the plan with
+  `install::Error::Changed`, the first in the order of the plan, and a dropped value with
+  `Error::Drops`, both with exit code 3.
+- **The questions.** `Apply this plan, replacing the files marked? [y/N] ` when a file the user
+  changed is marked, `Apply this plan, dropping the values listed? [y/N] ` when values are dropped,
+  and `Apply this plan, replacing the files marked and dropping the values listed? [y/N] ` for
+  both. With only files Agenticforge didn't write, it is the question `add` asks, and with
+  `--force` it is `Apply this plan? [y/N] `.
+- **A rule that can't be merged.** When an installed rule's **Project details** can't be read,
+  `update` refuses the whole plan with `Error::Merge` and exit code 3, and asks the user to fix the
+  section or leave the entry's number out. When the new text can't be read, the catalog is wrong:
+  exit code 1, with the advice to report a bug. A rule's file that is too large to read or isn't
+  UTF-8 refuses the plan with exit code 3 too, since it can't be merged; a skill's file like that
+  is a file the user changed.
+
 ## Numbers
 
 `<numbers>` is one or more numbers or ranges, separated by spaces or commas: `3 7 12-14` or
@@ -197,14 +232,21 @@ Built in M2.7 as `prompt` in `src/cli/mod.rs`, which settled these details:
 
 - Results go to standard output, as plain text. Errors go to standard error, starting with
   `error: ` and ending with what the user can do.
-- The plan lists each path with what will happen to it: `create`, `replace`, `update block`, or
-  `add entry`, and for each MCP server the exact command a client will run, as MCP's security
-  guidance asks of installers. Built in M2.7 for the first three: the plan opens with
-  `Clients: ` and the clients' names, or `none`; then, when any entry named is installed,
-  `Already installed, left as they are: ` and their names; then `Plan:`, and one line for each
-  change, in the order it is applied: two spaces, the action padded to 12 characters, two spaces,
-  and the path, with `  (Agenticforge didn't write it)` after a conflict. `add entry` comes with
-  MCP servers in M4.6.
+- The plan lists each path with what will happen to it: `create`, `replace`, `merge`,
+  `update block`, or `add entry`, and for each MCP server the exact command a client will run, as
+  MCP's security guidance asks of installers. Built in M2.7 for `create`, `replace`, and
+  `update block`: the plan opens with `Clients: ` and the clients' names, or `none`; then, when
+  any entry named is installed, `Already installed, left as they are: ` and their names; then
+  `Plan:`, and one line for each change, in the order it is applied: two spaces, the action padded
+  to 12 characters, two spaces, and the path, with `  (Agenticforge didn't write it)` after a
+  conflict. M3.2 added `merge`, a rule's new text with the project's values in it; the mark
+  `  (changed since Agenticforge wrote it)`; the note `Not installed, left out: ` in place of
+  `add`'s; and, after the changes, for each rule that drops values,
+  `Values dropped from <path>, which the new rule has no name for:` and each value as its bullet,
+  `- **Name:**` and the text, with each line indented by two spaces. A value comes from the
+  project, so each character that Rust's `{:?}` escapes, other than a line break, a tab, a quote,
+  or a backslash, is escaped as `{:?}` escapes it, and a value can't move the cursor or recolor
+  the terminal. `add entry` comes with MCP servers in M4.6.
 - Library code never prints; the CLI writes through one output type, so tests can capture it.
   Built in M2.3: `Output` in `src/cli/output.rs` holds the writers for standard output and
   standard error, which `main` takes from the process and tests replace with byte vectors. It
@@ -216,14 +258,15 @@ Built in M2.7 as `prompt` in `src/cli/mod.rs`, which settled these details:
 ## Exit codes
 
 Task M2.3 fixed these numbers, in the `Exit` enum in `src/cli/exit.rs`, with 0, 1, and 2. Task
-M2.7 added 3, `Refused`, and 4, `Declined`, with `add`, and `docs/cli.md` lists all five.
+M2.7 added 3, `Refused`, and 4, `Declined`, with `add`, and `docs/cli.md` lists all five. Task
+M3.2 gave `update` the same codes and added reasons to 1 and 3.
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Success, including a prompt the user left empty |
-| 1 | The operation failed while running, for example a file couldn't be written, or `agenticforge mcp` couldn't read standard input |
+| 1 | The operation failed while running, for example a file couldn't be written, `agenticforge mcp` couldn't read standard input, or a rule in the catalog can't be merged, which is a bug |
 | 2 | The command line or the typed numbers were invalid, including an unknown kind, a number that no entry has or that is retired, and an unknown MCP server |
-| 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, or a file Agenticforge didn't write |
+| 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, a file Agenticforge didn't write, or, for `update`, a file the user changed, a value the plan drops, or a rule whose **Project details** can't be read |
 | 4 | The user declined the plan, or input wasn't a terminal and `--yes` was missing |
 
 ## Invariants
@@ -244,5 +287,6 @@ M2.7 added 3, `Refused`, and 4, `Declined`, with `add`, and `docs/cli.md` lists 
 | `list` and `show` | unit tests in `src/cli/args.rs` for `--kind` and the number of `show`, each with every error, and in `src/cli/mod.rs` for the layout of `list` with fixture entries, the shortening of a summary, every entry of the catalog within 100 characters, the text `show` prints for a rule and a skill, and each error with its exit code; end-to-end tests in `tests/cli.rs` of `list`, `list --kind`, `show`, and their errors (M2.4) |
 | number parsing | unit tests in `src/cli/numbers.rs` for every form, every error, and the 1,000-number limit, and in `src/cli/args.rs` for the arguments of `add`, each with every error (M2.7) |
 | `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7) |
+| `update` | unit tests in `src/cli/args.rs` for the arguments of `update`, each with every error; in `src/cli/planned.rs` for the plan's actions, marks, and dropped values, the escaping of a value, the plan applied with and without consent, each question, the hashes the record keeps of a rule and a skill, and a new rule whose **Project details** can't be read, with exit code 1; in `src/cli/update.rs` on temporary projects: an older rule updated with its values kept, a rule edited outside its values, a rule recorded without its general hash, Windows line endings, a dropped value with and without consent, a rule whose **Project details** can't be read and one too large to read, a skill replaced, changed, and not text, a file that already holds the new text, the bridges an older entry lacks, a file Agenticforge didn't write, entries named and not installed, nothing to update, and an unknown number; end-to-end tests in `tests/cli.rs` whose names start with `update_`: the older `rust` rule as Doctrina first added it, with its 14 values filled in, updated with each value kept and the new text around them, a changed skill refused with exit code 3 and replaced with `--force`, exit code 4 without `--yes`, nothing to update after `add`, and the plan and the error in `docs/cli.md` checked against the binary (M3.2) |
 | 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2) |
 | 5 | the MCP conversation tests in `tests/mcp.rs`, through the library, and `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs`, through the built binary (M4.2) |

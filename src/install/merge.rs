@@ -13,7 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! [`merge_rule`], which carries the values a project filled in to a rule's new text.
+//! [`merge_rule`], which carries the values a project filled in to a rule's new text, and
+//! [`general_hash`], which tells an edit to a rule's general text from those values.
 //!
 //! When Doctrina changes a rule, an update replaces the rule's general text and keeps the values
 //! the project filled in under **Project details** (ADR-0006, Doctrina is embedded from a pinned
@@ -23,6 +24,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use super::hash::Fnv1a;
 use crate::formats::markdown;
 
 /// What a value starts with, after any whitespace, until a project fills it in.
@@ -172,6 +174,46 @@ pub fn merge_rule(installed: &str, new: &str) -> Result<Merged, MergeError> {
     Ok(Merged { text, dropped })
 }
 
+/// Returns the hash of a rule's general text: the rule with the text of each **Project details**
+/// value left out, and with each `\r\n` read as `\n`.
+///
+/// The record of installed entries keeps it for each rule's file, beside the hash of the whole
+/// file, so that an update can tell an edit to the general text, which it shows as a conflict,
+/// from the values a project filled in, which [`merge_rule`] keeps. Each value's `- **Name:**`
+/// stays in the general text, so a renamed value changes the hash. The hash is the 64-bit FNV-1a
+/// of the text, as [`fnv1a`](super::fnv1a) computes it.
+///
+/// # Errors
+///
+/// Returns the error from [`markdown::project_details`] when the rule's **Project details** can't
+/// be read, such as [`markdown::Error::NoSection`] for a rule without the section.
+///
+/// # Examples
+///
+/// ```
+/// use agenticforge::install::general_hash;
+///
+/// # fn main() -> Result<(), agenticforge::formats::markdown::Error> {
+/// let rule = "# Rule\n\n## Project details\n\n- **Crates:** [FILL IN: the crates]\n";
+/// let filled_in = "# Rule\n\n## Project details\n\n- **Crates:** one, `agenticforge`\n";
+/// let edited = "# My rule\n\n## Project details\n\n- **Crates:** [FILL IN: the crates]\n";
+/// assert_eq!(general_hash(rule)?, general_hash(filled_in)?);
+/// assert_eq!(general_hash(rule)?, general_hash(&rule.replace('\n', "\r\n"))?);
+/// assert_ne!(general_hash(rule)?, general_hash(edited)?);
+/// # Ok(())
+/// # }
+/// ```
+pub fn general_hash(rule: &str) -> Result<u64, markdown::Error> {
+    let rule = rule.replace("\r\n", "\n");
+    let details = markdown::project_details(&rule)?;
+    let mut hasher = Fnv1a::new();
+    for value in details.values() {
+        hasher.update(value.before().as_bytes());
+    }
+    hasher.update(details.rest().as_bytes());
+    Ok(hasher.finish())
+}
+
 /// Whether a value's text holds something a project wrote, rather than its placeholder.
 fn is_filled_in(text: &str) -> bool {
     !text.trim_start().starts_with(PLACEHOLDER)
@@ -183,6 +225,7 @@ mod tests {
     use std::fmt::Write as _;
 
     use super::*;
+    use crate::install::fnv1a;
     use crate::test_rng::TestRng;
 
     /// The general text around the section in the small fixtures.
@@ -439,6 +482,51 @@ mod tests {
         }
     }
 
+    #[test]
+    fn general_hash_is_the_hash_of_the_rule_without_its_values() {
+        let filled = rule(
+            "Intro.",
+            &[("Crates", " one,\n  and two"), ("Toolchain", " Rust")],
+        );
+        let without = rule("Intro.", &[("Crates", ""), ("Toolchain", "")]);
+        assert_eq!(general_hash(&filled), Ok(fnv1a(without.as_bytes())));
+    }
+
+    #[test]
+    fn general_hash_reads_windows_line_endings_as_the_catalog_s() {
+        let text = rule("Intro.", &[("Crates", " one\n  two")]);
+        assert_eq!(
+            general_hash(&text.replace('\n', "\r\n")),
+            general_hash(&text)
+        );
+    }
+
+    #[test]
+    fn general_hash_changes_with_the_general_text_the_intro_or_a_name() {
+        let text = rule("Intro.", &[("Crates", " one")]);
+        let edits = [
+            text.replace("General text.", "General text, edited."),
+            text.replace("More general text.", "More."),
+            text.replace("Intro.", "Intro, edited."),
+            text.replace("**Crates:**", "**Crate:**"),
+        ];
+        for edited in edits {
+            assert_ne!(general_hash(&edited), general_hash(&text), "{edited}");
+        }
+    }
+
+    #[test]
+    fn general_hash_refuses_a_rule_whose_section_can_not_be_read() {
+        assert_eq!(
+            general_hash("# Rule\n\nNo section.\n"),
+            Err(markdown::Error::NoSection)
+        );
+        assert_eq!(
+            general_hash("## Project details\n\n- not a value\n"),
+            Err(markdown::Error::NotAValue { line: 3 })
+        );
+    }
+
     /// Names, values, and text that the property test puts together.
     const NAMES: &[&str] = &[
         "Crates",
@@ -553,6 +641,12 @@ mod tests {
             assert_eq!(merged.dropped, expected_dropped, "seed {seed}");
             let again = merge_rule(&merged.text, &new).unwrap();
             assert_eq!(again.text, merged.text, "seed {seed}");
+            // The merge takes all of its general text from the new rule.
+            assert_eq!(
+                general_hash(&merged.text),
+                general_hash(&new),
+                "seed {seed}"
+            );
         }
     }
 }

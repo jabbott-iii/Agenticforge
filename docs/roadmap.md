@@ -1,8 +1,8 @@
 # Roadmap
 
 **Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
-exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1, M4.1, and M4.2 are
-ticked:
+exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1, M3.2, M4.1, and
+M4.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -29,7 +29,9 @@ in a project and record them in `.agenticforge/installed`, with the end-to-end t
 Linux, macOS, and Windows, `cargo xtask bench` times `agenticforge list`, whose median over 50
 runs was 0.908 to 1.476 ms on the maintainer's machine, against a budget of 20 ms, and the library
 merges a rule's new text with the **Project details** values a project filled in, keeping each
-value whose name the new rule still has and listing the others. (2026-12-07)
+value whose name the new rule still has and listing the others, and `agenticforge update` brings
+the installed rules and skills to the binary's Doctrina commit with those values kept, asking
+before it replaces a file the user changed. (2026-12-07)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -826,7 +828,7 @@ and `agenticforge update` brings it into their projects without losing the value
     planned results.
   - Verify: `cargo test --workspace --locked merge` (expect pass)
 
-- [ ] **M3.2 — cli: `update`**
+- [x] **M3.2 — cli: `update`**
   - Note (from M2.7): each entry in `.agenticforge/installed` has its own Doctrina commit, and
     `add` leaves an entry from another commit as it is, without the bridges of a client found
     since, so its files stay alike; `update` brings such an entry to the binary's commit and adds
@@ -841,6 +843,44 @@ and `agenticforge update` brings it into their projects without losing the value
     all general text from the new rule, so a user's edit outside **Project details** is lost
     without a word; decide whether `update` shows it, which the record's hash can tell. A
     `MergeError` leaves the rule as it is; give it an exit code in `docs/cli.md`.
+  - Note: on 2026-12-07 the maintainer chose three things for `update`. A file counts as
+    unchanged when its hash matches the record's, either as it is or with each `\r\n` read as
+    `\n`. The record also keeps, for a rule's file, a hash of the rule without its **Project
+    details** values, which `add` writes too, so `update` treats a rule edited outside its values
+    as a conflict, as it does an edited skill. An installed rule whose **Project details** can't
+    be read refuses the whole update with exit code 3, and a new text that can't be read is a bug,
+    with exit code 1.
+  - Note: done on 2026-12-07. `agenticforge update [<numbers>] [--yes] [--force]` is
+    `src/cli/update.rs`, and what it shares with `add`, reading the record and printing, asking
+    about, and applying a plan, moved to `src/cli/planned.rs`. A rule's line in the record has a
+    second hash, `install::general_hash` of what Agenticforge wrote (`Written` in
+    `src/install/record.rs`), which `add` writes too. No release had the old format, and a record
+    without the second hash still reads.
+  - Note: choices the spec left open, recorded in `docs/subsystems/cli.md`, `install.md`, and
+    `docs/cli.md`: a dropped value needs the same consent as a changed file; a number named that
+    isn't installed is listed under `Not installed, left out:` and skipped; an argument with only
+    separators is a usage error, so an empty list can't update everything; a recorded file that is
+    missing is created again; an entry at this commit gets only the files it lacks, as with `add`;
+    a rule recorded without its second hash counts as edited unless its whole hash matches; a
+    rule's file that is too large or isn't UTF-8 refuses the update with exit code 3, and a skill's
+    counts as changed; and a dropped value is printed with its control characters escaped.
+  - Note: tests changed with the behavior. `rejects_a_planned_command_as_unknown` in
+    `src/cli/args.rs` and `an_unknown_command_exits_with_2_and_names_the_command` in
+    `src/cli/mod.rs` name `remove` instead of `update`, which now exists, and the help tests
+    expect the `update` line. `is_yes_accepts_y_and_yes_in_any_case` moved from `add.rs` to
+    `planned.rs` unchanged. The record's second hash changed `file_line` in `add.rs`'s tests, the
+    unit tests in `record.rs`, and, in `tests/cli.rs`, `normalized_record` and
+    `assert_record_hashes`, which now compares every word of a file's line. The snapshot
+    `tests/snapshots/add-claude-code-record.txt` gained a second `<hash>` on the line of
+    `.claude/rules/rust.md`, its only change, read before it was replaced.
+  - Note: on 2026-12-07 with Rust 1.100.0 on Linux, `cargo test --workspace --locked --test cli
+    update` passed (6 tests), and so did the workspace's 878 tests and the other checks in
+    "Everyday commands", the MSRV check with Rust 1.100 included. The end-to-end tests update
+    `rust` as Doctrina first added it (`tests/fixtures/rules/rust.md`), with its 14 values filled
+    in, and check that the plan and the error in `docs/cli.md` are what the binary prints.
+    Coverage went from lines 99.03%, branches 88.77%, regions 98.45%, and functions 98.64% to
+    99.08%, 88.85%, 98.49%, and 98.70%. The new lines no test runs are a `continue` in `update`
+    that no record can reach and the error side of a `writeln!` to a formatter.
   - Depends: M3.1
   - Do: build `update` as `docs/subsystems/cli.md` describes.
   - Accept: in a project with an older rule whose **Project details** are filled in, `update`
@@ -854,6 +894,12 @@ and `agenticforge update` brings it into their projects without losing the value
     `Error::RecordedEntry` and exit code 3, because it resolves every recorded entry against the
     catalog to list it in the `AGENTS.md` block; `remove` needs a way to remove such an entry from
     the record, whose files it knows from the record alone.
+  - Note (from M3.2): `src/cli/planned.rs` holds what `add` and `update` share: `Recorded`, which
+    reads the record and plans the block and the record, and `Planned`, which prints a plan,
+    marks each file that needs consent, asks, and applies it. `update` keeps a file that an
+    entry's new version no longer lists in the record and on disk, since there is no
+    `RemoveFile` yet; no entry has such a file today, as every skill has one file. With
+    `RemoveFile`, `update` could remove it too, asking first when the user changed it.
   - Depends: M2.7
   - Do: build `remove` as `docs/subsystems/cli.md` describes.
   - Accept: `remove` deletes only the files the record lists for those entries, refuses a file the

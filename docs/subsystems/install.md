@@ -6,8 +6,9 @@ recording what it installed, and merging updated rules with the values a user fi
 project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-root.md)), and
 this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
 writer in `src/install/`, task M2.6 the managed block and the look for a client's markers, task
-M2.7 the record of installed entries, and task M3.1 the merge of a rule's **Project details**;
-task M3.3 adds the removal of files.
+M2.7 the record of installed entries, task M3.1 the merge of a rule's **Project details**, and
+task M3.2 the hash of a rule's general text, which `update` uses; task M3.3 adds the removal of
+files.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -81,9 +82,12 @@ Right before applying a plan, for every change, from the root down:
 Built in M2.5 in `src/install/check.rs`, for step 1. M2.7 built step 2 in `add`, which plans a
 `CreateFile` for each file the record doesn't list and a `ReplaceFile` with `Expected::Anything`
 for a conflict only once the user agreed; the checks refuse a `CreateFile` whose file exists.
-M3.1 built the merge that step 3 uses, and step 3 comes with `update` in M3.2, which plans
+M3.1 built the merge that step 3 uses, and M3.2 built step 3 in `update`, which plans
 `ReplaceFile` with `Expected::Hash` for a file the record lists; `add` plans none, since it never
-changes such a file. The checks, each of which
+changes such a file. A rule counts as edited only when its general text changed, as "Updating a
+rule" describes, and an edited rule is a conflict too, the maintainer's choice on 2026-12-07: the
+merge keeps its **Project details** values, but the new text replaces the rest of the user's
+edit. The checks, each of which
 refuses the whole plan with its own `Error` variant:
 
 1. No two changes write the same path, or a file where another needs a folder, compared without
@@ -187,7 +191,7 @@ last, after the files it lists, so the record never lists a file that wasn't wri
 # The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
 clients claude-code
 19 rule rust 1f21b083548f1e26b11ade42908654e72549abd6
-  .claude/rules/rust.md 040715ddfd0ab622
+  .claude/rules/rust.md 040715ddfd0ab622 4b2c96bf75d9b248
 33 skill next-task 1f21b083548f1e26b11ade42908654e72549abd6
   .agents/skills/next-task/SKILL.md 86dbedb5bd66f3ee
   .claude/skills/next-task/SKILL.md 86dbedb5bd66f3ee
@@ -198,6 +202,13 @@ clients claude-code
   the Doctrina commit it came from, followed by its files, each indented by two spaces, in the
   order of their paths, with the hash of the bytes Agenticforge wrote as 16 lowercase
   hexadecimal digits. Words are separated by one space, and lines end with `\n`.
+- **A rule's second hash.** Since M3.2, a rule's file has a second hash, `general_hash` of what
+  Agenticforge wrote: the hash of the rule without its **Project details** values, which
+  `update` compares to tell a rule whose values the user filled in from one the user edited
+  elsewhere. A file's line holds a path and one or two hashes, `Written` in
+  `src/install/record.rs`, whose `general` is `None` for a skill's file and for a rule recorded
+  before M3.2. No release had the old format, so a record without the second hash still reads,
+  and `update` counts such a rule as edited unless its whole hash matches.
 - **Each entry keeps its own commit,** the user's choice on 2026-12-06, so a record can hold
   entries from two Doctrina commits after an `add` from a newer binary, and `update` (M3.2) knows
   which entries are behind.
@@ -219,9 +230,11 @@ clients claude-code
   `clients` line, a file before the first entry, an entry or a path listed twice, and an entry
   with no files is a `RecordError` with the number of its line, and the command exits with code 3
   before writing.
-- **What a path in it may do.** `add` only compares the record's paths with the paths of the
-  layout, to tell which files are its own; it never reads, writes, or removes a file because the
-  record names it. A number, kind, name, or client that this binary's catalog doesn't have is
+- **What a path in it may do.** `add` and `update` only compare the record's paths with the
+  paths of the layout, to tell which files are their own; they never read, write, or remove a file
+  because the record names it. A file that the layout no longer lists stays in the record and on
+  disk until `remove` (M3.3) can remove it; no entry has one yet, since every skill has one
+  file. A number, kind, name, or client that this binary's catalog doesn't have is
   refused, because the record is from a newer `agenticforge` or was edited.
 
 Each file's hash is a 64-bit FNV-1a of its bytes, used only to tell whether the user changed the
@@ -246,10 +259,30 @@ running to the next bullet or the end of the section.
 
 A skill is replaced whole when its recorded hashes match; otherwise it is a conflict.
 
+Built in M3.2 in `update` in `src/cli/update.rs`, with the maintainer's choices on 2026-12-07:
+
+- **Unchanged** means the file's hash, as it is or with each `\r\n` read as `\n`, is the one the
+  record keeps, so a checkout with Windows line endings doesn't make every file a conflict. A
+  rule is unchanged also when `general_hash` of what it holds is the record's second hash: only
+  its values changed.
+- **A file the user changed** is a conflict, replaced only with the user's consent; for a rule,
+  that is an edit outside its values, and the merge still keeps its values.
+- **An installed rule whose section can't be read** refuses the whole update, with exit code 3,
+  and a new text that can't be read is a bug in the catalog, with exit code 1. A rule's file that
+  is too large to read or isn't UTF-8 refuses it too; a skill's file like that is a conflict.
+- **A missing file** is created, and a file that already holds what the update would write is
+  left as it is. Either way the record gets its hashes and the entry the new commit.
+
+`general_hash(rule)` in `src/install/merge.rs` hashes a rule with each **Project details**
+value's text left out, and the text before, after, and between them kept, the names included,
+with each `\r\n` read as `\n`. A merge's result has the general hash of the new text, which a
+property test checks over 512 seeds, so a rule that only gained its values hashes as the catalog
+text does.
+
 Built in M3.1 as `merge_rule(installed, new)` in `src/install/merge.rs`, which reads both texts
 with `formats::markdown` ("Markdown sections" in [`formats.md`](formats.md)) and returns a
 `Merged`: the new text, with the project's values in it, and the values it dropped. It plans and
-writes nothing; `update` (M3.2) shows the dropped values and asks before it plans a write. The code
+writes nothing; `update` (M3.2) shows the dropped values and asks before it writes them. The code
 settled these details:
 
 - **The text between values is the new rule's,** blank lines and order included, so the values
@@ -292,8 +325,8 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 | Invariant | Test |
 | --- | --- |
 | 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs` |
-| 3 | end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7) |
+| 3 | end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7); for a file the user changed, `update_exits_with_3_and_writes_nothing_when_a_skill_was_changed` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/update.rs` a changed skill, a skill that isn't text, a rule edited outside its values, and a file Agenticforge didn't write where a bridge goes (M3.2) |
 | 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
-| 5 | tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1). Built in `tests/merge.rs`, through the public API, because `install` may not use `catalog` (`docs/01-architecture.md`, "Layers"): `merge_of_each_rule_from_its_first_doctrina_version_keeps_every_filled_in_value` fills in every value of each rule as Doctrina first added it, from `tests/fixtures/rules/`, or of its current text for the 13 rules that haven't changed, merges it into the current text, and compares the result with the current text filled in by name; `merge_of_a_rule_from_its_first_version_adds_each_new_value_as_a_placeholder` checks the five values Doctrina added since; `merge_of_this_repository_s_own_rules_keeps_each_value_it_filled_in` merges the seven rules in `.claude/rules/`. Built in `src/install/merge.rs`, as unit tests: `merge_gives_an_added_value_its_placeholder`, `merge_drops_a_removed_value_only_from_the_text_and_lists_it`, and `merge_gives_a_renamed_value_its_placeholder_and_lists_the_old_one` on small fixtures; and `merge_keeps_every_filled_in_value_of_generated_rules`, over 512 seeds, which also merges each result again and gets it back unchanged |
+| 5 | tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1). Built in `tests/merge.rs`, through the public API, because `install` may not use `catalog` (`docs/01-architecture.md`, "Layers"): `merge_of_each_rule_from_its_first_doctrina_version_keeps_every_filled_in_value` fills in every value of each rule as Doctrina first added it, from `tests/fixtures/rules/`, or of its current text for the 13 rules that haven't changed, merges it into the current text, and compares the result with the current text filled in by name; `merge_of_a_rule_from_its_first_version_adds_each_new_value_as_a_placeholder` checks the five values Doctrina added since; `merge_of_this_repository_s_own_rules_keeps_each_value_it_filled_in` merges the seven rules in `.claude/rules/`. Built in `src/install/merge.rs`, as unit tests: `merge_gives_an_added_value_its_placeholder`, `merge_drops_a_removed_value_only_from_the_text_and_lists_it`, and `merge_gives_a_renamed_value_its_placeholder_and_lists_the_old_one` on small fixtures; and `merge_keeps_every_filled_in_value_of_generated_rules`, over 512 seeds, which also merges each result again and gets it back unchanged. Through the binary (M3.2): `update_keeps_the_values_of_an_older_rule_and_exits_with_0` in `tests/cli.rs` updates `rust` as Doctrina first added it, with its 14 values filled in, and checks the file against the merge and the record's hashes against the file |
 | 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
-| 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |
+| 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `update` in M3.2: `update_keeps_the_values_of_an_older_rule_and_exits_with_0` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` check each hash in the record, the second hash of each rule included, against the file. Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |

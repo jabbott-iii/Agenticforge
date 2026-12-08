@@ -261,27 +261,40 @@ fn mcp_with_an_unknown_server_exits_with_2_before_reading_input() {
 }
 
 /// The record with what changes from one Doctrina commit to the next replaced: the commit, as
-/// `<doctrina-commit>`, and each file's hash, as `<hash>`.
+/// `<doctrina-commit>`, and each hash of a file, as `<hash>`.
 fn normalized_record(record: &str) -> String {
     record
         .replace(catalog::DOCTRINA_COMMIT, "<doctrina-commit>")
         .lines()
         .map(|line| match line.strip_prefix("  ") {
-            Some(file) => format!("  {} <hash>\n", file.rsplit_once(' ').unwrap().0),
+            Some(file) => {
+                let mut words = file.split(' ');
+                let path = words.next().unwrap();
+                let hashes: Vec<&str> = words.map(|_| " <hash>").collect();
+                format!("  {path}{}\n", hashes.concat())
+            }
             None => format!("{line}\n"),
         })
         .collect()
 }
 
-/// Checks that each hash in the record is the hash of the file it names, as the project holds it.
+/// Checks that each hash in the record is the hash of the file it names, as the project holds it,
+/// and that a rule's file, under `.claude/rules/`, also has the hash of its general text.
 fn assert_record_hashes(project: &TempProject) {
     let record = project.read(".agenticforge/installed");
     let files = record.lines().filter_map(|line| line.strip_prefix("  "));
     let mut count = 0;
     for file in files {
-        let (path, hash) = file.rsplit_once(' ').unwrap();
-        let actual = install::fnv1a(project.read(path).as_bytes());
-        assert_eq!(hash, format!("{actual:016x}"), "{path}");
+        let words: Vec<&str> = file.split(' ').collect();
+        let text = project.read(words[0]);
+        let mut expected = vec![
+            words[0].to_owned(),
+            format!("{:016x}", install::fnv1a(text.as_bytes())),
+        ];
+        if words[0].starts_with(".claude/rules/") {
+            expected.push(format!("{:016x}", install::general_hash(&text).unwrap()));
+        }
+        assert_eq!(words, expected, "{file}");
         count += 1;
     }
     assert!(count > 0, "{record}");
@@ -421,6 +434,185 @@ fn add_with_an_unknown_number_exits_with_2_and_writes_nothing() {
          Run `agenticforge list` to see the number of each entry.\n",
     );
     assert_eq!(project.contents(), before);
+}
+
+/// The Doctrina commit that `tests/fixtures/rules/rust.md` comes from, which
+/// `tests/fixtures/rules/SOURCE` records.
+const OLD_COMMIT: &str = "859b86d535a2a5c540e7884c4a5455ab8b2e3401";
+
+/// The rule `rust` as Doctrina first added it.
+const OLD_RUST: &str = include_str!("fixtures/rules/rust.md");
+
+/// What an older `agenticforge` wrote for `next-task`, for these tests.
+const OLD_SKILL: &str = "# next-task, as an older Doctrina had it\n";
+
+/// `rule` with each value of its **Project details** filled in, and its general text as it is:
+/// every value of `rust` starts on its line with its placeholder.
+fn filled(rule: &str) -> String {
+    rule.replace(":** [FILL IN", ":** [FILLED")
+}
+
+/// A copy of the fixture project in which an older `agenticforge`, before the project used Claude
+/// Code, installed `rust` and `next-task`, and the project filled in the rule's values. The skill's
+/// file holds `skill`.
+fn project_with_older_entries(skill: &str) -> TempProject {
+    let project = TempProject::from_fixture("claude-code");
+    project.write(".claude/rules/rust.md", &filled(OLD_RUST));
+    project.write(".agents/skills/next-task/SKILL.md", skill);
+    project.write(
+        ".agenticforge/installed",
+        &format!(
+            "clients\n\
+             19 rule rust {OLD_COMMIT}\n  \
+             .claude/rules/rust.md {:016x} {:016x}\n\
+             33 skill next-task {OLD_COMMIT}\n  \
+             .agents/skills/next-task/SKILL.md {:016x}\n",
+            install::fnv1a(OLD_RUST.as_bytes()),
+            install::general_hash(OLD_RUST).unwrap(),
+            install::fnv1a(OLD_SKILL.as_bytes()),
+        ),
+    );
+    project
+}
+
+/// What `update` prints for [`project_with_older_entries`] before it asks or writes, as
+/// `docs/cli.md` shows it.
+const UPDATE_PLAN: &str = "Clients: claude-code\n\
+                           Plan:\n  \
+                           merge         .claude/rules/rust.md\n  \
+                           replace       .agents/skills/next-task/SKILL.md\n  \
+                           create        .claude/skills/next-task/SKILL.md\n  \
+                           update block  AGENTS.md\n  \
+                           replace       .agenticforge/installed\n";
+
+/// What `update` prints for [`project_with_older_entries`] when the project changed the skill.
+const UPDATE_PLAN_CHANGED: &str = "Clients: claude-code\n\
+                                   Plan:\n  \
+                                   merge         .claude/rules/rust.md\n  \
+                                   replace       .agents/skills/next-task/SKILL.md  (changed \
+                                   since Agenticforge wrote it)\n  \
+                                   create        .claude/skills/next-task/SKILL.md\n  \
+                                   update block  AGENTS.md\n  \
+                                   replace       .agenticforge/installed\n";
+
+/// What `update --yes` prints to standard error when the project changed the skill, as
+/// `docs/cli.md` shows it.
+const UPDATE_CHANGED_ERROR: &str = "error: \".agents/skills/next-task/SKILL.md\" changed since \
+                                    Agenticforge wrote it\n\
+                                    Nothing was written. Pass `--force` to replace your changes \
+                                    with the new version, or leave its entry's number out, then \
+                                    run the command again.\n";
+
+/// Checks that the project holds `next-task` and `rust` at this binary's commit, with the values
+/// the project filled in kept in `rust`, and that the record says so.
+fn assert_updated(project: &TempProject) {
+    let rule = catalog::find(19).unwrap().main_file().unwrap().text;
+    let skill = catalog::find(33).unwrap().main_file().unwrap().text;
+    let updated = project.read(".claude/rules/rust.md");
+    assert_eq!(
+        updated,
+        install::merge_rule(&filled(OLD_RUST), rule).unwrap().text
+    );
+    // Each of the 14 values the first text had keeps what the project filled in, the value
+    // Doctrina added since keeps its placeholder, and the general text is the new one.
+    assert_eq!(filled(OLD_RUST).matches(":** [FILLED").count(), 14);
+    assert_eq!(updated.matches(":** [FILLED").count(), 14);
+    assert!(updated.contains("\n- **Languages:** [FILL IN"), "{updated}");
+    assert_eq!(install::general_hash(&updated), install::general_hash(rule));
+    assert_eq!(project.read(".agents/skills/next-task/SKILL.md"), skill);
+    assert_eq!(project.read(".claude/skills/next-task/SKILL.md"), skill);
+    assert!(project.read("AGENTS.md").starts_with(FIXTURE_AGENTS));
+    assert_eq!(project.read("CLAUDE.md"), FIXTURE_CLAUDE);
+    assert_record_hashes(project);
+    let record = project.read(".agenticforge/installed");
+    assert!(!record.contains(OLD_COMMIT), "{record}");
+    assert!(record.contains("\nclients claude-code\n"), "{record}");
+}
+
+#[test]
+fn update_keeps_the_values_of_an_older_rule_and_exits_with_0() {
+    let project = project_with_older_entries(OLD_SKILL);
+    assert_output(
+        &agenticforge_in(&project, &["update", "--yes"]),
+        Exit::Success,
+        &format!("{UPDATE_PLAN}Done.\n"),
+        "",
+    );
+    assert_updated(&project);
+    assert_output(
+        &agenticforge_in(&project, &["update", "--yes"]),
+        Exit::Success,
+        "Nothing to update: the installed entries are up to date.\n",
+        "",
+    );
+}
+
+#[test]
+fn update_exits_with_3_and_writes_nothing_when_a_skill_was_changed() {
+    let project = project_with_older_entries("# The project's own next-task\n");
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["update", "--yes"]),
+        Exit::Refused,
+        UPDATE_PLAN_CHANGED,
+        UPDATE_CHANGED_ERROR,
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn update_with_force_replaces_a_changed_skill_and_exits_with_0() {
+    let project = project_with_older_entries("# The project's own next-task\n");
+    assert_output(
+        &agenticforge_in(&project, &["update", "--yes", "--force"]),
+        Exit::Success,
+        &format!("{UPDATE_PLAN_CHANGED}Done.\n"),
+        "",
+    );
+    assert_updated(&project);
+}
+
+#[test]
+fn update_without_yes_exits_with_4_and_writes_nothing_when_no_one_can_be_asked() {
+    let project = project_with_older_entries(OLD_SKILL);
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["update"]),
+        Exit::Declined,
+        UPDATE_PLAN,
+        "error: nothing was written, because no one can be asked: standard input or standard \
+         output isn't a terminal\n\
+         Pass `--yes` to apply the plan without asking.\n",
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn update_after_add_has_nothing_to_update_and_exits_with_0() {
+    let project = TempProject::from_fixture("claude-code");
+    let first = agenticforge_in(&project, &["add", "19", "33", "--yes"]);
+    assert_eq!(first.status.code(), Some(0));
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["update"]),
+        Exit::Success,
+        "Nothing to update: the installed entries are up to date.\n",
+        "",
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn update_examples_in_the_reference_are_what_the_binary_prints() {
+    let reference = include_str!("../docs/cli.md");
+    assert!(
+        reference.contains(&format!("```text\n{UPDATE_PLAN}```\n")),
+        "docs/cli.md lacks the plan of `update`"
+    );
+    assert!(
+        reference.contains(&format!("```text\n{UPDATE_CHANGED_ERROR}```\n")),
+        "docs/cli.md lacks the error of `update`"
+    );
 }
 
 /// Each server built into the binary answers `server/discover` on standard output, with nothing

@@ -17,8 +17,9 @@
 //!
 //! The record says which clients the project uses, which entries Agenticforge installed, the
 //! Doctrina commit each came from, and each file it wrote for them with the hash of what it
-//! wrote. A project commits it, so teammates share it, and a later command reads it back to tell
-//! the files Agenticforge wrote from the user's own. It is read as hostile input:
+//! wrote, and for a rule's file the hash of its general text too. A project commits it, so
+//! teammates share it, and a later command reads it back to tell the files Agenticforge wrote from
+//! the user's own. It is read as hostile input:
 //! [`Record::parse`] accepts only the lines that [`Record`] writes, with comments and blank
 //! lines, and refuses anything else with the number of its line ("The record of installed
 //! entries" in `docs/subsystems/install.md`).
@@ -48,13 +49,14 @@ const HASH_DIGITS: usize = 16;
 ///
 /// Its text, which [`fmt::Display`] writes and [`Record::parse`] reads, is a comment, the line of
 /// clients, then each entry in the order of the numbers, each followed by its files, indented by
-/// two spaces, in the order of their paths:
+/// two spaces, in the order of their paths. A file's hash follows its path, and a rule's file has
+/// the hash of its general text after that:
 ///
 /// ```text
 /// # The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
 /// clients claude-code
 /// 19 rule rust 1f21b083548f1e26b11ade42908654e72549abd6
-///   .claude/rules/rust.md 9f3c0a6e1d2b4c58
+///   .claude/rules/rust.md 9f3c0a6e1d2b4c58 2c7e19b0a4d3f615
 /// 33 skill next-task 1f21b083548f1e26b11ade42908654e72549abd6
 ///   .agents/skills/next-task/SKILL.md 41b0c2d3e4f50617
 ///   .claude/skills/next-task/SKILL.md 41b0c2d3e4f50617
@@ -77,9 +79,21 @@ pub struct Installed {
     pub name: String,
     /// The full hash of the Doctrina commit its files came from.
     pub commit: String,
-    /// Each file Agenticforge wrote for it, from the project root, with the 64-bit FNV-1a hash of
-    /// what it wrote ([`fnv1a`](super::fnv1a)).
-    pub files: BTreeMap<String, u64>,
+    /// Each file Agenticforge wrote for it, from the project root, with the hashes of what it
+    /// wrote.
+    pub files: BTreeMap<String, Written>,
+}
+
+/// The hashes the [`Record`] keeps of one file that Agenticforge wrote, which tell whether the
+/// user changed the file since.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Written {
+    /// The 64-bit FNV-1a hash of the bytes written ([`fnv1a`](super::fnv1a)).
+    pub hash: u64,
+    /// For a rule's file, the hash of its general text, the rule without its **Project details**
+    /// values ([`general_hash`](super::general_hash)), so that an update can tell an edit to the
+    /// rule from the values filled in. `None` for any other file.
+    pub general: Option<u64>,
 }
 
 impl fmt::Display for Record {
@@ -95,8 +109,12 @@ impl fmt::Display for Record {
         f.write_str("\n")?;
         for (number, entry) in &self.entries {
             writeln!(f, "{number} {} {} {}", entry.kind, entry.name, entry.commit)?;
-            for (path, hash) in &entry.files {
-                writeln!(f, "  {path} {hash:016x}")?;
+            for (path, written) in &entry.files {
+                write!(f, "  {path} {:016x}", written.hash)?;
+                if let Some(general) = written.general {
+                    write!(f, " {general:016x}")?;
+                }
+                f.write_str("\n")?;
             }
         }
         Ok(())
@@ -113,7 +131,8 @@ impl Record {
     /// - an entry: its number, its kind, its name, and its Doctrina commit, separated by single
     ///   spaces;
     /// - one of the entry's files, after it: two spaces, the path, one space, and the hash as 16
-    ///   lowercase hexadecimal digits.
+    ///   lowercase hexadecimal digits, then, for a rule's file, one space and the hash of its
+    ///   general text, in the same form.
     ///
     /// A kind, a name, and a client are one or more of `a`–`z`, `0`–`9`, and `-`, a number is the
     /// digits 0 to 9 up to `u32::MAX`, a commit is 40 lowercase hexadecimal digits, and a path is
@@ -141,7 +160,9 @@ impl Record {
     ///             .claude/rules/writing.md 0123456789abcdef\n";
     /// let record = Record::parse(text)?;
     /// assert!(record.clients.is_empty());
-    /// assert_eq!(record.entries[&25].files[".claude/rules/writing.md"], 0x0123_4567_89ab_cdef);
+    /// let written = record.entries[&25].files[".claude/rules/writing.md"];
+    /// assert_eq!(written.hash, 0x0123_4567_89ab_cdef);
+    /// assert_eq!(written.general, None);
     /// # Ok(())
     /// # }
     /// ```
@@ -166,12 +187,12 @@ impl Record {
                 let Some((_, _, entry)) = current.as_mut() else {
                     return Err(refuse(RecordProblem::FileBeforeEntry));
                 };
-                let (path, hash) =
+                let (path, written) =
                     file_line(file).ok_or_else(|| refuse(RecordProblem::Malformed))?;
                 if !paths.insert(path) {
                     return Err(refuse(RecordProblem::SecondFile));
                 }
-                entry.files.insert(path.to_owned(), hash);
+                entry.files.insert(path.to_owned(), written);
                 continue;
             }
             close(&mut record, current.take())?;
@@ -240,14 +261,26 @@ fn entry_line(line: &str) -> Option<(u32, Installed)> {
     })
 }
 
-/// Reads a file's line, without its two leading spaces: its path and its hash.
-fn file_line(line: &str) -> Option<(&str, u64)> {
-    let (path, hash) = line.split_once(' ')?;
+/// Reads a file's line, without its two leading spaces: its path, its hash, and the hash of its
+/// general text, if it has one.
+fn file_line(line: &str) -> Option<(&str, Written)> {
+    let mut words = line.split(' ');
+    let path = words.next()?;
+    let hash = file_hash(words.next()?)?;
+    let general = match words.next() {
+        Some(word) => Some(file_hash(word)?),
+        None => None,
+    };
     let valid_path = path.split('/').all(|part| check_fixed(part).is_ok());
-    if !(valid_path && is_hex(hash, HASH_DIGITS)) {
+    (valid_path && words.next().is_none()).then_some((path, Written { hash, general }))
+}
+
+/// Reads a hash written as [`HASH_DIGITS`] lowercase hexadecimal digits.
+fn file_hash(word: &str) -> Option<u64> {
+    if !is_hex(word, HASH_DIGITS) {
         return None;
     }
-    u64::from_str_radix(hash, 16).ok().map(|hash| (path, hash))
+    u64::from_str_radix(word, 16).ok()
 }
 
 /// Whether `text` is one or more of the digits 0 to 9.
@@ -325,26 +358,31 @@ mod tests {
 
     const COMMIT: &str = "1f21b083548f1e26b11ade42908654e72549abd6";
 
-    fn entry(kind: &str, name: &str, files: &[(&str, u64)]) -> Installed {
+    fn entry(kind: &str, name: &str, files: &[(&str, u64, Option<u64>)]) -> Installed {
         Installed {
             kind: kind.to_owned(),
             name: name.to_owned(),
             commit: COMMIT.to_owned(),
             files: files
                 .iter()
-                .map(|(path, hash)| ((*path).to_owned(), *hash))
+                .map(|&(path, hash, general)| (path.to_owned(), Written { hash, general }))
                 .collect(),
         }
     }
 
-    /// A record with two clients, a rule, and a skill with two files.
+    /// A record with two clients, a rule with the hash of its general text, and a skill with two
+    /// files.
     fn sample() -> Record {
         Record {
             clients: ["claude-code", "codex"].map(str::to_owned).into(),
             entries: [
                 (
                     19,
-                    entry("rule", "rust", &[(".claude/rules/rust.md", 0x9f3c)]),
+                    entry(
+                        "rule",
+                        "rust",
+                        &[(".claude/rules/rust.md", 0x9f3c, Some(0xab))],
+                    ),
                 ),
                 (
                     33,
@@ -352,8 +390,8 @@ mod tests {
                         "skill",
                         "next-task",
                         &[
-                            (".agents/skills/next-task/SKILL.md", u64::MAX),
-                            (".claude/skills/next-task/SKILL.md", 0),
+                            (".agents/skills/next-task/SKILL.md", u64::MAX, None),
+                            (".claude/skills/next-task/SKILL.md", 0, None),
                         ],
                     ),
                 ),
@@ -366,7 +404,7 @@ mod tests {
 # The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
 clients claude-code codex
 19 rule rust 1f21b083548f1e26b11ade42908654e72549abd6
-  .claude/rules/rust.md 0000000000009f3c
+  .claude/rules/rust.md 0000000000009f3c 00000000000000ab
 33 skill next-task 1f21b083548f1e26b11ade42908654e72549abd6
   .agents/skills/next-task/SKILL.md ffffffffffffffff
   .claude/skills/next-task/SKILL.md 0000000000000000
@@ -492,6 +530,13 @@ clients claude-code codex
             "a +000000000000001",
             "a",
             "a ",
+            // A general text's hash that is short or not hexadecimal, a space after it, two
+            // spaces before it, or a third hash.
+            "a 0000000000000001 000000000000001",
+            "a 0000000000000001 000000000000000g",
+            "a 0000000000000001 0000000000000002 ",
+            "a 0000000000000001  0000000000000002",
+            "a 0000000000000001 0000000000000002 0000000000000003",
         ];
         for file in files {
             let text = format!("19 rule rust {COMMIT}\n  {file}\n");
@@ -614,9 +659,12 @@ clients claude-code codex
                 files: BTreeMap::new(),
             };
             for _ in 0..=rng.below(3) {
-                installed
-                    .files
-                    .insert(format!("{number}/{}", random_path(rng)), rng.next_u64());
+                let hash = rng.next_u64();
+                let general = (rng.below(2) == 0).then(|| rng.next_u64());
+                installed.files.insert(
+                    format!("{number}/{}", random_path(rng)),
+                    Written { hash, general },
+                );
             }
             record.entries.insert(number, installed);
         }

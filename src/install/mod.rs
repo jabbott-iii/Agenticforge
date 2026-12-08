@@ -65,10 +65,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub use hash::fnv1a;
-pub use merge::{Dropped, MergeError, Merged, RuleText, merge_rule};
+pub use merge::{Dropped, MergeError, Merged, RuleText, general_hash, merge_rule};
 pub use path::{PathError, PathProblem, RelPath};
 pub use plan::{Change, Expected, Plan};
-pub use record::{Installed, RECORD, Record, RecordError, RecordProblem};
+pub use record::{Installed, RECORD, Record, RecordError, RecordProblem, Written};
 
 /// The project in one folder, its root, which Agenticforge reads and writes only through this
 /// type.

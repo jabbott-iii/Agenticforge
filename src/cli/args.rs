@@ -72,6 +72,8 @@ pub(crate) enum Request {
     Show(u32),
     /// Add entries to the project in the current folder.
     Add(Add),
+    /// Bring installed entries of the project in the current folder to this binary's version.
+    Update(Update),
     /// Run the MCP server with this name, which may not exist.
     Mcp(OsString),
 }
@@ -87,6 +89,19 @@ pub(crate) struct Add {
     /// Whether `--yes` was given: apply the plan without asking.
     pub(crate) yes: bool,
     /// Whether `--force` was given: also replace the files Agenticforge didn't write.
+    pub(crate) force: bool,
+}
+
+/// What `agenticforge update` asks for: the entries, and how to confirm.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Update {
+    /// The numbers of the entries to update, each once, which may not exist, or none for every
+    /// installed entry.
+    pub(crate) numbers: BTreeSet<u32>,
+    /// Whether `--yes` was given: apply the plan without asking.
+    pub(crate) yes: bool,
+    /// Whether `--force` was given: also replace the files the user changed, and drop the values
+    /// the new rules have no name for.
     pub(crate) force: bool,
 }
 
@@ -162,6 +177,21 @@ pub(crate) const ADD: Command = Command {
     flags: &[CLIENT, YES, FORCE],
 };
 
+/// The flag of `agenticforge update` that also replaces what the user changed.
+const UPDATE_FORCE: Flag = Flag {
+    name: "--force",
+    summary: "Also replace the files you changed, and drop the values the plan lists",
+    request: None,
+};
+
+/// `agenticforge update [<numbers>]`, which brings installed entries to this binary's version.
+pub(crate) const UPDATE: Command = Command {
+    name: "agenticforge update",
+    usage: "agenticforge update [<numbers>] [--yes] [--force]",
+    summary: "Update the installed entries, or those with <numbers>, keeping their Project details",
+    flags: &[YES, UPDATE_FORCE],
+};
+
 /// `agenticforge mcp <name>`, which runs an MCP server built into the binary until standard input
 /// closes.
 pub(crate) const MCP: Command = Command {
@@ -172,7 +202,7 @@ pub(crate) const MCP: Command = Command {
 };
 
 /// Every command of `agenticforge`, starting with `agenticforge` itself.
-pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, ADD, MCP];
+pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, ADD, UPDATE, MCP];
 
 /// A command line that `agenticforge` doesn't accept.
 #[derive(Debug, PartialEq, Eq)]
@@ -269,8 +299,9 @@ impl fmt::Display for Shown<'_> {
 /// With no arguments, it asks for the list and the prompt. A flag that must stand alone, such as
 /// `--help`, has to be the only argument. `list` takes nothing more, or `--kind` and a kind.
 /// `show` takes exactly one more argument, an entry number, which the parser doesn't look up.
-/// `add` takes entry numbers and its flags, in any order. `mcp` takes exactly one more argument,
-/// the server's name, which the parser doesn't look up either.
+/// `add` takes entry numbers and its flags, in any order, and `update` takes its flags and, in any
+/// order among them, entry numbers or none. `mcp` takes exactly one more argument, the server's
+/// name, which the parser doesn't look up either.
 ///
 /// # Errors
 ///
@@ -278,11 +309,13 @@ impl fmt::Display for Shown<'_> {
 /// flags in [`ROOT`], or that follows a command and isn't one of its flags;
 /// [`UsageError::UnknownCommand`] for any other first argument that isn't one of those flags or a
 /// command; [`UsageError::MissingArgument`] for `show` without a number, `add` without numbers,
-/// `mcp` without a name, `--kind` without a kind, or `--client` without a client;
+/// `update` with arguments that hold no numbers, `mcp` without a name, `--kind` without a kind,
+/// or `--client` without a client;
 /// [`UsageError::UnknownKind`] for a kind that isn't `rule` or `skill`;
 /// [`UsageError::UnknownClient`] for a client Agenticforge doesn't know;
 /// [`UsageError::InvalidNumber`] for a number that isn't one; [`UsageError::InvalidNumbers`],
-/// [`UsageError::BackwardRange`], or [`UsageError::TooManyNumbers`] for the numbers of `add`; and
+/// [`UsageError::BackwardRange`], or [`UsageError::TooManyNumbers`] for the numbers of `add` or
+/// `update`; and
 /// [`UsageError::UnexpectedArgument`] for an argument after a flag that must stand alone, or
 /// after the last argument a command takes.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request, UsageError> {
@@ -294,6 +327,7 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request,
         Some("list") => return parse_list(args),
         Some("show") => return parse_show(args),
         Some("add") => return parse_add(args),
+        Some("update") => return parse_update(args),
         Some("mcp") => return parse_mcp(args),
         _ => {}
     }
@@ -402,6 +436,39 @@ fn parse_add(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageE
         });
     }
     Ok(Request::Add(add))
+}
+
+/// Reads the arguments after `update`: entry numbers or none, and the flags of `update`, in any
+/// order.
+fn parse_update(args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
+    let mut update = Update::default();
+    let mut numbers = Numbers::default();
+    let mut named = false;
+    for argument in args {
+        if argument == YES.name {
+            update.yes = true;
+        } else if argument == UPDATE_FORCE.name {
+            update.force = true;
+        } else if starts_with_dash(&argument) {
+            return Err(UsageError::UnknownFlag(argument));
+        } else {
+            named = true;
+            match argument.into_string() {
+                Ok(text) => numbers.read(&text)?,
+                Err(argument) => return Err(UsageError::InvalidNumbers(argument)),
+            }
+        }
+    }
+    update.numbers = numbers.into_set();
+    // Arguments with only separators, such as an empty one, name no entries; they don't stand
+    // for every installed entry, which `update` with no numbers at all does.
+    if named && update.numbers.is_empty() {
+        return Err(UsageError::MissingArgument {
+            command: UPDATE.name,
+            what: "entry numbers, such as 1 4 7-9, or no numbers at all to update every entry",
+        });
+    }
+    Ok(Request::Update(update))
 }
 
 /// Reads the arguments after `mcp`: one server name, which isn't a flag.
@@ -558,8 +625,8 @@ mod tests {
     #[test]
     fn rejects_a_planned_command_as_unknown() {
         assert_eq!(
-            parse_strs(&["update"]),
-            Err(UsageError::UnknownCommand("update".into()))
+            parse_strs(&["remove"]),
+            Err(UsageError::UnknownCommand("remove".into()))
         );
     }
 
@@ -1014,6 +1081,79 @@ mod tests {
             "the numbers expand to more than 1,000 entries"
         );
         assert_eq!(numbers::MAX_NUMBERS, 1000, "the message names the limit");
+    }
+
+    #[test]
+    fn asks_to_update_every_entry_without_numbers() {
+        assert_eq!(
+            parse_strs(&["update"]),
+            Ok(Request::Update(Update::default()))
+        );
+    }
+
+    #[test]
+    fn reads_the_numbers_and_flags_of_update_in_any_order() {
+        assert_eq!(
+            parse_strs(&["update", "--force", "3,12-13", "--yes", "7"]),
+            Ok(Request::Update(Update {
+                numbers: [3, 7, 12, 13].into(),
+                yes: true,
+                force: true,
+            }))
+        );
+        assert_eq!(
+            parse_strs(&["update", "--yes"]),
+            Ok(Request::Update(Update {
+                yes: true,
+                ..Update::default()
+            }))
+        );
+    }
+
+    #[test]
+    fn rejects_update_with_arguments_that_hold_no_numbers() {
+        for args in [&["update", ""][..], &["update", ",", "--yes", " "]] {
+            assert_eq!(
+                parse_strs(args),
+                Err(UsageError::MissingArgument {
+                    command: "agenticforge update",
+                    what: "entry numbers, such as 1 4 7-9, or no numbers at all to update every \
+                           entry",
+                }),
+                "{args:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_an_unknown_flag_or_invalid_numbers_after_update() {
+        for flag in ["--client", "--help", "-5", "--force=yes"] {
+            assert_eq!(
+                parse_strs(&["update", "1", flag]),
+                Err(UsageError::UnknownFlag(flag.into())),
+                "{flag}"
+            );
+        }
+        assert_eq!(
+            parse_strs(&["update", "1.5"]),
+            Err(UsageError::InvalidNumbers("1.5".into()))
+        );
+        assert_eq!(
+            parse_strs(&["update", "1-600", "601-1001"]),
+            Err(UsageError::TooManyNumbers)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_update_numbers_that_are_not_utf8() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let numbers = OsString::from_vec(vec![b'1', 0xFF]);
+        assert_eq!(
+            parse([OsString::from("update"), numbers.clone()]),
+            Err(UsageError::InvalidNumbers(numbers))
+        );
     }
 
     #[test]

@@ -8,8 +8,8 @@ agents, and an MCP server is a program that gives an agent tools to call.
 
 ## Status
 
-Early development. Only `agenticforge list`, `show`, and `add` are built, and nothing is
-released yet.
+Early development. Only `agenticforge list`, `show`, `add`, and `update` are built, and nothing
+is released yet.
 Task M1.1 removed the code of Grimoire, the project this repository held before
 ([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
 Task M1.2 brought the rules and skills this repository follows in line with Doctrina. Task M1.3
@@ -39,8 +39,11 @@ and plans a section in `AGENTS.md` that lists what is installed, leaving the res
 it was. Task M2.7 added `agenticforge add` and the number prompt, which install rules and skills
 in a project and record what is installed, with its tests passing on Linux, macOS, and Windows.
 Task M2.8 added `cargo xtask bench`, which checks that `agenticforge list` takes 20 ms or less
-on the maintainer's machine. Task M3.1 built the merge that `agenticforge update` will use: it
+on the maintainer's machine. Task M3.1 built the merge that `agenticforge update` uses: it
 carries the values you filled into a rule's **Project details** section into the rule's new text.
+Task M3.2 added `agenticforge update`, which brings the rules and skills installed in a project
+to the binary's Doctrina commit with those values kept, and asks before it replaces a file you
+changed.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 

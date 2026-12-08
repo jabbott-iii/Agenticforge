@@ -1,7 +1,7 @@
 # The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
 clients claude-code
 19 rule rust <doctrina-commit>
-  .claude/rules/rust.md <hash>
+  .claude/rules/rust.md <hash> <hash>
 33 skill next-task <doctrina-commit>
   .agents/skills/next-task/SKILL.md <hash>
   .claude/skills/next-task/SKILL.md <hash>

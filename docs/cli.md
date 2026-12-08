@@ -13,13 +13,14 @@ agenticforge [--help | --version]
 agenticforge list [--kind rule|skill]
 agenticforge show <number>
 agenticforge add <numbers> [--client <name>]... [--yes] [--force]
+agenticforge update [<numbers>] [--yes] [--force]
 agenticforge mcp <name>
 ```
 
 Every flag starts with `--`; there are no short forms such as `-h`. Agenticforge reads no
 configuration file and no environment variable. Besides the command line, it reads standard
-input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add` reads the
-project in the current folder, the only place Agenticforge writes. Every rule and skill is
+input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add` and `update`
+read the project in the current folder, the only place Agenticforge writes. Every rule and skill is
 compiled into the binary, so no command uses the network, and `list` and `show` read no files.
 
 ## `agenticforge`
@@ -168,7 +169,7 @@ and exits with code 4.
   prints `Nothing to add: every entry named is already installed.` and exits with code 0.
 - **Entries from another Doctrina commit.** An entry installed by an `agenticforge` built from
   another commit is left as it is, without a copy for a client found since; `agenticforge update`
-  brings installed entries to this binary's commit, from task M3.2.
+  brings installed entries to this binary's commit.
 - **Files you wrote.** A file the plan would write that already exists, but that the record
   doesn't list, is yours. `add` replaces it only with `--force` or your `y` to the question that
   names it.
@@ -176,9 +177,11 @@ and exits with code 4.
 ### The record
 
 `.agenticforge/installed` lists the clients and each installed entry: its number, kind, name,
-the Doctrina commit it came from, and each of its files with a hash of its content. `add` reads
-it first and writes it last, after the files it lists. Commit it with the project, so the next
-`add` knows what is installed, and don't edit it.
+the Doctrina commit it came from, and each of its files with a hash of its content. A rule's file
+has a second hash, of the rule without its **Project details** values, so `update` can tell your
+values from other changes. `add` reads the record first and writes it last, after the files it
+lists. Commit it with the project, so the next `add` and `update` know what is installed, and
+don't edit it.
 
 ### When `add` refuses
 
@@ -198,6 +201,90 @@ Agenticforge didn't write that file. Pass `--force` to replace it, or move it aw
 
 If a write fails, `add` exits with code 1. The files before that one in the plan may be written,
 each whole, and the record isn't, because it comes last.
+
+## `agenticforge update`
+
+`agenticforge update` brings the entries installed in the project in the current folder to the
+Doctrina commit that `--version` names, and keeps the values you filled in under each rule's
+**Project details**. `agenticforge update <numbers>` updates only the installed entries with those
+numbers, written as for `add`. Like `add`, it prints its plan before it writes, asks unless
+`--yes` is given, and writes only inside the current folder.
+
+| Flag | What it does |
+| --- | --- |
+| `--yes` | Applies the plan without asking. Without it, `update` writes nothing unless standard input and standard output are both terminals and you answer `y` |
+| `--force` | Also replaces the files you changed and the files Agenticforge didn't write, and drops the values the plan lists. Without it, `--yes` refuses such a plan, and the question asks about them |
+
+Flags can come before, between, or after the numbers. Numbers that aren't valid, a number that no
+entry has or that is retired, and an argument with no numbers in it, such as `""`, exit with code
+2 before the project is read.
+
+### The plan
+
+For each entry from another Doctrina commit:
+
+- **A rule** gets its new text, with each value you filled in under **Project details** in place of
+  the new text's placeholder of the same name. A value the new rule adds keeps its placeholder.
+- **A skill** gets its new files.
+- **A file the layout lists that is missing,** such as the copy for a client found since, is
+  created.
+
+An entry already at this commit gets only the files it lacks, as `add` gives them. Entries named
+that aren't installed are listed as `Not installed, left out:` and left out. When nothing would
+change, `update` prints `Nothing to update: the installed entries are up to date.` and exits with
+code 0.
+
+For example, in a project with a `CLAUDE.md`, whose `rust` rule and `next-task` skill an older
+`agenticforge` added before the project had one, `agenticforge update` prints:
+
+```text
+Clients: claude-code
+Plan:
+  merge         .claude/rules/rust.md
+  replace       .agents/skills/next-task/SKILL.md
+  create        .claude/skills/next-task/SKILL.md
+  update block  AGENTS.md
+  replace       .agenticforge/installed
+```
+
+`merge` writes a rule's new text with your values in it. The other actions are those of `add`.
+
+### What needs your agreement
+
+- **A file you changed.** A file that no longer holds what Agenticforge wrote is marked
+  `(changed since Agenticforge wrote it)`. For a rule, only a change outside its values counts, so
+  filling in **Project details** doesn't make it one. A file that differs only in its line
+  endings, `\r\n` where Agenticforge wrote `\n`, counts as unchanged, and the update writes it
+  with `\n`.
+- **A file Agenticforge didn't write,** where the plan creates one, is marked
+  `(Agenticforge didn't write it)`, as for `add`.
+- **A value the new rule has no name for.** When Doctrina removes or renames a value, the plan
+  lists what you filled in for it, under
+  `Values dropped from <file>, which the new rule has no name for:`.
+
+`--force`, or your `y` to the question, replaces the marked files, a rule you changed with its
+new text and your values, and drops the values listed. Without `--yes`, at a terminal, the
+question names what the plan needs: `Apply this plan, replacing the files marked? [y/N]`,
+`Apply this plan, dropping the values listed? [y/N]`, or
+`Apply this plan, replacing the files marked and dropping the values listed? [y/N]`, or, when the
+only marks are on files Agenticforge didn't write, the question `add` asks.
+
+### When `update` refuses
+
+`update` checks the whole plan against the project before it writes anything, and before it
+asks. It writes nothing and exits with code 3 for every reason `add` does; when `--yes` is given
+without `--force` and the plan has a file you changed or a value it drops; and when a rule's
+**Project details** can't be read: the section is missing or there twice, a bullet in it isn't
+`- **Name:** value`, a name is given twice, or a code block in the rule never closes. For example,
+with `next-task` changed since an older `agenticforge` added it, `agenticforge update --yes`
+prints the plan to standard output and this to standard error:
+
+```text
+error: ".agents/skills/next-task/SKILL.md" changed since Agenticforge wrote it
+Nothing was written. Pass `--force` to replace your changes with the new version, or leave its entry's number out, then run the command again.
+```
+
+If a write fails, `update` exits with code 1, as `add` does.
 
 ## `agenticforge mcp`
 
@@ -249,8 +336,8 @@ Run `agenticforge --help` to see how to use it.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success, including a prompt left empty and an `add` with nothing to add |
-| 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add` couldn't read the project or write a file |
-| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` without numbers or with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
-| 3 | `add` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, an `AGENTS.md` it can't edit, or a record it can't read |
-| 4 | `add` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |
+| 0 | Success, including a prompt left empty, an `add` with nothing to add, and an `update` with nothing to update |
+| 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add` or `update` couldn't read the project or write a file |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` without numbers, `update` with an argument that holds no numbers, `add` or `update` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
+| 3 | `add` or `update` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, a file you changed, a value the update would drop, an `AGENTS.md` it can't edit, a rule whose **Project details** it can't read, or a record it can't read |
+| 4 | `add` or `update` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |
