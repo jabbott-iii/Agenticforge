@@ -604,6 +604,9 @@ mod tests {
         let commit = catalog::DOCTRINA_COMMIT;
         let advice = "Use the version of agenticforge that wrote `.agenticforge/installed`, or a \
                       newer one.\n";
+        let entry_advice = "Use the version of agenticforge that wrote `.agenticforge/installed`, \
+                            or a newer one, or remove the entry with `agenticforge remove` and its \
+                            number.\n";
         for (line, kind, name, number) in [
             (format!("9999 rule zig {commit}"), "rule", "zig", 9999),
             (format!("19 rule rusty {commit}"), "rule", "rusty", 19),
@@ -613,7 +616,7 @@ mod tests {
                 refused_with_record(&format!("{line}\n  a 0000000000000001\n")),
                 format!(
                     "error: the record lists the {kind} {name} as entry {number}, which this \
-                     agenticforge doesn't have\n{advice}"
+                     agenticforge doesn't have\n{entry_advice}"
                 )
             );
         }

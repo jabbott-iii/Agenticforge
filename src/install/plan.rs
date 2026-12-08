@@ -62,8 +62,7 @@ fn is_inside(inner: &str, outer: &str) -> bool {
 
 /// One change a plan makes to a project.
 ///
-/// The variants that edit the managed block in `AGENTS.md`, edit a client's configuration, and
-/// remove a file join with the tasks that build them: M2.6, M4.6, and M3.3.
+/// The variant that edits a client's configuration joins with the task that builds it, M4.6.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Change {
@@ -93,6 +92,14 @@ pub enum Change {
         /// The lines between the markers, each ending with `\n`. They hold no marker line.
         block: String,
     },
+    /// Removes a file, if it still holds what `expected` says. The folders it was in stay, even
+    /// when the removal leaves them empty.
+    RemoveFile {
+        /// The file to remove.
+        path: RelPath,
+        /// What it must hold now.
+        expected: Expected,
+    },
 }
 
 impl Change {
@@ -102,18 +109,20 @@ impl Change {
         match self {
             Self::CreateFile { path, .. }
             | Self::ReplaceFile { path, .. }
-            | Self::UpdateBlock { path, .. } => path,
+            | Self::UpdateBlock { path, .. }
+            | Self::RemoveFile { path, .. } => path,
         }
     }
 }
 
-/// What a file must hold before [`Change::ReplaceFile`] replaces it.
+/// What a file must hold before [`Change::ReplaceFile`] replaces it, or [`Change::RemoveFile`]
+/// removes it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Expected {
     /// The bytes whose 64-bit FNV-1a hash ([`fnv1a`](super::fnv1a)) is this value: what
     /// Agenticforge wrote. Anything else means someone edited the file since.
     Hash(u64),
-    /// Anything: the user agreed to replace the file, at the prompt or with `--force`.
+    /// Anything: the user agreed to replace or remove the file, at the prompt or with `--force`.
     Anything,
 }
 
@@ -197,6 +206,10 @@ mod tests {
             Change::UpdateBlock {
                 path: path(),
                 block: "text\n".to_owned(),
+            },
+            Change::RemoveFile {
+                path: path(),
+                expected: Expected::Hash(0),
             },
         ];
         for change in changes {

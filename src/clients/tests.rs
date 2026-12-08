@@ -78,6 +78,7 @@ fn changes(plan: &Plan) -> Vec<String> {
             Change::CreateFile { path, .. } => format!("create {path}"),
             Change::ReplaceFile { path, .. } => format!("replace {path}"),
             Change::UpdateBlock { path, .. } => format!("block {path}"),
+            Change::RemoveFile { path, .. } => format!("remove {path}"),
         })
         .collect()
 }
@@ -203,6 +204,7 @@ fn plans_each_file_s_text_and_the_block_of_every_entry() {
             Change::CreateFile { path, content } => (path.as_str(), content.as_str()),
             Change::UpdateBlock { path, block } => (path.as_str(), block.as_str()),
             Change::ReplaceFile { path, .. } => (path.as_str(), "a replacement"),
+            Change::RemoveFile { path, .. } => (path.as_str(), "a removal"),
         })
         .collect();
     let block = block(&[&RUST, &NEXT_TASK]);

@@ -13,15 +13,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! What `agenticforge add` and `agenticforge update` share: the record of installed entries as
-//! they read it, the plan as they print it, and the steps that check the plan, ask about it, and
-//! apply it.
+//! What `agenticforge add`, `update`, and `remove` share: the record of installed entries as they
+//! read it, the plan as they print it, and the steps that check the plan, ask about it, and apply
+//! it.
 //!
 //! A plan can hold changes that need the user's consent: a file that Agenticforge didn't write, a
-//! file the user changed since Agenticforge wrote it, and a rule's value that its new text has no
-//! name for. The plan marks each one, and the question names them. `--force`, or `y` to that
-//! question, agrees to all of them; without either, the plan is refused before anything is
-//! written.
+//! file the user changed since Agenticforge wrote it, which the plan replaces or removes, and a
+//! rule's value that its new text has no name for. The plan marks each one, and the question
+//! names them. `--force`, or `y` to that question, agrees to all of them; without either, the plan
+//! is refused before anything is written.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -31,26 +31,25 @@ use super::{Context, Error, Interaction, Output, read_line};
 use crate::catalog::{self, Entry, Kind};
 use crate::clients::{self, Client};
 use crate::install::{
-    self, Change, Dropped, Expected, MergeError, Plan, Project, RECORD, Record, RelPath, RuleText,
-    Written, fnv1a, general_hash,
+    self, Change, Dropped, Expected, Installed, MergeError, Plan, Project, RECORD, Record, RelPath,
+    RuleText, Written, fnv1a, general_hash,
 };
 
 /// The question asked before a plan that needs no consent is applied.
 const APPLY: &str = "Apply this plan? [y/N] ";
 
-/// The question asked when the plan replaces files that Agenticforge didn't write.
-const APPLY_AND_REPLACE: &str =
-    "Apply this plan, replacing the files Agenticforge didn't write? [y/N] ";
+/// What the question names when the plan replaces only files that Agenticforge didn't write.
+const REPLACE_NOT_WRITTEN: &str = "replacing the files Agenticforge didn't write";
 
-/// The question asked when the plan replaces files, some of which the user changed.
-const APPLY_AND_REPLACE_MARKED: &str = "Apply this plan, replacing the files marked? [y/N] ";
+/// What the question names when the plan replaces files, some of which the user changed, or when
+/// it also asks about something else.
+const REPLACE_MARKED: &str = "replacing the files marked";
 
-/// The question asked when the plan drops values a project filled in.
-const APPLY_AND_DROP: &str = "Apply this plan, dropping the values listed? [y/N] ";
+/// What the question names when the plan removes files the user changed.
+const REMOVE_MARKED: &str = "removing the files marked";
 
-/// The question asked when the plan replaces files and drops values.
-const APPLY_REPLACE_AND_DROP: &str =
-    "Apply this plan, replacing the files marked and dropping the values listed? [y/N] ";
+/// What the question names when the plan drops values a project filled in.
+const DROP: &str = "dropping the values listed";
 
 /// What a command prints once the plan is applied.
 const DONE: &str = "Done.\n";
@@ -67,7 +66,8 @@ pub(super) struct Recorded {
     text: Option<String>,
     /// The record.
     pub(super) record: Record,
-    /// The catalog's entry for each entry the record lists, by number.
+    /// The catalog's entry for each entry the record lists that this binary's catalog has, under
+    /// the same number, with the same kind and name, by number.
     pub(super) entries: BTreeMap<u32, &'static Entry>,
     /// The clients the project uses: those the record lists, and those its markers show.
     pub(super) clients: BTreeSet<Client>,
@@ -75,15 +75,26 @@ pub(super) struct Recorded {
 
 impl Recorded {
     /// Reads the record of `project`, looks up each of its entries and clients, and adds the
-    /// clients that the project's markers show.
+    /// clients that the project's markers show. A record that lists an entry this binary's
+    /// catalog doesn't have is refused.
     pub(super) fn read(project: &Project) -> Result<Self, Error> {
+        let recorded = Self::read_any(project)?;
+        for (&number, installed) in &recorded.record.entries {
+            recorded.known(number, installed)?;
+        }
+        Ok(recorded)
+    }
+
+    /// Reads the record as [`Recorded::read`] does, but keeps an entry that this binary's catalog
+    /// doesn't have, which `remove` can still remove, out of `entries` instead of refusing it.
+    pub(super) fn read_any(project: &Project) -> Result<Self, Error> {
         let path = RelPath::fixed(RECORD).map_err(Error::Path)?;
         let text = project.read(&path).map_err(Error::Project)?;
         let record = match &text {
             Some(text) => Record::parse(text).map_err(Error::Record)?,
             None => Record::default(),
         };
-        let entries = recorded_entries(&record)?;
+        let entries = recorded_entries(&record);
         let mut clients = recorded_clients(&record)?;
         clients.extend(clients::detect(project).map_err(Error::Clients)?);
         Ok(Self {
@@ -93,6 +104,23 @@ impl Recorded {
             entries,
             clients,
         })
+    }
+
+    /// The catalog's entry for the entry `number`, which the record lists as `installed`, or
+    /// [`Error::RecordedEntry`] when this binary's catalog doesn't have it.
+    pub(super) fn known(
+        &self,
+        number: u32,
+        installed: &Installed,
+    ) -> Result<&'static Entry, Error> {
+        self.entries
+            .get(&number)
+            .copied()
+            .ok_or_else(|| Error::RecordedEntry {
+                number,
+                kind: installed.kind.clone(),
+                name: installed.name.clone(),
+            })
     }
 
     /// The record as a plan writes it: with `clients`, and the entries the record lists.
@@ -129,21 +157,19 @@ impl Recorded {
     }
 }
 
-/// The catalog's entry for each entry the record lists, by number.
-fn recorded_entries(record: &Record) -> Result<BTreeMap<u32, &'static Entry>, Error> {
-    let mut entries = BTreeMap::new();
-    for (&number, recorded) in &record.entries {
-        let entry = catalog::find(number)
-            .ok()
-            .filter(|entry| entry.kind.name() == recorded.kind && entry.name == recorded.name)
-            .ok_or_else(|| Error::RecordedEntry {
-                number,
-                kind: recorded.kind.clone(),
-                name: recorded.name.clone(),
-            })?;
-        entries.insert(number, entry);
-    }
-    Ok(entries)
+/// The catalog's entry for each entry the record lists that this binary's catalog has: under the
+/// same number, with the same kind and name. A retired number has no entry.
+fn recorded_entries(record: &Record) -> BTreeMap<u32, &'static Entry> {
+    record
+        .entries
+        .iter()
+        .filter_map(|(&number, recorded)| {
+            catalog::find(number)
+                .ok()
+                .filter(|entry| entry.kind.name() == recorded.kind && entry.name == recorded.name)
+                .map(|entry| (number, entry))
+        })
+        .collect()
 }
 
 /// The clients the record lists.
@@ -179,13 +205,20 @@ pub(super) fn written(entry: &Entry, path: &RelPath, text: &str) -> Result<Writt
     })
 }
 
+/// Whether `text` is what Agenticforge wrote, whose hash is `hash`: as it is, or with each `\r\n`
+/// read as `\n`, as a checkout with Windows line endings holds it.
+pub(super) fn is_unchanged(text: &str, hash: u64) -> bool {
+    fnv1a(text.as_bytes()) == hash || fnv1a(text.replace("\r\n", "\n").as_bytes()) == hash
+}
+
 /// Why a file in a plan needs the user's consent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Conflict {
     /// The file exists, and the record doesn't list it, so the user wrote it. The plan creates
     /// it, which the checks refuse, unless the user agrees.
     NotWritten,
-    /// The record lists the file, and the user changed it since Agenticforge wrote it.
+    /// The record lists the file, and the user changed it since Agenticforge wrote it. The plan
+    /// replaces or removes it.
     Changed,
 }
 
@@ -210,8 +243,9 @@ pub(super) struct Planned {
 
 impl Planned {
     /// Prints the plan, checks it against the project, asks about it, unless `yes` is given, and
-    /// applies it. With `force`, or the user's `y`, the plan replaces the files that need consent
-    /// and drops the values listed; with `yes` alone, a plan that needs consent is refused.
+    /// applies it. With `force`, or the user's `y`, the plan replaces or removes the files that
+    /// need consent and drops the values listed; with `yes` alone, a plan that needs consent is
+    /// refused.
     pub(super) fn apply<I: BufRead, O: Write, E: Write>(
         self,
         yes: bool,
@@ -230,7 +264,9 @@ impl Planned {
             if context.interaction == Interaction::Script {
                 return Err(Error::NeedsYes);
             }
-            output.result(self.question(force)).map_err(Error::Output)?;
+            output
+                .result(&self.question(force))
+                .map_err(Error::Output)?;
             let answer = read_line(&mut context.input)?;
             if !answer.as_deref().is_some_and(is_yes) {
                 return Err(Error::Declined);
@@ -247,7 +283,7 @@ impl Planned {
         output.result(DONE).map_err(Error::Output)
     }
 
-    /// The plan, with each file that needs consent replaced, whatever it holds.
+    /// The plan, with each file that needs consent replaced or removed, whatever it holds.
     fn agreed(&self) -> Plan {
         let changes = self.plan.changes.iter().map(|change| match change {
             Change::CreateFile { path, content } | Change::ReplaceFile { path, content, .. }
@@ -256,6 +292,12 @@ impl Planned {
                 Change::ReplaceFile {
                     path: path.clone(),
                     content: content.clone(),
+                    expected: Expected::Anything,
+                }
+            }
+            Change::RemoveFile { path, .. } if self.conflicts.contains_key(path) => {
+                Change::RemoveFile {
+                    path: path.clone(),
                     expected: Expected::Anything,
                 }
             }
@@ -274,10 +316,15 @@ impl Planned {
             .plan
             .changes
             .iter()
-            .map(Change::path)
-            .find(|path| self.conflicts.get(*path) == Some(&Conflict::Changed));
-        if let Some(path) = changed {
-            return Err(Error::Project(install::Error::Changed(path.clone())));
+            .find(|change| self.conflicts.get(change.path()) == Some(&Conflict::Changed));
+        if let Some(change) = changed {
+            let path = change.path().clone();
+            return Err(match change {
+                Change::RemoveFile { .. } => Error::Removes(path),
+                Change::CreateFile { .. }
+                | Change::ReplaceFile { .. }
+                | Change::UpdateBlock { .. } => Error::Project(install::Error::Changed(path)),
+            });
         }
         if let Some((path, _)) = self.dropped.first() {
             return Err(Error::Drops(path.clone()));
@@ -285,23 +332,52 @@ impl Planned {
         Ok(self.plan)
     }
 
-    /// The question that asks for consent to this plan. With `force`, the consent is given, and
-    /// the question names nothing.
-    fn question(&self, force: bool) -> &'static str {
+    /// The question that asks for consent to this plan, naming what needs it: the files it
+    /// replaces, the files it removes, and the values it drops. With `force`, the consent is
+    /// given, and the question names nothing.
+    fn question(&self, force: bool) -> String {
         if force {
-            return APPLY;
+            return APPLY.to_owned();
         }
-        let replaces = !self.conflicts.is_empty();
-        let changed = self
-            .conflicts
-            .values()
-            .any(|conflict| *conflict == Conflict::Changed);
-        match (replaces, changed, self.dropped.is_empty()) {
-            (false, _, true) => APPLY,
-            (true, false, true) => APPLY_AND_REPLACE,
-            (true, true, true) => APPLY_AND_REPLACE_MARKED,
-            (false, _, false) => APPLY_AND_DROP,
-            (true, _, false) => APPLY_REPLACE_AND_DROP,
+        let (mut replaces, mut changed, mut removes) = (false, false, false);
+        for change in &self.plan.changes {
+            let Some(conflict) = self.conflicts.get(change.path()) else {
+                continue;
+            };
+            match change {
+                Change::RemoveFile { .. } => removes = true,
+                Change::CreateFile { .. }
+                | Change::ReplaceFile { .. }
+                | Change::UpdateBlock { .. } => {
+                    replaces = true;
+                    changed |= *conflict == Conflict::Changed;
+                }
+            }
+        }
+        let drops = !self.dropped.is_empty();
+        let mut needs = Vec::new();
+        if replaces {
+            // Named with something else, the files Agenticforge didn't write are "marked" too.
+            let only_not_written = !changed && !removes && !drops;
+            needs.push(if only_not_written {
+                REPLACE_NOT_WRITTEN
+            } else {
+                REPLACE_MARKED
+            });
+        }
+        if removes {
+            needs.push(REMOVE_MARKED);
+        }
+        if drops {
+            needs.push(DROP);
+        }
+        match needs.as_slice() {
+            [] => APPLY.to_owned(),
+            [one] => format!("Apply this plan, {one}? [y/N] "),
+            [one, two] => format!("Apply this plan, {one} and {two}? [y/N] "),
+            [first @ .., last] => {
+                format!("Apply this plan, {}, and {last}? [y/N] ", first.join(", "))
+            }
         }
     }
 }
@@ -329,6 +405,7 @@ impl fmt::Display for Planned {
                 Change::ReplaceFile { .. } if self.merged.contains(path) => "merge",
                 Change::ReplaceFile { .. } => "replace",
                 Change::UpdateBlock { .. } => "update block",
+                Change::RemoveFile { .. } => "remove",
             };
             let mark = match conflict {
                 Some(Conflict::NotWritten) => "  (Agenticforge didn't write it)",
@@ -529,18 +606,132 @@ mod tests {
     fn the_question_names_what_the_plan_needs_consent_for() {
         let mut planned = planned();
         let dropped_values = vec![(path("d"), vec![dropped("Time", " now")])];
-        assert_eq!(planned.question(true), APPLY);
-        assert_eq!(planned.question(false), APPLY_AND_REPLACE_MARKED);
+        assert_eq!(planned.question(true), "Apply this plan? [y/N] ");
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, replacing the files marked? [y/N] "
+        );
         planned.dropped.clone_from(&dropped_values);
-        assert_eq!(planned.question(false), APPLY_REPLACE_AND_DROP);
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, replacing the files marked and dropping the values listed? [y/N] "
+        );
         planned.conflicts.remove(&path("c"));
-        assert_eq!(planned.question(false), APPLY_REPLACE_AND_DROP);
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, replacing the files marked and dropping the values listed? [y/N] "
+        );
         planned.dropped.clear();
-        assert_eq!(planned.question(false), APPLY_AND_REPLACE);
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, replacing the files Agenticforge didn't write? [y/N] "
+        );
         planned.conflicts.clear();
-        assert_eq!(planned.question(false), APPLY);
+        assert_eq!(planned.question(false), "Apply this plan? [y/N] ");
         planned.dropped = dropped_values;
-        assert_eq!(planned.question(false), APPLY_AND_DROP);
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, dropping the values listed? [y/N] "
+        );
+    }
+
+    /// A plan that removes two files, of which the user changed the second.
+    fn planned_removal() -> Planned {
+        Planned {
+            clients: BTreeSet::new(),
+            note: None,
+            plan: Plan {
+                changes: vec![
+                    remove("a", Expected::Hash(1)),
+                    remove("b", Expected::Hash(2)),
+                    Change::UpdateBlock {
+                        path: path("AGENTS.md"),
+                        block: String::new(),
+                    },
+                ],
+            },
+            conflicts: [(path("b"), Conflict::Changed)].into(),
+            merged: BTreeSet::new(),
+            dropped: Vec::new(),
+        }
+    }
+
+    fn remove(text: &'static str, expected: Expected) -> Change {
+        Change::RemoveFile {
+            path: path(text),
+            expected,
+        }
+    }
+
+    #[test]
+    fn shows_a_removal_and_marks_a_changed_file_it_removes() {
+        assert_eq!(
+            planned_removal().to_string(),
+            "Clients: none\n\
+             Plan:\n  \
+             remove        a\n  \
+             remove        b  (changed since Agenticforge wrote it)\n  \
+             update block  AGENTS.md\n"
+        );
+    }
+
+    #[test]
+    fn agreed_removes_each_file_that_needs_consent_whatever_it_holds() {
+        assert_eq!(
+            planned_removal().agreed().changes[..2],
+            [
+                remove("a", Expected::Hash(1)),
+                remove("b", Expected::Anything)
+            ]
+        );
+    }
+
+    #[test]
+    fn without_consent_a_changed_file_to_remove_refuses_the_plan() {
+        let error = planned_removal().without_consent().unwrap_err();
+        assert!(
+            matches!(&error, Error::Removes(at) if at.as_str() == "b"),
+            "{error:?}"
+        );
+        let mut unchanged = planned_removal();
+        unchanged.conflicts.clear();
+        assert_eq!(unchanged.without_consent().unwrap(), planned_removal().plan);
+    }
+
+    #[test]
+    fn the_question_names_the_files_a_plan_removes() {
+        let mut planned = planned_removal();
+        assert_eq!(planned.question(true), "Apply this plan? [y/N] ");
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, removing the files marked? [y/N] "
+        );
+        // No command makes a plan that removes and replaces files, or removes files and drops
+        // values, today; the question still names each.
+        planned.plan.changes.push(create("c"));
+        planned.conflicts.insert(path("c"), Conflict::NotWritten);
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, replacing the files marked and removing the files marked? [y/N] "
+        );
+        planned.dropped = vec![(path("d"), vec![dropped("Time", " now")])];
+        assert_eq!(
+            planned.question(false),
+            "Apply this plan, replacing the files marked, removing the files marked, and dropping \
+             the values listed? [y/N] "
+        );
+    }
+
+    #[test]
+    fn is_unchanged_reads_windows_line_endings_as_written() {
+        let hash = fnv1a(b"one\ntwo\n");
+        assert!(is_unchanged("one\ntwo\n", hash));
+        assert!(is_unchanged("one\r\ntwo\r\n", hash));
+        assert!(!is_unchanged("one\ntwo\n\n", hash));
+        assert!(
+            is_unchanged("one\r\n", fnv1a(b"one\r\n")),
+            "the bytes as written"
+        );
     }
 
     #[test]

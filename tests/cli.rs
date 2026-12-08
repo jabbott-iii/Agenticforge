@@ -615,6 +615,148 @@ fn update_examples_in_the_reference_are_what_the_binary_prints() {
     );
 }
 
+/// What `remove 33` prints for the fixture project after `add 19 33`, before it asks or writes,
+/// as `docs/cli.md` shows it.
+const REMOVE_PLAN: &str = "Clients: claude-code\n\
+                           Plan:\n  \
+                           remove        .agents/skills/next-task/SKILL.md\n  \
+                           remove        .claude/skills/next-task/SKILL.md\n  \
+                           update block  AGENTS.md\n  \
+                           replace       .agenticforge/installed\n";
+
+/// What `remove 19` prints for the fixture project after `add 19`, once the project filled in the
+/// rule's values.
+const REMOVE_PLAN_CHANGED: &str = "Clients: claude-code\n\
+                                   Plan:\n  \
+                                   remove        .claude/rules/rust.md  (changed since \
+                                   Agenticforge wrote it)\n  \
+                                   update block  AGENTS.md\n  \
+                                   replace       .agenticforge/installed\n";
+
+/// What `remove 19 --yes` prints to standard error when the project filled in the rule's values,
+/// as `docs/cli.md` shows it.
+const REMOVE_CHANGED_ERROR: &str = "error: \".claude/rules/rust.md\" changed since Agenticforge \
+                                    wrote it\n\
+                                    Nothing was written. Copy what you need from the file, then \
+                                    pass `--force` to remove it, or leave its entry's number out, \
+                                    then run the command again.\n";
+
+/// A copy of the fixture project in which `add` installed `numbers`.
+fn project_with(numbers: &str) -> TempProject {
+    let project = TempProject::from_fixture("claude-code");
+    let output = agenticforge_in(&project, &["add", numbers, "--yes"]);
+    assert_eq!(output.status.code(), Some(0));
+    project
+}
+
+/// A copy of the fixture project with `rust` installed and its values filled in.
+fn project_with_a_filled_in_rule() -> TempProject {
+    let project = project_with("19");
+    let rule = catalog::find(19).unwrap().main_file().unwrap().text;
+    project.write(".claude/rules/rust.md", &filled(rule));
+    project
+}
+
+#[test]
+fn remove_deletes_the_files_the_record_lists_and_updates_the_block_and_the_record() {
+    let project = project_with("19,33");
+    assert_output(
+        &agenticforge_in(&project, &["remove", "33", "--yes"]),
+        Exit::Success,
+        &format!("{REMOVE_PLAN}Done.\n"),
+        "",
+    );
+    // The files left, the block, and the record are what adding `rust` alone writes.
+    assert_eq!(project.contents(), project_with("19").contents());
+    assert!(project.read("AGENTS.md").starts_with(FIXTURE_AGENTS));
+    assert_record_hashes(&project);
+    // The skill's folders stay, empty.
+    assert!(project.path(".agents/skills/next-task").is_dir());
+    assert!(project.path(".claude/skills/next-task").is_dir());
+}
+
+#[test]
+fn remove_exits_with_3_and_writes_nothing_when_a_file_was_changed() {
+    let project = project_with_a_filled_in_rule();
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["remove", "19", "--yes"]),
+        Exit::Refused,
+        REMOVE_PLAN_CHANGED,
+        REMOVE_CHANGED_ERROR,
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn remove_with_force_deletes_a_changed_file_and_exits_with_0() {
+    let project = project_with_a_filled_in_rule();
+    assert_output(
+        &agenticforge_in(&project, &["remove", "19", "--yes", "--force"]),
+        Exit::Success,
+        &format!("{REMOVE_PLAN_CHANGED}Done.\n"),
+        "",
+    );
+    assert_eq!(
+        project.files(),
+        [".agenticforge/installed", "AGENTS.md", "CLAUDE.md"]
+    );
+    let agents = project.read("AGENTS.md");
+    assert!(agents.starts_with(FIXTURE_AGENTS), "{agents}");
+    assert!(agents.contains("\nNothing is installed.\n"), "{agents}");
+    assert_eq!(project.read("CLAUDE.md"), FIXTURE_CLAUDE);
+    let record = project.read(".agenticforge/installed");
+    assert_eq!(
+        record
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect::<Vec<_>>(),
+        ["clients claude-code"]
+    );
+}
+
+#[test]
+fn remove_without_yes_exits_with_4_and_writes_nothing_when_no_one_can_be_asked() {
+    let project = project_with("19,33");
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["remove", "33"]),
+        Exit::Declined,
+        REMOVE_PLAN,
+        "error: nothing was written, because no one can be asked: standard input or standard \
+         output isn't a terminal\n\
+         Pass `--yes` to apply the plan without asking.\n",
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn remove_with_an_unknown_number_exits_with_2_and_writes_nothing() {
+    let project = project_with("19");
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["remove", "19", "9999", "--yes"]),
+        Exit::Usage,
+        "",
+        "error: no entry has the number 9999\n\
+         Run `agenticforge list` to see the number of each entry.\n",
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn remove_examples_in_the_reference_are_what_the_binary_prints() {
+    let reference = include_str!("../docs/cli.md");
+    assert!(
+        reference.contains(&format!("```text\n{REMOVE_PLAN}```\n")),
+        "docs/cli.md lacks the plan of `remove`"
+    );
+    assert!(
+        reference.contains(&format!("```text\n{REMOVE_CHANGED_ERROR}```\n")),
+        "docs/cli.md lacks the error of `remove`"
+    );
+}
+
 /// Each server built into the binary answers `server/discover` on standard output, with nothing
 /// else there, and exits with 0 when standard input closes. The binary has no server until task
 /// M4.4 adds `doctrina`.

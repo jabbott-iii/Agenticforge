@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
-exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1, M3.2, M4.1, and
+exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1, and
 M4.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
@@ -31,7 +31,9 @@ runs was 0.908 to 1.476 ms on the maintainer's machine, against a budget of 20 m
 merges a rule's new text with the **Project details** values a project filled in, keeping each
 value whose name the new rule still has and listing the others, and `agenticforge update` brings
 the installed rules and skills to the binary's Doctrina commit with those values kept, asking
-before it replaces a file the user changed. (2026-12-07)
+before it replaces a file the user changed, and `agenticforge remove` deletes the files the
+record lists for the entries named and updates the record and the block, asking before it removes
+a file the user changed. (2026-12-08)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -887,7 +889,7 @@ and `agenticforge update` brings it into their projects without losing the value
     replaces the general text and keeps the values; a skill the user changed is a conflict.
   - Verify: `cargo test --workspace --locked --test cli update` (expect pass)
 
-- [ ] **M3.3 — cli: `remove`**
+- [x] **M3.3 — cli: `remove`**
   - Note (from M2.5): add `Change::RemoveFile { path, expected: u64 }` to `src/install/plan.rs`,
     with its check (a regular file with that hash) in `check.rs` and the removal in `write.rs`.
   - Note (from M2.7): `add` refuses a record that names a retired or unknown entry, with
@@ -900,6 +902,50 @@ and `agenticforge update` brings it into their projects without losing the value
     entry's new version no longer lists in the record and on disk, since there is no
     `RemoveFile` yet; no entry has such a file today, as every skill has one file. With
     `RemoveFile`, `update` could remove it too, asking first when the user changed it.
+  - Note: on 2026-12-08 the maintainer chose three things for `remove`. A rule whose only change
+    is the values filled in under its **Project details** counts as changed, since removing it
+    deletes them, so it needs `--force` or a `y`; for `update` it doesn't. The folders a removal
+    leaves empty, such as `.agents/skills/<name>/`, stay. `update` keeps a file an entry's new
+    version no longer lists, as before; removing it is in the backlog.
+  - Note: done on 2026-12-08. `agenticforge remove <numbers> [--yes] [--force]` is
+    `src/cli/remove.rs`. `install::Change::RemoveFile { path, expected }` takes `Expected`, not the
+    planned `u64`, so a file the user agreed to remove goes whatever it holds; its check is
+    `ReplaceFile`'s, and `remove` in `src/install/write.rs` looks at each folder and the file again
+    and removes the file without creating a folder. `RelPath::recorded` makes a path from the
+    record's text, checked as fixed text is. `Recorded::read_any` in `src/cli/planned.rs` keeps an
+    entry the catalog doesn't have out of `entries` instead of refusing the record, so `remove`
+    removes such an entry from its record lines alone, as the note from M2.7 asks; `add` and
+    `update` still refuse it, and their advice now names `agenticforge remove`.
+  - Note: choices the spec left open, recorded in `docs/subsystems/cli.md`, `install.md`, and
+    `docs/cli.md`: a number the record doesn't list is looked up in the catalog after the record
+    is read, so an unknown or retired one exits with code 2 and one that names an entry is listed
+    under `Not installed, left out:`; a recorded file that is missing gets no change; a file that
+    is too large or isn't UTF-8 counts as changed; the record keeps its clients, with those the
+    markers show, as `update` writes them; with every entry removed, the block says "Nothing is
+    installed." and the record keeps its clients; an entry left installed that the catalog doesn't
+    have refuses the plan with exit code 3, since the block must list it; and a changed file
+    without consent is `cli::Error::Removes`, whose advice says to copy what is needed and pass
+    `--force`. `Planned::question` now builds each question from what the plan needs consent for,
+    which gives `update`'s questions the same text as before.
+  - Note: tests changed with the behavior. `rejects_a_planned_command_as_unknown` in
+    `src/cli/args.rs` became `rejects_a_command_it_does_not_have_as_unknown`, and it and
+    `an_unknown_command_exits_with_2_and_names_the_command` in `src/cli/mod.rs` name `uninstall`,
+    since `remove` exists and no command is planned. The help test expects the `remove` line.
+    `the_question_names_what_the_plan_needs_consent_for` in `src/cli/planned.rs` compares with the
+    same question texts, written out, since the constants it named became the parts of each
+    question. `refuses_a_record_that_lists_an_entry_this_catalog_does_not_have` in
+    `src/cli/add.rs` expects the new advice for an unknown entry; for an unknown client the
+    advice is as it was.
+  - Note: on 2026-12-08 with Rust 1.100.0 on Linux, `cargo test --workspace --locked --test cli
+    remove` passed (8 tests), and so did the workspace's 923 tests and the other checks in
+    "Everyday commands", the MSRV check with Rust 1.100 included. The end-to-end tests remove a
+    rule and a skill from a project that uses Claude Code, refuse a rule whose values were filled
+    in until `--force` is given, and check that the plan and the error in `docs/cli.md` are what
+    the binary prints. Coverage went from lines 99.08%, branches 88.85%, regions 98.49%, and
+    functions 98.70% to 99.11%, 88.30%, 98.53%, and 98.74%. Every line and branch added outside
+    the tests runs, both ways for a branch; branches fell because the new tests check error
+    variants with `matches!` and a guard, whose other side only a failing test takes (ADR-0017,
+    which measures branch coverage on a pinned nightly).
   - Depends: M2.7
   - Do: build `remove` as `docs/subsystems/cli.md` describes.
   - Accept: `remove` deletes only the files the record lists for those entries, refuses a file the
@@ -1307,5 +1353,7 @@ serves, and adds a rule, a skill, an agent, and an MCP server to a project with 
 | A first-party mutation-testing tool | Coverage is measured (M1.10) and a bug that changed behavior reaches `main` with every test passing |
 | A first-party audit of workflow expressions and permissions, beyond the pins `deps` checks | A workflow gains a `run:` step that expands an event field a user controls, such as a pull request title, or before the v0.1.0 tag (M6.7) |
 | Removing a client from a project's record | A user asks to stop writing a client's bridges |
+| `remove` also removes the folders it leaves empty, such as `.agents/skills/<name>/` (M3.3 leaves them, the maintainer's choice on 2026-12-08) | A user reports an empty folder left by `remove`, or a client warns about one |
+| `update` removes a file that an entry's new version no longer lists, with `RemoveFile`, asking first when the user changed it (M3.3 left it out, the maintainer's choice on 2026-12-08) | Doctrina removes or renames a file of a skill |
 | MCP entries that start the servers through `docker run` | A user installs Agenticforge only as the container image and wants clients to use its servers |
 | GitHub's workflow lockfile, `.github/workflows/actions.lock`, which the runner enforces and which rejects a commit that exists only in a fork; today the pins are only in the `uses:` lines (M1.5) | GitHub documents that Dependabot updates the lockfile, and the maintainer approves the `gh actions-lock` extension as a tool |

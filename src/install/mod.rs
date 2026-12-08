@@ -22,9 +22,9 @@
 //! rename. `docs/subsystems/install.md` is the design, and ADR-0010 the decision that writes stay
 //! inside the project root.
 //!
-//! Most changes create or replace a whole file. A file that the user shares with Agenticforge,
-//! such as `AGENTS.md`, gets a [`Change::UpdateBlock`] instead: Agenticforge owns only the lines
-//! between its two marker lines, and every byte outside them stays as it was.
+//! Most changes create, replace, or remove a whole file. A file that the user shares with
+//! Agenticforge, such as `AGENTS.md`, gets a [`Change::UpdateBlock`] instead: Agenticforge owns
+//! only the lines between its two marker lines, and every byte outside them stays as it was.
 //!
 //! # Example
 //!
@@ -95,7 +95,7 @@ impl Project {
     /// its folder with the same name in another case, and must not be a symbolic link. Every part
     /// but the last must be a folder, or missing. The last part must be missing for
     /// [`Change::CreateFile`], and a regular file that holds what [`Expected`] says for
-    /// [`Change::ReplaceFile`].
+    /// [`Change::ReplaceFile`] and [`Change::RemoveFile`].
     ///
     /// # Errors
     ///
@@ -111,15 +111,17 @@ impl Project {
     /// Checks `plan` as [`Project::check`] does, then makes its changes in order.
     ///
     /// A refused plan writes nothing. Each file is written whole or not at all: to a new
-    /// temporary file in its folder, then renamed over the target. If a write fails, the files
-    /// already written stay, and the error names the one that failed.
+    /// temporary file in its folder, then renamed over the target. A file is removed with the
+    /// folders it was in left as they are. If a change fails, the changes before it stay, and the
+    /// error names the file that failed.
     ///
     /// # Errors
     ///
     /// Returns what [`Project::check`] returns. While writing, returns [`Error::SymbolicLink`] or
-    /// [`Error::NotAFolder`] for one that appeared after the checks,
-    /// [`Error::TemporaryNamesTaken`] when every temporary name beside a file is taken, and
-    /// [`Error::Io`] when a folder or file can't be created, written, or renamed.
+    /// [`Error::NotAFolder`] for one that appeared after the checks, and, for a file to remove,
+    /// [`Error::NotAFile`] or [`Error::Missing`] too; [`Error::TemporaryNamesTaken`] when every
+    /// temporary name beside a file is taken; and [`Error::Io`] when a folder or file can't be
+    /// created, written, renamed, or removed.
     pub fn apply(&self, plan: &Plan) -> Result<(), Error> {
         self.check(plan)?;
         plan.changes
@@ -160,8 +162,9 @@ impl Project {
 /// [`Project::check`] returns every variant but [`Error::TemporaryNamesTaken`], and returns it
 /// before anything is written. While [`Project::apply`] writes, it can also return
 /// [`Error::SymbolicLink`] or [`Error::NotAFolder`], for one that appeared after the checks,
-/// [`Error::TemporaryNamesTaken`], or [`Error::Io`]; the files before the one that failed are
-/// written by then.
+/// [`Error::NotAFile`] or [`Error::Missing`] for a file to remove,
+/// [`Error::TemporaryNamesTaken`], or [`Error::Io`]; the changes before the one that failed are
+/// made by then.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
@@ -180,9 +183,9 @@ pub enum Error {
     },
     /// A file exists where the plan creates one.
     Exists(RelPath),
-    /// The file the plan replaces doesn't exist anymore.
+    /// The file the plan replaces or removes doesn't exist anymore.
     Missing(RelPath),
-    /// The file the plan replaces doesn't hold what Agenticforge wrote anymore.
+    /// The file the plan replaces or removes doesn't hold what Agenticforge wrote anymore.
     Changed(RelPath),
     /// A file that Agenticforge reads whole is larger than 1 MiB, the most it reads: the shared
     /// file whose block the plan edits, or the record of installed entries.
@@ -304,6 +307,8 @@ pub enum Action {
     WriteTemporary,
     /// Renaming a temporary file over its target.
     Replace,
+    /// Removing a file.
+    Remove,
 }
 
 impl fmt::Display for Action {
@@ -316,6 +321,7 @@ impl fmt::Display for Action {
             Self::CreateTemporary => "create the temporary file",
             Self::WriteTemporary => "write the temporary file",
             Self::Replace => "replace",
+            Self::Remove => "remove",
         })
     }
 }
@@ -640,6 +646,104 @@ mod tests {
                 "{missing}: {error:?}"
             );
         }
+    }
+
+    fn remove(text: &'static str, expected: Expected) -> Change {
+        Change::RemoveFile {
+            path: path(text),
+            expected,
+        }
+    }
+
+    #[test]
+    fn install_removes_a_file_that_still_holds_what_it_wrote_and_leaves_its_folders() {
+        let project = TempProject::new();
+        project.write(".agents/skills/next-task/SKILL.md", "skill\n");
+        let expected = Expected::Hash(fnv1a(b"skill\n"));
+        let plan = Plan {
+            changes: vec![remove(".agents/skills/next-task/SKILL.md", expected)],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            project.tree(),
+            [".agents/", ".agents/skills/", ".agents/skills/next-task/"]
+        );
+    }
+
+    #[test]
+    fn install_removes_any_content_when_the_user_agreed() {
+        let project = TempProject::new();
+        project.write(".claude/rules/rust.md", "the user's own\n");
+        let plan = Plan {
+            changes: vec![remove(".claude/rules/rust.md", Expected::Anything)],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(project.tree(), [".claude/", ".claude/rules/"]);
+    }
+
+    #[test]
+    fn install_refuses_to_remove_a_file_someone_edited() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        project.write(".claude/rules/rust.md", "edited\n");
+        let expected = Expected::Hash(fnv1a(b"as written\n"));
+        let plan = plan_after_a_good_change(remove(".claude/rules/rust.md", expected));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::Changed(path) if path.as_str() == ".claude/rules/rust.md"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_to_remove_a_file_that_is_gone() {
+        for missing in [".claude", ".claude/rules/rust.md"] {
+            let project = TempProject::new();
+            let outside = TempProject::new();
+            if missing != ".claude" {
+                project.folder(".claude/rules");
+            }
+            let plan =
+                plan_after_a_good_change(remove(".claude/rules/rust.md", Expected::Anything));
+            let error = refuse(&project, &outside, &plan);
+            assert!(
+                matches!(&error, Error::Missing(path) if path.as_str() == ".claude/rules/rust.md"),
+                "{missing}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn install_refuses_to_remove_through_a_symbolic_link_or_a_folder() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("rules/rust.md", "theirs\n");
+        project.folder(".claude");
+        project.link_folder(".claude/rules", &outside.path("rules"));
+        let plan = plan_after_a_good_change(remove(".claude/rules/rust.md", Expected::Anything));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == ".claude/rules"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.folder(".claude/rules");
+        project.link_file(".claude/rules/rust.md", &outside.path("rules/rust.md"));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == ".claude/rules/rust.md"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.folder(".claude/rules/rust.md");
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::NotAFile(path) if path.as_str() == ".claude/rules/rust.md"),
+            "{error:?}"
+        );
+        assert_eq!(outside.tree(), ["rules/", "rules/rust.md: theirs\n"]);
     }
 
     #[test]
@@ -1063,6 +1167,7 @@ mod tests {
                 "couldn't write the temporary file \".\"",
             ),
             (Action::Replace, "couldn't replace \".\""),
+            (Action::Remove, "couldn't remove \".\""),
         ];
         for (action, message) in actions {
             let error = Error::io(action, ".", io::Error::other("disk full"));

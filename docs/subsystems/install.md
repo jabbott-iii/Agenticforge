@@ -6,9 +6,8 @@ recording what it installed, and merging updated rules with the values a user fi
 project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-root.md)), and
 this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
 writer in `src/install/`, task M2.6 the managed block and the look for a client's markers, task
-M2.7 the record of installed entries, task M3.1 the merge of a rule's **Project details**, and
-task M3.2 the hash of a rule's general text, which `update` uses; task M3.3 adds the removal of
-files.
+M2.7 the record of installed entries, task M3.1 the merge of a rule's **Project details**, task
+M3.2 the hash of a rule's general text, which `update` uses, and task M3.3 the removal of files.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -41,10 +40,16 @@ Built in M2.5 as `RelPath` in `src/install/path.rs`, which settled these details
   Windows would silently shorten to `rust`.
 - The last rule, about case, depends on what exists, so the checks before writing apply it.
 
+M3.3 added a third source of paths for `remove`: `RelPath::recorded` takes a path that the record
+of installed entries lists, and checks each of its parts as it checks a fixed part. The record
+comes from the project, so this is the one `RelPath` made from text the program didn't write; its
+parts still can't be empty, end with `.`, or hold a character other than the ASCII letters,
+digits, `.`, `_`, and `-`.
+
 ## Plans
 
-Built in M2.5 in `src/install/plan.rs`, with the first two kinds of change, and `UpdateBlock` in
-M2.6. Each of the others joins with the task that builds what it needs:
+Built in M2.5 in `src/install/plan.rs`, with the first two kinds of change, `UpdateBlock` in
+M2.6, and `RemoveFile` in M3.3. The last joins with the task that builds what it needs:
 
 ```rust
 #[non_exhaustive]
@@ -52,8 +57,8 @@ pub enum Change {
     CreateFile { path: RelPath, content: String },
     ReplaceFile { path: RelPath, content: String, expected: Expected },
     UpdateBlock { path: RelPath, block: String }, // the managed block in AGENTS.md (M2.6)
+    RemoveFile { path: RelPath, expected: Expected }, // (M3.3)
     // Planned: EditConfig { path: RelPath, edit: ConfigEdit }, an MCP server entry (M4.6)
-    // Planned: RemoveFile { path: RelPath, expected: u64 } (M3.3)
 }
 pub enum Expected {
     Hash(u64), // the FNV-1a hash of what Agenticforge wrote
@@ -65,7 +70,8 @@ pub struct Plan { pub changes: Vec<Change> }
 `RelPath` is the only path type that can be written; it can only be made by the checks above.
 `Project::check(&plan)` runs the checks below, and `Project::apply(&plan)` runs them again and
 then writes. The design's `expected: Option<u64>` became `Expected`, because `None` hid what it
-meant: replace whatever the file holds.
+meant: replace whatever the file holds. The design's `RemoveFile { expected: u64 }` took
+`Expected` too, so that a file the user agreed to remove is removed whatever it holds.
 
 ## Checks before writing
 
@@ -98,9 +104,9 @@ refuses the whole plan with its own `Error` variant:
 3. The part, read with `std::fs::symlink_metadata`, isn't a symbolic link (`SymbolicLink`); on
    Windows that includes a junction. Every part but the last is a folder (`NotAFolder`), and the
    last a regular file (`NotAFile`). A part that is missing ends the walk.
-4. `CreateFile` finds nothing at its path (`Exists`). `ReplaceFile` finds a file (`Missing`), and
-   for `Expected::Hash`, one whose bytes still have that hash (`Changed`). The file is hashed as it
-   is read, so a large one isn't held in memory.
+4. `CreateFile` finds nothing at its path (`Exists`). `ReplaceFile` and `RemoveFile` find a file
+   (`Missing`), and for `Expected::Hash`, one whose bytes still have that hash (`Changed`). The
+   file is hashed as it is read, so a large one isn't held in memory.
 5. `UpdateBlock` finds nothing at its path, or a file that is at most 1 MiB (`TooLarge`), is UTF-8
    text (`NotUtf8`), and has its markers in place (`Markers`), as "Managed blocks" describes.
 
@@ -130,6 +136,15 @@ Built in M2.5 in `src/install/write.rs`, which settled these details:
 - A replaced file gets the permissions of a new file, not the old file's.
 - If a write fails partway through a plan, the files already written stay, each whole, and the
   error names the file that failed.
+
+M3.3 added the removal of a file, in `remove` in `src/install/write.rs`. It creates no folder: it
+looks at each folder on the way again, and refuses a symbolic link (`SymbolicLink`), a file where a
+folder should be (`NotAFolder`), and a folder that is gone (`Missing`); then it looks at the file
+again, refuses a symbolic link, a folder, or anything else that isn't a regular file, and a file
+that is gone, and removes it with `std::fs::remove_file`. A removal that fails is
+`Error::Io` with `Action::Remove`. The folders the file was in stay, even when it leaves them
+empty, the maintainer's choice on 2026-12-08: the record names files, not folders, and Git
+doesn't track an empty folder.
 
 ## Managed blocks
 
@@ -233,9 +248,17 @@ clients claude-code
 - **What a path in it may do.** `add` and `update` only compare the record's paths with the
   paths of the layout, to tell which files are their own; they never read, write, or remove a file
   because the record names it. A file that the layout no longer lists stays in the record and on
-  disk until `remove` (M3.3) can remove it; no entry has one yet, since every skill has one
-  file. A number, kind, name, or client that this binary's catalog doesn't have is
-  refused, because the record is from a newer `agenticforge` or was edited.
+  disk until the entry is removed; no entry has one yet, since every skill has one file. A
+  number, kind, name, or client that this binary's catalog doesn't have is refused, because the
+  record is from a newer `agenticforge` or was edited.
+- **What `remove` does with a path in it** (M3.3). `remove` reads and removes the files the record
+  lists for the entries it removes, through `RelPath::recorded`, so it also removes an entry that
+  this binary's catalog doesn't have. A path in a record can name any file in the project, so the
+  plan prints each one, a file whose hash isn't the record's needs the user's consent, and the
+  checks refuse a path that runs through a symbolic link, as for every change. A record that
+  lists `AGENTS.md` or the record itself as an entry's file is refused, since the plan also
+  writes that file (`Overlap`). What a hostile record can do is limited to the project root, whose
+  files the record's author could change anyway.
 
 Each file's hash is a 64-bit FNV-1a of its bytes, used only to tell whether the user changed the
 file; it is not a security check ([`docs/02-dependency-policy.md`](../02-dependency-policy.md)).
@@ -324,9 +347,9 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 
 | Invariant | Test |
 | --- | --- |
-| 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs` |
-| 3 | end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7); for a file the user changed, `update_exits_with_3_and_writes_nothing_when_a_skill_was_changed` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/update.rs` a changed skill, a skill that isn't text, a rule edited outside its values, and a file Agenticforge didn't write where a bridge goes (M3.2) |
+| 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs`. For removal (M3.3): `install_refuses_to_remove_through_a_symbolic_link_or_a_folder`, `install_refuses_to_remove_a_file_someone_edited`, and `install_refuses_to_remove_a_file_that_is_gone` in `src/install/mod.rs`; the `refuses_to_remove_…` and `reports_…` tests in `src/install/write.rs` for a link, a file, or a folder that appears after the checks; `rejects_a_recorded_path_that_could_leave_the_root` in `src/install/path.rs`; and, in `src/cli/remove.rs`, a recorded file reached through a symbolic link and a record that lists `AGENTS.md` |
+| 3 | for a file the user changed, which `remove` deletes, `remove_exits_with_3_and_writes_nothing_when_a_file_was_changed` and `remove_with_force_deletes_a_changed_file_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/remove.rs` a rule with its values filled in, a changed copy of a skill, and a file that isn't text (M3.3); end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7); for a file the user changed, `update_exits_with_3_and_writes_nothing_when_a_skill_was_changed` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/update.rs` a changed skill, a skill that isn't text, a rule edited outside its values, and a file Agenticforge didn't write where a bridge goes (M3.2) |
 | 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
 | 5 | tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1). Built in `tests/merge.rs`, through the public API, because `install` may not use `catalog` (`docs/01-architecture.md`, "Layers"): `merge_of_each_rule_from_its_first_doctrina_version_keeps_every_filled_in_value` fills in every value of each rule as Doctrina first added it, from `tests/fixtures/rules/`, or of its current text for the 13 rules that haven't changed, merges it into the current text, and compares the result with the current text filled in by name; `merge_of_a_rule_from_its_first_version_adds_each_new_value_as_a_placeholder` checks the five values Doctrina added since; `merge_of_this_repository_s_own_rules_keeps_each_value_it_filled_in` merges the seven rules in `.claude/rules/`. Built in `src/install/merge.rs`, as unit tests: `merge_gives_an_added_value_its_placeholder`, `merge_drops_a_removed_value_only_from_the_text_and_lists_it`, and `merge_gives_a_renamed_value_its_placeholder_and_lists_the_old_one` on small fixtures; and `merge_keeps_every_filled_in_value_of_generated_rules`, over 512 seeds, which also merges each result again and gets it back unchanged. Through the binary (M3.2): `update_keeps_the_values_of_an_older_rule_and_exits_with_0` in `tests/cli.rs` updates `rust` as Doctrina first added it, with its 14 values filled in, and checks the file against the merge and the record's hashes against the file |
 | 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
-| 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `update` in M3.2: `update_keeps_the_values_of_an_older_rule_and_exits_with_0` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` check each hash in the record, the second hash of each rule included, against the file. Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |
+| 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `remove` in M3.3: `remove_deletes_the_files_the_record_lists_and_updates_the_block_and_the_record` checks that the files, the block, and the record left are those that adding the entries left alone writes, and each hash in the record against its file, and `remove_with_force_deletes_a_changed_file_and_exits_with_0` that a record with every entry removed keeps its clients. Built for `update` in M3.2: `update_keeps_the_values_of_an_older_rule_and_exits_with_0` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` check each hash in the record, the second hash of each rule included, against the file. Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |

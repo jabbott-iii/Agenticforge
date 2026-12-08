@@ -74,6 +74,8 @@ pub(crate) enum Request {
     Add(Add),
     /// Bring installed entries of the project in the current folder to this binary's version.
     Update(Update),
+    /// Remove installed entries from the project in the current folder.
+    Remove(Remove),
     /// Run the MCP server with this name, which may not exist.
     Mcp(OsString),
 }
@@ -102,6 +104,17 @@ pub(crate) struct Update {
     pub(crate) yes: bool,
     /// Whether `--force` was given: also replace the files the user changed, and drop the values
     /// the new rules have no name for.
+    pub(crate) force: bool,
+}
+
+/// What `agenticforge remove` asks for: the entries, and how to confirm.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Remove {
+    /// The numbers of the entries to remove, each once, which may not exist.
+    pub(crate) numbers: BTreeSet<u32>,
+    /// Whether `--yes` was given: apply the plan without asking.
+    pub(crate) yes: bool,
+    /// Whether `--force` was given: also remove the files the user changed.
     pub(crate) force: bool,
 }
 
@@ -192,6 +205,22 @@ pub(crate) const UPDATE: Command = Command {
     flags: &[YES, UPDATE_FORCE],
 };
 
+/// The flag of `agenticforge remove` that also removes what the user changed.
+const REMOVE_FORCE: Flag = Flag {
+    name: "--force",
+    summary: "Also remove the files you changed since Agenticforge wrote them",
+    request: None,
+};
+
+/// `agenticforge remove <numbers>`, which removes installed entries from the project in the
+/// current folder.
+pub(crate) const REMOVE: Command = Command {
+    name: "agenticforge remove",
+    usage: "agenticforge remove <numbers> [--yes] [--force]",
+    summary: "Remove the installed entries with <numbers> from the project in this folder",
+    flags: &[YES, REMOVE_FORCE],
+};
+
 /// `agenticforge mcp <name>`, which runs an MCP server built into the binary until standard input
 /// closes.
 pub(crate) const MCP: Command = Command {
@@ -202,7 +231,7 @@ pub(crate) const MCP: Command = Command {
 };
 
 /// Every command of `agenticforge`, starting with `agenticforge` itself.
-pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, ADD, UPDATE, MCP];
+pub const COMMANDS: &[Command] = &[ROOT, LIST, SHOW, ADD, UPDATE, REMOVE, MCP];
 
 /// A command line that `agenticforge` doesn't accept.
 #[derive(Debug, PartialEq, Eq)]
@@ -299,23 +328,23 @@ impl fmt::Display for Shown<'_> {
 /// With no arguments, it asks for the list and the prompt. A flag that must stand alone, such as
 /// `--help`, has to be the only argument. `list` takes nothing more, or `--kind` and a kind.
 /// `show` takes exactly one more argument, an entry number, which the parser doesn't look up.
-/// `add` takes entry numbers and its flags, in any order, and `update` takes its flags and, in any
-/// order among them, entry numbers or none. `mcp` takes exactly one more argument, the server's
-/// name, which the parser doesn't look up either.
+/// `add` and `remove` take entry numbers and their flags, in any order, and `update` takes its
+/// flags and, in any order among them, entry numbers or none. `mcp` takes exactly one more
+/// argument, the server's name, which the parser doesn't look up either.
 ///
 /// # Errors
 ///
 /// Returns [`UsageError::UnknownFlag`] for an argument that starts with `-` and isn't one of the
 /// flags in [`ROOT`], or that follows a command and isn't one of its flags;
 /// [`UsageError::UnknownCommand`] for any other first argument that isn't one of those flags or a
-/// command; [`UsageError::MissingArgument`] for `show` without a number, `add` without numbers,
-/// `update` with arguments that hold no numbers, `mcp` without a name, `--kind` without a kind,
-/// or `--client` without a client;
+/// command; [`UsageError::MissingArgument`] for `show` without a number, `add` or `remove`
+/// without numbers, `update` with arguments that hold no numbers, `mcp` without a name, `--kind`
+/// without a kind, or `--client` without a client;
 /// [`UsageError::UnknownKind`] for a kind that isn't `rule` or `skill`;
 /// [`UsageError::UnknownClient`] for a client Agenticforge doesn't know;
 /// [`UsageError::InvalidNumber`] for a number that isn't one; [`UsageError::InvalidNumbers`],
-/// [`UsageError::BackwardRange`], or [`UsageError::TooManyNumbers`] for the numbers of `add` or
-/// `update`; and
+/// [`UsageError::BackwardRange`], or [`UsageError::TooManyNumbers`] for the numbers of `add`,
+/// `update`, or `remove`; and
 /// [`UsageError::UnexpectedArgument`] for an argument after a flag that must stand alone, or
 /// after the last argument a command takes.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request, UsageError> {
@@ -328,6 +357,7 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request,
         Some("show") => return parse_show(args),
         Some("add") => return parse_add(args),
         Some("update") => return parse_update(args),
+        Some("remove") => return parse_remove(args),
         Some("mcp") => return parse_mcp(args),
         _ => {}
     }
@@ -438,37 +468,78 @@ fn parse_add(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageE
     Ok(Request::Add(add))
 }
 
-/// Reads the arguments after `update`: entry numbers or none, and the flags of `update`, in any
-/// order.
-fn parse_update(args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
-    let mut update = Update::default();
+/// The arguments of `update` and `remove`: entry numbers, `--yes`, and the command's `--force`.
+#[derive(Debug, Default)]
+struct NumbersAndFlags {
+    /// The numbers, each once.
+    numbers: BTreeSet<u32>,
+    /// Whether any argument was read as numbers, even one with only separators in it.
+    named: bool,
+    /// Whether `--yes` was given.
+    yes: bool,
+    /// Whether `--force` was given.
+    force: bool,
+}
+
+/// Reads entry numbers, `--yes`, and `force`, the command's `--force`, in any order.
+fn numbers_and_flags(
+    args: impl Iterator<Item = OsString>,
+    force: &Flag,
+) -> Result<NumbersAndFlags, UsageError> {
+    let mut read = NumbersAndFlags::default();
     let mut numbers = Numbers::default();
-    let mut named = false;
     for argument in args {
         if argument == YES.name {
-            update.yes = true;
-        } else if argument == UPDATE_FORCE.name {
-            update.force = true;
+            read.yes = true;
+        } else if argument == force.name {
+            read.force = true;
         } else if starts_with_dash(&argument) {
             return Err(UsageError::UnknownFlag(argument));
         } else {
-            named = true;
+            read.named = true;
             match argument.into_string() {
                 Ok(text) => numbers.read(&text)?,
                 Err(argument) => return Err(UsageError::InvalidNumbers(argument)),
             }
         }
     }
-    update.numbers = numbers.into_set();
+    read.numbers = numbers.into_set();
+    Ok(read)
+}
+
+/// Reads the arguments after `update`: entry numbers or none, and the flags of `update`, in any
+/// order.
+fn parse_update(args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
+    let read = numbers_and_flags(args, &UPDATE_FORCE)?;
     // Arguments with only separators, such as an empty one, name no entries; they don't stand
     // for every installed entry, which `update` with no numbers at all does.
-    if named && update.numbers.is_empty() {
+    if read.named && read.numbers.is_empty() {
         return Err(UsageError::MissingArgument {
             command: UPDATE.name,
             what: "entry numbers, such as 1 4 7-9, or no numbers at all to update every entry",
         });
     }
-    Ok(Request::Update(update))
+    Ok(Request::Update(Update {
+        numbers: read.numbers,
+        yes: read.yes,
+        force: read.force,
+    }))
+}
+
+/// Reads the arguments after `remove`: entry numbers, and the flags of `remove`, in any order.
+fn parse_remove(args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
+    let read = numbers_and_flags(args, &REMOVE_FORCE)?;
+    if read.numbers.is_empty() {
+        return Err(UsageError::MissingArgument {
+            command: REMOVE.name,
+            what: "entry numbers, such as 1 4 7-9",
+        });
+    }
+    Ok(Request::Remove(Remove {
+        numbers: read.numbers,
+        yes: read.yes,
+        force: read.force,
+    }))
 }
 
 /// Reads the arguments after `mcp`: one server name, which isn't a flag.
@@ -623,10 +694,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_planned_command_as_unknown() {
+    fn rejects_a_command_it_does_not_have_as_unknown() {
         assert_eq!(
-            parse_strs(&["remove"]),
-            Err(UsageError::UnknownCommand("remove".into()))
+            parse_strs(&["uninstall", "19"]),
+            Err(UsageError::UnknownCommand("uninstall".into()))
         );
     }
 
@@ -1152,6 +1223,74 @@ mod tests {
         let numbers = OsString::from_vec(vec![b'1', 0xFF]);
         assert_eq!(
             parse([OsString::from("update"), numbers.clone()]),
+            Err(UsageError::InvalidNumbers(numbers))
+        );
+    }
+
+    #[test]
+    fn reads_the_numbers_and_flags_of_remove_in_any_order() {
+        assert_eq!(
+            parse_strs(&["remove", "--force", "3,12-13", "--yes", "7"]),
+            Ok(Request::Remove(Remove {
+                numbers: [3, 7, 12, 13].into(),
+                yes: true,
+                force: true,
+            }))
+        );
+        assert_eq!(
+            parse_strs(&["remove", "19"]),
+            Ok(Request::Remove(Remove {
+                numbers: [19].into(),
+                ..Remove::default()
+            }))
+        );
+    }
+
+    #[test]
+    fn rejects_remove_without_numbers() {
+        for args in [&["remove"][..], &["remove", "--yes"], &["remove", "", ","]] {
+            assert_eq!(
+                parse_strs(args),
+                Err(UsageError::MissingArgument {
+                    command: "agenticforge remove",
+                    what: "entry numbers, such as 1 4 7-9",
+                }),
+                "{args:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_an_unknown_flag_or_invalid_numbers_after_remove() {
+        for flag in ["--client", "--help", "-5", "--force=yes"] {
+            assert_eq!(
+                parse_strs(&["remove", "1", flag]),
+                Err(UsageError::UnknownFlag(flag.into())),
+                "{flag}"
+            );
+        }
+        assert_eq!(
+            parse_strs(&["remove", "3-"]),
+            Err(UsageError::InvalidNumbers("3-".into()))
+        );
+        assert_eq!(
+            parse_strs(&["remove", "9-1"]),
+            Err(UsageError::BackwardRange("9-1".into()))
+        );
+        assert_eq!(
+            parse_strs(&["remove", "1-600", "601-1001"]),
+            Err(UsageError::TooManyNumbers)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_remove_numbers_that_are_not_utf8() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let numbers = OsString::from_vec(vec![b'1', 0xFF]);
+        assert_eq!(
+            parse([OsString::from("remove"), numbers.clone()]),
             Err(UsageError::InvalidNumbers(numbers))
         );
     }

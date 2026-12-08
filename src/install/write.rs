@@ -17,9 +17,9 @@
 //!
 //! Each file is written to a new temporary file in its folder, synced to the disk, and renamed
 //! over the target, so a reader sees the old file or the new one, never half of one. Folders are
-//! created one at a time, and each existing one is looked at again first.
+//! created one at a time, and each existing one is looked at again first. A file is removed after
+//! each folder on its way, and the file itself, are looked at again; its folders stay.
 
-use std::borrow::Cow;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -34,15 +34,42 @@ pub(crate) const TEMPORARY_NAMES: u32 = 16;
 /// Applies `change` to the project at `root`. A block edit reads the shared file again, so the
 /// block goes into the text the file holds now.
 pub(crate) fn write(root: &Path, change: &Change) -> Result<(), Error> {
-    let path = change.path();
-    let folder = make_folders(root, path)?;
-    let content = match change {
-        Change::CreateFile { content, .. } | Change::ReplaceFile { content, .. } => {
-            Cow::Borrowed(content.as_str())
+    match change {
+        Change::CreateFile { path, content } | Change::ReplaceFile { path, content, .. } => {
+            let folder = make_folders(root, path)?;
+            replace(&folder, path, content.as_bytes())
         }
-        Change::UpdateBlock { block, .. } => Cow::Owned(spliced(root, path, block)?),
-    };
-    replace(&folder, path, content.as_bytes())
+        Change::UpdateBlock { path, block } => {
+            let folder = make_folders(root, path)?;
+            let content = spliced(root, path, block)?;
+            replace(&folder, path, content.as_bytes())
+        }
+        Change::RemoveFile { path, .. } => remove(root, path),
+    }
+}
+
+/// Removes the file `path` names, and leaves its folders. The checks already refused a symbolic
+/// link or a file on the way, and a file that is missing; looking again here leaves less time for
+/// one to appear.
+fn remove(root: &Path, path: &RelPath) -> Result<(), Error> {
+    for folder in path.folders() {
+        match inspect(&folder.to_path(root))
+            .map_err(|source| Error::io(Action::Inspect, folder.as_str(), source))?
+        {
+            Entry::Folder => {}
+            Entry::Missing => return Err(Error::Missing(path.clone())),
+            Entry::SymbolicLink => return Err(Error::SymbolicLink(folder)),
+            Entry::File | Entry::Other => return Err(Error::NotAFolder(folder)),
+        }
+    }
+    let full = path.to_path(root);
+    match inspect(&full).map_err(|source| Error::io(Action::Inspect, path.as_str(), source))? {
+        Entry::File => {}
+        Entry::Missing => return Err(Error::Missing(path.clone())),
+        Entry::SymbolicLink => return Err(Error::SymbolicLink(path.clone())),
+        Entry::Folder | Entry::Other => return Err(Error::NotAFile(path.clone())),
+    }
+    fs::remove_file(&full).map_err(|source| Error::io(Action::Remove, path.as_str(), source))
 }
 
 /// Creates each folder of `path` that is missing, from the root down, and returns the last one.
@@ -364,5 +391,133 @@ mod tests {
             "{error:?}"
         );
         assert_eq!(project.tree(), ["a/", "a/b/"]);
+    }
+
+    fn remove_file(text: &'static str) -> Change {
+        Change::RemoveFile {
+            path: path(text),
+            expected: crate::install::Expected::Anything,
+        }
+    }
+
+    #[test]
+    fn removes_a_file_and_leaves_its_folders() {
+        let project = TempProject::new();
+        project.write("a/b/c.md", "text\n");
+        project.write("a/d.md", "kept\n");
+        write(project.root(), &remove_file("a/b/c.md")).unwrap();
+        assert_eq!(project.tree(), ["a/", "a/b/", "a/d.md: kept\n"]);
+    }
+
+    #[test]
+    fn refuses_to_remove_through_a_symbolic_link_that_appears_where_a_folder_goes() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("c.md", "theirs\n");
+        project.folder("a");
+        project.link_folder("a/b", outside.root());
+        let error = write(project.root(), &remove_file("a/b/c.md")).unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "a/b"),
+            "{error:?}"
+        );
+        assert_eq!(outside.tree(), ["c.md: theirs\n"]);
+    }
+
+    #[test]
+    fn refuses_to_remove_a_symbolic_link_that_appears_at_the_file() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("c.md", "theirs\n");
+        project.folder("a");
+        project.link_file("a/c.md", &outside.path("c.md"));
+        let error = write(project.root(), &remove_file("a/c.md")).unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "a/c.md"),
+            "{error:?}"
+        );
+        assert_eq!(outside.tree(), ["c.md: theirs\n"]);
+        assert_eq!(
+            inspect(&project.path("a/c.md")).unwrap(),
+            Entry::SymbolicLink
+        );
+    }
+
+    #[test]
+    fn refuses_to_remove_through_a_file_or_a_folder_that_appears_after_the_checks() {
+        let project = TempProject::new();
+        project.write("a", "");
+        let error = write(project.root(), &remove_file("a/c.md")).unwrap_err();
+        assert!(
+            matches!(&error, Error::NotAFolder(path) if path.as_str() == "a"),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a: "]);
+
+        let project = TempProject::new();
+        project.folder("a/c.md");
+        let error = write(project.root(), &remove_file("a/c.md")).unwrap_err();
+        assert!(
+            matches!(&error, Error::NotAFile(path) if path.as_str() == "a/c.md"),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a/", "a/c.md/"]);
+    }
+
+    #[test]
+    fn reports_a_file_to_remove_that_is_gone_or_whose_folder_is_gone() {
+        let project = TempProject::new();
+        for (text, folders) in [("a/b/c.md", vec![]), ("a/c.md", vec!["a/"])] {
+            if !folders.is_empty() {
+                project.folder("a");
+            }
+            let error = write(project.root(), &remove_file(text)).unwrap_err();
+            assert!(
+                matches!(&error, Error::Missing(path) if path.as_str() == text),
+                "{error:?}"
+            );
+            assert_eq!(project.tree(), folders);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_file_it_can_not_remove_and_keeps_it() {
+        let project = TempProject::new();
+        project.write("a/c.md", "text\n");
+        project.set_mode("a", 0o555);
+        let error = write(project.root(), &remove_file("a/c.md")).unwrap_err();
+        project.set_mode("a", 0o755);
+        assert!(
+            matches!(
+                &error,
+                Error::Io { action: Action::Remove, path, source }
+                    if path == "a/c.md" && source.kind() == io::ErrorKind::PermissionDenied
+            ),
+            "{error:?}"
+        );
+        assert_eq!(project.tree(), ["a/", "a/c.md: text\n"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_folder_or_a_file_to_remove_that_it_can_not_look_at() {
+        let project = TempProject::new();
+        project.write("a/b/c.md", "text\n");
+        project.set_mode("a", 0o644);
+        let error = write(project.root(), &remove_file("a/b/c.md")).unwrap_err();
+        let error_at_file = write(project.root(), &remove_file("a/c.md")).unwrap_err();
+        project.set_mode("a", 0o755);
+        for (error, at) in [(&error, "a/b"), (&error_at_file, "a/c.md")] {
+            assert!(
+                matches!(
+                    error,
+                    Error::Io { action: Action::Inspect, path, source }
+                        if path == at && source.kind() == io::ErrorKind::PermissionDenied
+                ),
+                "{error:?}"
+            );
+        }
+        assert_eq!(project.tree(), ["a/", "a/b/", "a/b/c.md: text\n"]);
     }
 }

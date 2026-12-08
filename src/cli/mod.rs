@@ -22,8 +22,9 @@
 //! outcome one [`Exit`] code. `agenticforge list` and `show` read the [`catalog`] compiled into
 //! the binary. `agenticforge add`, and `agenticforge` with no arguments at a terminal, plan
 //! entries for the project with [`clients`] and write them with [`install`], reading the numbers
-//! and the answer to "Apply this plan?" from standard input. `agenticforge mcp <name>` hands
-//! standard input to [`mcp::serve`] with standard output. `docs/cli.md` is the user reference, and
+//! and the answer to "Apply this plan?" from standard input; `agenticforge update` and
+//! `agenticforge remove` plan from the record of installed entries the same way.
+//! `agenticforge mcp <name>` hands standard input to [`mcp::serve`] with standard output. `docs/cli.md` is the user reference, and
 //! `docs/subsystems/cli.md` the design.
 //!
 //! # Example
@@ -59,6 +60,7 @@ mod exit;
 mod numbers;
 mod output;
 mod planned;
+mod remove;
 mod update;
 
 use std::borrow::Cow;
@@ -98,7 +100,7 @@ pub struct Context<I> {
     pub input: I,
     /// Whether a person is at the terminal to answer a question.
     pub interaction: Interaction,
-    /// The project that `agenticforge add` writes in: the current folder.
+    /// The project that `agenticforge add`, `update`, and `remove` write in: the current folder.
     pub project: Project,
 }
 
@@ -153,6 +155,7 @@ fn try_run<I: BufRead, O: Write, E: Write>(
         Request::Prompt => return prompt(context, output),
         Request::Add(request) => return add::add(&request, context, output),
         Request::Update(request) => return update::update(&request, context, output),
+        Request::Remove(request) => return remove::remove(&request, context, output),
         Request::Help => help(&args::ROOT, COMMANDS.get(1..).unwrap_or_default()).into(),
         Request::Version => version().into(),
         Request::List(kind) => list(catalog::ENTRIES, kind).into(),
@@ -423,6 +426,9 @@ enum Error {
     },
     /// Updating this rule drops values the project filled in, and the user didn't agree.
     Drops(RelPath),
+    /// Removing this file deletes changes the user made since Agenticforge wrote it, and the user
+    /// didn't agree.
+    Removes(RelPath),
     /// No one could be asked to approve the plan, and `--yes` was missing.
     NeedsYes,
     /// The user didn't agree to the plan.
@@ -473,7 +479,8 @@ impl Error {
                     },
                 ..
             }
-            | Self::Drops(_) => Exit::Refused,
+            | Self::Drops(_)
+            | Self::Removes(_) => Exit::Refused,
             Self::NeedsYes | Self::Declined => Exit::Declined,
         }
     }
@@ -532,7 +539,11 @@ impl Error {
             Self::Record(_) => {
                 "Restore `.agenticforge/installed` from version control, or fix the line it names."
             }
-            Self::RecordedEntry { .. } | Self::RecordedClient(_) => {
+            Self::RecordedEntry { .. } => {
+                "Use the version of agenticforge that wrote `.agenticforge/installed`, or a newer \
+                 one, or remove the entry with `agenticforge remove` and its number."
+            }
+            Self::RecordedClient(_) => {
                 "Use the version of agenticforge that wrote `.agenticforge/installed`, or a newer one."
             }
             Self::Merge { .. } => {
@@ -542,6 +553,10 @@ impl Error {
             Self::Drops(_) => {
                 "Nothing was written. Copy the values the plan lists if you need them, then pass \
                  `--force` to drop them."
+            }
+            Self::Removes(_) => {
+                "Nothing was written. Copy what you need from the file, then pass `--force` to \
+                 remove it, or leave its entry's number out, then run the command again."
             }
             Self::NeedsYes => "Pass `--yes` to apply the plan without asking.",
             Self::Declined => "Run the command again to make another plan.",
@@ -582,6 +597,7 @@ impl fmt::Display for Error {
                 "updating \"{path}\" drops values the project filled in, which the new rule has no \
                  name for"
             ),
+            Self::Removes(path) => write!(f, "\"{path}\" changed since Agenticforge wrote it"),
             Self::NeedsYes => f.write_str(
                 "nothing was written, because no one can be asked: standard input or standard \
                  output isn't a terminal",
@@ -602,6 +618,7 @@ impl std::error::Error for Error {
             | Self::RecordedEntry { .. }
             | Self::RecordedClient(_)
             | Self::Drops(_)
+            | Self::Removes(_)
             | Self::NeedsYes
             | Self::Declined => None,
             Self::Input(error) | Self::Output(error) | Self::Prompt(error) => Some(error),
@@ -629,6 +646,7 @@ Commands:
   agenticforge show <number>                                         Print the text of the entry with <number>
   agenticforge add <numbers> [--client <name>]... [--yes] [--force]  Copy the entries with <numbers> into the project in this folder
   agenticforge update [<numbers>] [--yes] [--force]                  Update the installed entries, or those with <numbers>, keeping their Project details
+  agenticforge remove <numbers> [--yes] [--force]                    Remove the installed entries with <numbers> from the project in this folder
   agenticforge mcp <name>                                            Run the MCP server <name> on standard input and output
 
 Flags:
@@ -859,11 +877,11 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
     #[test]
     fn an_unknown_command_exits_with_2_and_names_the_command() {
         assert_eq!(
-            run_on(&["remove"]),
+            run_on(&["uninstall"]),
             (
                 Exit::Usage,
                 String::new(),
-                format!("error: unknown command \"remove\"\n{USAGE_ADVICE}")
+                format!("error: unknown command \"uninstall\"\n{USAGE_ADVICE}")
             )
         );
     }

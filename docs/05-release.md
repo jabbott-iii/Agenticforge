@@ -1,7 +1,7 @@
 # 05 — Release
 
-**Status:** nothing is released, and of Agenticforge's features only `list`, `show`, `add`, and
-`update` are built.
+**Status:** nothing is released, and of Agenticforge's features only `list`, `show`, `add`,
+`update`, and `remove` are built.
 Milestone M1 is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules
 and skills in line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task
 M1.4 licensed them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check
@@ -26,7 +26,9 @@ maintainer's machine. Every task of M2 is ticked, and its exit criteria wait for
 M3, task M3.1 built the merge that carries the values a project filled in under a rule's
 **Project details** into the rule's new text, and task M3.2 added `agenticforge update`, which
 uses it to bring installed rules and skills to the binary's Doctrina commit and asks before it
-replaces a file the user changed. In milestone
+replaces a file the user changed, and task M3.3 added `agenticforge remove`, which deletes the
+files the record lists for the entries named and asks before it deletes a file the user changed.
+In milestone
 M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and task M4.2
 built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
 

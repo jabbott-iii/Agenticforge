@@ -84,22 +84,30 @@ fn check_change(root: &Path, change: &Change) -> Result<(), Error> {
             Found::Nothing => Ok(()),
             Found::File => Err(Error::Exists(path.clone())),
         },
-        Change::ReplaceFile { path, expected, .. } => match (walk(root, path)?, expected) {
-            (Found::Nothing, _) => Err(Error::Missing(path.clone())),
-            (Found::File, Expected::Anything) => Ok(()),
-            (Found::File, Expected::Hash(hash)) => {
-                let found = hash_file(&path.to_path(root))
-                    .map_err(|source| Error::io(Action::ReadFile, path.as_str(), source))?;
-                if found == *hash {
-                    Ok(())
-                } else {
-                    Err(Error::Changed(path.clone()))
-                }
-            }
-        },
+        Change::ReplaceFile { path, expected, .. } | Change::RemoveFile { path, expected } => {
+            check_expected(root, path, *expected)
+        }
         Change::UpdateBlock { path, block } => {
             walk(root, path)?;
             spliced(root, path, block).map(drop)
+        }
+    }
+}
+
+/// Checks that the file at `path`, which the plan replaces or removes, is there and holds what
+/// `expected` says.
+fn check_expected(root: &Path, path: &RelPath, expected: Expected) -> Result<(), Error> {
+    match (walk(root, path)?, expected) {
+        (Found::Nothing, _) => Err(Error::Missing(path.clone())),
+        (Found::File, Expected::Anything) => Ok(()),
+        (Found::File, Expected::Hash(hash)) => {
+            let found = hash_file(&path.to_path(root))
+                .map_err(|source| Error::io(Action::ReadFile, path.as_str(), source))?;
+            if found == hash {
+                Ok(())
+            } else {
+                Err(Error::Changed(path.clone()))
+            }
         }
     }
 }

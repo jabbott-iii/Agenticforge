@@ -16,9 +16,11 @@
 //! [`RelPath`], the only kind of path Agenticforge writes in a project.
 //!
 //! A path is checked once, when it is made, so the code that writes never checks it again. Its
-//! parts come from two places only: fixed text in the program, such as `.claude/rules`, which
-//! [`RelPath::fixed`] and [`RelPath::join`] take as `&'static str`, and the names of catalog
-//! entries, such as `rust`, which [`RelPath::join_name`] checks against a narrower set.
+//! parts come from three places only: fixed text in the program, such as `.claude/rules`, which
+//! [`RelPath::fixed`] and [`RelPath::join`] take as `&'static str`; the names of catalog entries,
+//! such as `rust`, which [`RelPath::join_name`] checks against a narrower set; and the paths that
+//! the record of installed entries lists, which `RelPath::recorded` checks as it checks fixed
+//! text, for `agenticforge remove` to remove.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -76,6 +78,16 @@ impl RelPath {
         check_fixed(&part)?;
         Ok(Self {
             text: format!("{}/{part}", self.text),
+        })
+    }
+
+    /// Makes a path from one that the record of installed entries lists, with its parts
+    /// separated by `/`, such as `.agents/skills/next-task/SKILL.md`. The record comes from the
+    /// project, so its paths are checked as [`RelPath::fixed`] checks fixed text.
+    pub(crate) fn recorded(path: &str) -> Result<Self, PathError> {
+        path.split('/').try_for_each(check_fixed)?;
+        Ok(Self {
+            text: path.to_owned(),
         })
     }
 
@@ -262,6 +274,33 @@ mod tests {
             .join("SKILL.md")
             .unwrap();
         assert_eq!(skill.as_str(), ".agents/skills/next-task-2/SKILL.md");
+    }
+
+    #[test]
+    fn makes_a_path_from_one_the_record_lists() {
+        assert_eq!(
+            RelPath::recorded(".agents/skills/next-task/SKILL.md")
+                .unwrap()
+                .as_str(),
+            ".agents/skills/next-task/SKILL.md"
+        );
+        let text = String::from("AGENTS.md");
+        assert_eq!(RelPath::recorded(&text).unwrap().as_str(), "AGENTS.md");
+    }
+
+    #[test]
+    fn rejects_a_recorded_path_that_could_leave_the_root() {
+        for (path, part, problem) in [
+            ("../outside", "..", PathProblem::EndsWithDot),
+            (".claude/./rules", ".", PathProblem::EndsWithDot),
+            ("/etc/passwd", "", PathProblem::Empty),
+            ("", "", PathProblem::Empty),
+            ("C:", "C:", PathProblem::Character(':')),
+            ("a\\b", "a\\b", PathProblem::Character('\\')),
+            ("caf\u{e9}", "caf\u{e9}", PathProblem::Character('\u{e9}')),
+        ] {
+            assert_eq!(RelPath::recorded(path), refused(part, problem), "{path:?}");
+        }
     }
 
     #[test]

@@ -14,13 +14,14 @@ agenticforge list [--kind rule|skill]
 agenticforge show <number>
 agenticforge add <numbers> [--client <name>]... [--yes] [--force]
 agenticforge update [<numbers>] [--yes] [--force]
+agenticforge remove <numbers> [--yes] [--force]
 agenticforge mcp <name>
 ```
 
 Every flag starts with `--`; there are no short forms such as `-h`. Agenticforge reads no
 configuration file and no environment variable. Besides the command line, it reads standard
-input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add` and `update`
-read the project in the current folder, the only place Agenticforge writes. Every rule and skill is
+input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add`, `update`, and
+`remove` read the project in the current folder, the only place Agenticforge writes. Every rule and skill is
 compiled into the binary, so no command uses the network, and `list` and `show` read no files.
 
 ## `agenticforge`
@@ -286,6 +287,81 @@ Nothing was written. Pass `--force` to replace your changes with the new version
 
 If a write fails, `update` exits with code 1, as `add` does.
 
+## `agenticforge remove`
+
+`agenticforge remove <numbers>` removes the installed entries with those numbers from the project
+in the current folder: the files the record lists for them, their rows in the `AGENTS.md` block,
+and their lines in the record. The numbers are written as for `add`. Like `add`, it prints its plan
+before it writes, asks unless `--yes` is given, and writes only inside the current folder.
+
+| Flag | What it does |
+| --- | --- |
+| `--yes` | Applies the plan without asking. Without it, `remove` writes nothing unless standard input and standard output are both terminals and you answer `y` |
+| `--force` | Also removes the files you changed since Agenticforge wrote them. Without it, `--yes` refuses such a plan, and the question asks about them |
+
+Flags can come before, between, or after the numbers. `remove` without numbers, and with numbers
+that aren't valid, exits with code 2 before the project is read.
+
+### The plan
+
+`remove` takes each entry's files from the record, so it also removes an entry that this
+`agenticforge` doesn't have, such as one a newer `agenticforge` added; `add` and `update` refuse a
+record that lists one. A number that the record doesn't list is listed as
+`Not installed, left out:` and left out, and a number that no entry has, or that is retired, exits
+with code 2. When no entry named is installed, `remove` prints
+`Nothing to remove: no entry named is installed.` and exits with code 0.
+
+For example, in a project with a `CLAUDE.md`, after `agenticforge add 19 33`,
+`agenticforge remove 33` prints:
+
+```text
+Clients: claude-code
+Plan:
+  remove        .agents/skills/next-task/SKILL.md
+  remove        .claude/skills/next-task/SKILL.md
+  update block  AGENTS.md
+  replace       .agenticforge/installed
+```
+
+- `remove` deletes a file the record lists. A recorded file that is already gone is left out of
+  the plan.
+- `update block` writes the list of the entries left between the markers in `AGENTS.md`, or
+  "Nothing is installed." when none is left.
+- The last line writes the record without the entries removed. It keeps the clients.
+
+The folders the files were in stay, even when the removal leaves them empty, such as
+`.agents/skills/next-task/`. Git doesn't track an empty folder, so a commit doesn't include them.
+
+### What needs your agreement
+
+A file that no longer holds what Agenticforge wrote is marked
+`(changed since Agenticforge wrote it)`, and removing it deletes your changes. For a rule, that
+includes the values you filled in under **Project details**, unlike for `update`, which keeps
+them. A file that differs only in its line endings, `\r\n` where Agenticforge wrote `\n`, counts
+as unchanged. `--force`, or your `y` to the question, removes the marked files. Without `--yes`,
+at a terminal, the question is `Apply this plan, removing the files marked? [y/N]` when a file is
+marked, and `Apply this plan? [y/N]` when none is.
+
+### When `remove` refuses
+
+`remove` checks the whole plan against the project before it writes anything, and before it asks.
+It writes nothing and exits with code 3 when a path runs through a symbolic link, a folder stands
+where a file goes, or two names differ only in case; when `--yes` is given without `--force` and
+the plan has a file you changed; when `AGENTS.md` or the record is over 1 MiB or isn't UTF-8 text,
+or `AGENTS.md` has its markers out of place; when the record isn't in the format Agenticforge writes, or names a
+client this `agenticforge` doesn't know; and when an entry the plan leaves installed is one this
+`agenticforge` doesn't have, since the block must list it. For example, with the values of `rust`
+filled in, `agenticforge remove 19 --yes` prints the plan to standard output and this to standard
+error:
+
+```text
+error: ".claude/rules/rust.md" changed since Agenticforge wrote it
+Nothing was written. Copy what you need from the file, then pass `--force` to remove it, or leave its entry's number out, then run the command again.
+```
+
+If a removal fails, `remove` exits with code 1. The files before that one in the plan may be
+removed already, and the record isn't written, because it comes last.
+
 ## `agenticforge mcp`
 
 `agenticforge mcp <name>` runs the Model Context Protocol (MCP) server `<name>` on standard input
@@ -336,8 +412,8 @@ Run `agenticforge --help` to see how to use it.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Success, including a prompt left empty, an `add` with nothing to add, and an `update` with nothing to update |
-| 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add` or `update` couldn't read the project or write a file |
-| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` without numbers, `update` with an argument that holds no numbers, `add` or `update` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
-| 3 | `add` or `update` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, a file you changed, a value the update would drop, an `AGENTS.md` it can't edit, a rule whose **Project details** it can't read, or a record it can't read |
-| 4 | `add` or `update` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |
+| 0 | Success, including a prompt left empty, an `add` with nothing to add, an `update` with nothing to update, and a `remove` with nothing to remove |
+| 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add`, `update`, or `remove` couldn't read the project or write or remove a file |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
+| 3 | `add`, `update`, or `remove` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, a file you changed, a value the update would drop, an `AGENTS.md` it can't edit, a rule whose **Project details** it can't read, or a record it can't read or that names an entry or a client this `agenticforge` doesn't have |
+| 4 | `add`, `update`, or `remove` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |

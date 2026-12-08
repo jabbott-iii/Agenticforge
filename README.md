@@ -8,8 +8,8 @@ agents, and an MCP server is a program that gives an agent tools to call.
 
 ## Status
 
-Early development. Only `agenticforge list`, `show`, `add`, and `update` are built, and nothing
-is released yet.
+Early development. Only `agenticforge list`, `show`, `add`, `update`, and `remove` are built, and
+nothing is released yet.
 Task M1.1 removed the code of Grimoire, the project this repository held before
 ([ADR-0001](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0001-agenticforge-replaces-grimoire.md)).
 Task M1.2 brought the rules and skills this repository follows in line with Doctrina. Task M1.3
@@ -43,22 +43,25 @@ on the maintainer's machine. Task M3.1 built the merge that `agenticforge update
 carries the values you filled into a rule's **Project details** section into the rule's new text.
 Task M3.2 added `agenticforge update`, which brings the rules and skills installed in a project
 to the binary's Doctrina commit with those values kept, and asks before it replaces a file you
-changed.
+changed. Task M3.3 added `agenticforge remove`, which deletes the files that `add` wrote for the
+entries you name, updates the section in `AGENTS.md` and the record, and asks before it deletes a
+file you changed, including a rule whose values you filled in.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
 
 Each item names the roadmap task that builds it. For rules and skills, the first three items and
-the last two are built. The rest is planned: agents and MCP servers, `agenticforge update`, and
-the servers built into the binary.
+the last two are built, and so is `agenticforge update` in the fourth. The rest is planned: agents
+and MCP servers, the weekly pull request from Doctrina, and the servers built into the binary.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
   its text (M2.4). Agents and MCP servers join the list with their modules (M4.3).
 - **It copies what you type.** Run `agenticforge`, type numbers such as `1 4 7-9` at its prompt,
   or run `agenticforge add 1 4 7-9`. It shows every file it will write, asks, and then writes
-  them (M2.7).
+  them (M2.7). `agenticforge remove 4` deletes the files it wrote for an entry, and asks first
+  when you changed one (M3.3).
 - **It works with any coding agent.** Rules go to `.claude/rules/`, skills to `.agents/skills/`,
   agents to `.claude/agents/`, and MCP servers to `.mcp.json`, with a section in `AGENTS.md` that
   lists them for any agent that reads it. For each of Claude Code, OpenAI Codex, Cursor, Gemini

@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 
 use super::args::Update;
-use super::planned::{Conflict, Planned, Recorded, written};
+use super::planned::{Conflict, Planned, Recorded, is_unchanged, written};
 use super::{Context, Error, Output};
 use crate::catalog::{self, Entry, Kind};
 use crate::clients;
@@ -215,12 +215,6 @@ fn update_file(
         expected,
     });
     Ok(content)
-}
-
-/// Whether `text` is what Agenticforge wrote, whose hash is `hash`: as it is, or with each `\r\n`
-/// read as `\n`, as a checkout with Windows line endings holds it.
-fn is_unchanged(text: &str, hash: u64) -> bool {
-    fnv1a(text.as_bytes()) == hash || fnv1a(text.replace("\r\n", "\n").as_bytes()) == hash
 }
 
 #[cfg(test)]
