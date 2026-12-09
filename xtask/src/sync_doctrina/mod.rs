@@ -97,6 +97,9 @@ pub(crate) enum Error {
     BadName(String),
     /// A file the copy needs isn't in the commit: `LICENSE`, `README.md`, or a skill's `SKILL.md`.
     Missing(String),
+    /// A rule's copy in Cursor's format, `rules/<name>.mdc`, which the copy leaves out, has no
+    /// `rules/<name>.md` beside it.
+    CursorCopyWithoutRule(String),
     /// A file to copy isn't UTF-8 text.
     NotUtf8(String),
     /// A rule's or a skill's front matter is outside the subset that [`front_matter`] reads.
@@ -162,6 +165,11 @@ impl fmt::Display for Error {
                  digits, and `-`, with an optional extension"
             ),
             Error::Missing(path) => write!(f, "the commit has no {path}"),
+            Error::CursorCopyWithoutRule(path) => write!(
+                f,
+                "{path} is a rule in Cursor's format with no rule of the same name beside it; the \
+                 copy leaves out rules/<name>.mdc only when rules/<name>.md is in the commit"
+            ),
             Error::NotUtf8(path) => write!(f, "{path} isn't UTF-8 text"),
             Error::FrontMatter { file, .. } => {
                 write!(f, "couldn't read the front matter of {file}")
@@ -224,6 +232,7 @@ impl std::error::Error for Error {
             | Error::TooLarge { .. }
             | Error::BadName(_)
             | Error::Missing(_)
+            | Error::CursorCopyWithoutRule(_)
             | Error::NotUtf8(_)
             | Error::SkillName { .. }
             | Error::SkillDescription(_)
@@ -1088,6 +1097,46 @@ mod tests {
     }
 
     #[test]
+    fn leaves_out_the_cursor_copy_of_a_rule_without_reading_it() {
+        let fixture = Fixture::new("cursor-copy");
+        // Front matter like the copies Doctrina writes, then a byte that isn't UTF-8, 0xff, which
+        // would fail the sync if the file were read.
+        fixture.write(
+            "rules/rust.mdc",
+            b"---\ntitle: \"Rust standards\"\nalwaysApply: false\nglobs:\n  - \"**/*.rs\"\n\
+              ---\n\n# Rust\n\xff",
+        );
+        fixture.commit();
+        let report = fixture.sync(Mode::Sync).unwrap();
+        assert_eq!((report.rules, report.skills), (2, 1));
+        let copied: Vec<String> = fixture.copy().into_keys().collect();
+        assert_eq!(
+            copied,
+            [
+                "LICENSE",
+                "README.md",
+                "SOURCE",
+                "rules/rust.md",
+                "rules/writing.md",
+                "skills/next-task/SKILL.md"
+            ]
+        );
+        assert_eq!(fixture.sync(Mode::Check).unwrap().differences, vec![]);
+    }
+
+    #[test]
+    fn refuses_a_cursor_copy_without_its_rule() {
+        let fixture = Fixture::new("cursor-copy-alone");
+        fixture.write("rules/go.mdc", "---\ntitle: \"Go\"\n---\n\n# Go\n");
+        fixture.commit();
+        assert_eq!(
+            fixture.sync(Mode::Sync).unwrap_err(),
+            Error::CursorCopyWithoutRule("rules/go.mdc".to_owned())
+        );
+        assert!(!fixture.root().join(COPY).exists());
+    }
+
+    #[test]
     fn refuses_a_skill_without_its_name_in_the_front_matter() {
         let fixture = Fixture::new("skill-name");
         fixture.write(
@@ -1325,6 +1374,13 @@ mod tests {
             (
                 Error::Missing("LICENSE".to_owned()),
                 "the commit has no LICENSE",
+                false,
+            ),
+            (
+                Error::CursorCopyWithoutRule("rules/go.mdc".to_owned()),
+                "rules/go.mdc is a rule in Cursor's format with no rule of the same name beside \
+                 it; the copy leaves out rules/<name>.mdc only when rules/<name>.md is in the \
+                 commit",
                 false,
             ),
             (

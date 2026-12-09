@@ -20,6 +20,11 @@
 //! endings, and a symbolic link is seen as the link Git records, never followed. The checkout is
 //! untrusted input (`.claude/rules/rust.md`): every path, size, and text is checked before it
 //! reaches the copy.
+//!
+//! The copy leaves out `rules/<name>.mdc`, the copy of a rule in Cursor's format that Doctrina
+//! writes from the rule and its entry in the README, because Agenticforge installs rules in a
+//! layout of its own (`docs/subsystems/clients.md`). Such a file is still checked like the others,
+//! and must sit beside its rule, `rules/<name>.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -139,17 +144,27 @@ fn changed_paths(status: &str) -> Vec<String> {
 }
 
 /// Reads the files that `git ls-tree -r -z -l` lists, and checks that each one is a file the
-/// catalog can hold, within the limits, and that the files the copy needs are there.
+/// catalog can hold, within the limits, and that the files the copy needs are there. Returns the
+/// files to copy, without the Cursor copies of rules, each of which must sit beside its rule.
 fn tree_files(tree: &str) -> Result<Vec<TreeFile>, Error> {
-    let entries: Vec<&str> = tree.split('\0').filter(|entry| !entry.is_empty()).collect();
-    if entries.len() > MAX_FILES {
-        return Err(Error::TooMany(entries.len()));
+    let mut files = Vec::new();
+    let mut cursor_copies = Vec::new();
+    for entry in tree.split('\0').filter(|entry| !entry.is_empty()) {
+        let file = tree_file(entry)?;
+        match cursor_copy_of(&file.path) {
+            Some(rule) => cursor_copies.push((file.path, rule)),
+            None => files.push(file),
+        }
     }
-    let files = entries
-        .into_iter()
-        .map(tree_file)
-        .collect::<Result<Vec<_>, _>>()?;
+    if files.len() > MAX_FILES {
+        return Err(Error::TooMany(files.len()));
+    }
     let paths: BTreeSet<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    for (copy, rule) in cursor_copies {
+        if !paths.contains(rule.as_str()) {
+            return Err(Error::CursorCopyWithoutRule(copy));
+        }
+    }
     let skills: BTreeSet<&str> = paths
         .iter()
         .filter_map(|path| path.strip_prefix("skills/")?.split_once('/'))
@@ -185,7 +200,7 @@ fn tree_file(entry: &str) -> Result<TreeFile, Error> {
         _ => return Err(Error::NotAFile(path.to_owned())),
     }
     let bytes: u64 = size.parse().map_err(|_| unreadable())?;
-    if !fits_catalog(path) {
+    if !fits_catalog(path) && cursor_copy_of(path).is_none() {
         return Err(Error::BadName(path.to_owned()));
     }
     if bytes > MAX_FILE_BYTES {
@@ -211,6 +226,13 @@ pub(crate) fn fits_catalog(path: &str) -> bool {
         ["skills", skill, rest @ ..] => is_name(skill) && fits_skill(rest),
         _ => false,
     }
+}
+
+/// Returns the path of the rule that the file at `path` copies in Cursor's format:
+/// `rules/<name>.md` for `rules/<name>.mdc`, or `None` for any other path.
+fn cursor_copy_of(path: &str) -> Option<String> {
+    let name = path.strip_prefix("rules/")?.strip_suffix(".mdc")?;
+    is_name(name).then(|| format!("rules/{name}.md"))
 }
 
 /// Says whether `parts`, a path inside a skill's folder, names a file the catalog can hold.
@@ -369,6 +391,107 @@ mod tests {
     }
 
     #[test]
+    fn finds_the_rule_that_a_cursor_copy_copies() {
+        assert_eq!(
+            cursor_copy_of("rules/rust.mdc").as_deref(),
+            Some("rules/rust.md")
+        );
+        for path in [
+            "rules/rust.md",
+            "rules/Rust.mdc",
+            "rules/sub/rust.mdc",
+            "rules/rust.md.mdc",
+            "rules/.mdc",
+            "skills/next-task/run.mdc",
+            "rust.mdc",
+        ] {
+            assert_eq!(cursor_copy_of(path), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn leaves_out_a_cursor_copy_beside_its_rule() {
+        let tree = [
+            entry("100644", "blob", "1081", "LICENSE"),
+            entry("100644", "blob", "9", "README.md"),
+            entry("100644", "blob", "200", "rules/rust.mdc"),
+            entry("100644", "blob", "100", "rules/rust.md"),
+            entry("100644", "blob", "50", "skills/a/SKILL.md"),
+            entry("100644", "blob", "60", "skills/a/run.mdc"),
+        ]
+        .join("\0");
+        let files = tree_files(&tree).unwrap();
+        let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "LICENSE",
+                "README.md",
+                "rules/rust.md",
+                "skills/a/SKILL.md",
+                "skills/a/run.mdc"
+            ]
+        );
+    }
+
+    #[test]
+    fn refuses_a_cursor_copy_without_its_rule() {
+        let tree = [
+            entry("100644", "blob", "1081", "LICENSE"),
+            entry("100644", "blob", "9", "README.md"),
+            entry("100644", "blob", "100", "rules/rust.md"),
+            entry("100644", "blob", "200", "rules/go.mdc"),
+        ]
+        .join("\0");
+        assert_eq!(
+            tree_files(&tree).unwrap_err(),
+            Error::CursorCopyWithoutRule("rules/go.mdc".to_owned())
+        );
+    }
+
+    #[test]
+    fn checks_a_cursor_copy_like_any_other_file() {
+        assert_eq!(
+            tree_file(&entry("120000", "blob", "10", "rules/rust.mdc")).unwrap_err(),
+            Error::SymbolicLink("rules/rust.mdc".to_owned())
+        );
+        assert_eq!(
+            tree_file(&entry("160000", "commit", "-", "rules/rust.mdc")).unwrap_err(),
+            Error::NotAFile("rules/rust.mdc".to_owned())
+        );
+        assert_eq!(
+            tree_file(&entry("100644", "blob", "1048577", "rules/rust.mdc")).unwrap_err(),
+            Error::TooLarge {
+                file: "rules/rust.mdc".to_owned(),
+                bytes: 1_048_577,
+            }
+        );
+    }
+
+    #[test]
+    fn counts_only_the_files_it_copies_against_the_limit() {
+        let tree_of = |rules: usize| {
+            let mut entries = vec![
+                entry("100644", "blob", "1", "LICENSE"),
+                entry("100644", "blob", "1", "README.md"),
+            ];
+            for rule in 0..rules {
+                entries.push(entry("100644", "blob", "1", &format!("rules/r{rule}.md")));
+                entries.push(entry("100644", "blob", "1", &format!("rules/r{rule}.mdc")));
+            }
+            entries.join("\0")
+        };
+        assert_eq!(
+            tree_files(&tree_of(MAX_FILES - 2)).unwrap().len(),
+            MAX_FILES
+        );
+        assert_eq!(
+            tree_files(&tree_of(MAX_FILES - 1)).unwrap_err(),
+            Error::TooMany(MAX_FILES + 1)
+        );
+    }
+
+    #[test]
     fn refuses_one_file_past_the_limit_on_the_count() {
         let tree = vec![entry("100644", "blob", "1", "rules/a.md"); MAX_FILES + 1].join("\0");
         assert_eq!(
@@ -425,6 +548,10 @@ mod tests {
             "rules/.md",
             "rules/sub/rust.md",
             "rules/rust_lang.md",
+            "rules/Rust.mdc",
+            "rules/rust.MDC",
+            "rules/sub/rust.mdc",
+            "rules/rust.md.mdc",
             "skills",
             "skills/next-task",
             "skills/README.md",

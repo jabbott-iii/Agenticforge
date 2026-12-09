@@ -20,7 +20,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 
 | ID | Spec or source | Version checked | Primary URL | Status | Checked again in |
 | --- | --- | --- | --- | --- | --- |
-| DOCTRINA | Doctrina's layout, license, and conventions | commit `1f21b083548f1e26b11ade42908654e72549abd6` (2026-12-06) | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-06 | M2.2, M3.4 |
+| DOCTRINA | Doctrina's layout, license, and conventions | commit `1f21b083548f1e26b11ade42908654e72549abd6` (2026-12-06); its `rules/<name>.mdc` files read again at `d1320e92b6bf63779973fa5b3fa13af11029bd3a` on 2026-12-09 | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-06 and 2026-12-09 | M2.2, M3.4 |
 | CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, settings, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327; memory, settings, and skills pages read again 2026-12-06, when the changelog's newest version was 2.1.337 | https://code.claude.com/docs/en/ | CC-MEM Verified 2026-12-06; CC-SKILL Partial, 2026-12-06; CC-AGENT and CC-MCP Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
 | SKILLS | Agent Skills specification and its guide for clients | unversioned; spec file at `217be54873` (2026-08-04); the specification and the guide read again 2026-12-06 | https://agentskills.io/specification | Verified 2026-12-06 | M2.6 |
 | AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10), unchanged on 2026-12-06 | https://agents.md | Verified 2026-12-06 | M2.6 |
@@ -103,6 +103,16 @@ its README. The rules and `LICENSE` didn't change.
   2026-12-06, changes no `rules/*.md` file since `1f21b08`, and adds `rules/<name>.mdc`, a copy of
   each rule. `cargo xtask sync-doctrina --check` on that checkout stops at `rules/android.mdc`,
   a file the catalog can't hold, and exits with 1 (2026-12-07).
+- **Cursor copies (task M3.4, read on 2026-12-09 at `d1320e9`, which `git ls-remote` showed as
+  `main` that day):** `rules/` holds 25 `rules/<name>.mdc` files, one beside each
+  `rules/<name>.md`, each a regular file under 1 MiB. Doctrina's `AGENTS.md` says each is "a copy
+  in Cursor's rule format" that `plugin/mdc.py` writes from the rule and its entry in `README.md`,
+  never edited by hand, because the Grok Build Directory lists rules only in that format. Each
+  starts with front matter holding a comment that names its rule, then `title`, `description`,
+  `alwaysApply`, and, for a rule with `paths`, `globs`. The commit at `1f21b08` has none.
+  `cargo xtask sync-doctrina` leaves them out (`docs/subsystems/catalog.md`, "The Doctrina
+  copy"), and on this commit copies 25 rules and 13 skills, with `security-sweep`, `README.md`,
+  and `SOURCE` changed from `1f21b08`.
 
 ## Claude Code
 

@@ -40,15 +40,25 @@ catalog/doctrina/
   shows. Changes elsewhere in the checkout don't matter.
 - **It refuses anything the catalog can't hold**, before it writes:
   - a symbolic link or a submodule;
-  - more than 256 files, or a file over 1 MiB (the constants `MAX_FILES` and `MAX_FILE_BYTES`);
+  - more than 256 files to copy, or a file over 1 MiB (the constants `MAX_FILES` and
+    `MAX_FILE_BYTES`);
   - text that isn't UTF-8;
-  - a name outside `[a-z0-9-]`: `rules/<name>.md`, and in a skill's folder `SKILL.md`, folders
-    named `<name>`, and files named `<name>` with an optional extension of `[a-z0-9]`;
+  - a name outside `[a-z0-9-]`: `rules/<name>.md` and `rules/<name>.mdc`, and in a skill's
+    folder `SKILL.md`, folders named `<name>`, and files named `<name>` with an optional
+    extension of `[a-z0-9]`;
   - a commit without `LICENSE`, `README.md`, or a `SKILL.md` in each skill's folder;
+  - a `rules/<name>.mdc` with no `rules/<name>.md` beside it;
   - front matter in a rule or a `SKILL.md` that the reader in `xtask/src/front_matter.rs`
     refuses ([`formats.md`](formats.md), "YAML front matter");
   - a skill whose `name` isn't its folder's name, or that has no `description`, which Agent
     Skills requires (SKILLS in [`docs/specs.md`](../specs.md)).
+- **It leaves out each rule's copy in Cursor's format**, `rules/<name>.mdc`, which Doctrina's
+  `plugin/mdc.py` writes from the rule and its entry in the README (the maintainer's choice on
+  2026-12-09, task M3.4). Agenticforge installs rules in a layout of its own
+  ([`clients.md`](clients.md)), so the copy has no use for them. Such a file is never read, but
+  it is listed and checked like the others: a symbolic link, a submodule, or a file over 1 MiB
+  still fails the sync, and so does one with no `rules/<name>.md` beside it. It doesn't count
+  toward the 256 files.
 - **It points the README's links that leave the copy at GitHub.** Doctrina's README links to its
   website's banner and to two workflows, which the copy leaves out, so those links would break
   and fail `cargo xtask links`. Each relative link whose target isn't in the copy becomes
@@ -252,6 +262,7 @@ before it writes anything. It never changes the register. After the sync,
 | 2 | `cargo xtask catalog --check` in the `catalog` job of CI, against `origin/main`; `check_fails_when_a_number_changes_or_is_reused_since_the_base` on a fixture repository, and `finds_a_changed_or_reused_number_and_a_number_that_is_gone` in `register.rs`; and `keeps_the_numbers_of_the_first_entries` in `src/catalog/` |
 | 4 | `cargo xtask sync-doctrina --check` in the "Doctrina copy" job of CI; in `xtask/src/sync_doctrina/`, `copies_the_commit_and_rewrites_the_readme_links_that_leave_the_copy`, `check_reports_each_difference_and_writes_nothing`, and the `readme.rs` tests |
 | 5, 6 | tests in `xtask/src/sync_doctrina/` on fixture checkouts: `refuses_a_symbolic_link_in_the_commit`, `refuses_a_submodule_in_the_commit`, `takes_a_file_at_the_size_limit_and_refuses_one_byte_more`, `refuses_text_that_is_not_utf8`, and `refuses_a_bad_name`; and in `checkout.rs`, `refuses_one_file_past_the_limit_on_the_count` and `refuses_a_path_the_catalog_cannot_hold` |
+| Cursor copies | in `xtask/src/sync_doctrina/`, `leaves_out_the_cursor_copy_of_a_rule_without_reading_it` and `refuses_a_cursor_copy_without_its_rule` on fixture checkouts; in `checkout.rs`, `finds_the_rule_that_a_cursor_copy_copies`, `leaves_out_a_cursor_copy_beside_its_rule`, `refuses_a_cursor_copy_without_its_rule`, `checks_a_cursor_copy_like_any_other_file`, and `counts_only_the_files_it_copies_against_the_limit` (M3.4) |
 | the copy's writes | `replaces_a_symbolic_link_inside_the_copy_without_following_it`, `refuses_a_catalog_folder_that_is_a_symbolic_link`, `refuses_a_copy_that_is_a_file`, and `refuses_a_checkout_with_uncommitted_changes_in_what_it_copies` |
 | 7 | `refreshes_the_index_for_a_new_copy_without_numbering_anything` in `xtask/src/catalog/`; `rewrites_the_index_for_the_new_copy_with_the_register_as_it_is` and `a_register_it_cannot_read_stops_the_sync_before_it_writes` in `xtask/src/sync_doctrina/` |
 | summaries | the tests in `summary.rs`, on fixture READMEs, rules, and skills, and `needs_a_summary_for_every_entry` |
