@@ -122,6 +122,16 @@ pub(crate) fn output_bytes(
     Ok(output.stdout)
 }
 
+/// Joins `items` into a list for a message: `a`, `a and b`, or `a, b, and c`.
+pub(crate) fn list(items: &[&str]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => (*one).to_owned(),
+        [first, second] => format!("{first} and {second}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+    }
+}
+
 /// Lists the files under `root` that Git tracks, and the files it doesn't track that `.gitignore`
 /// doesn't exclude, as paths relative to `root` with `/` between folders.
 ///
@@ -223,6 +233,15 @@ mod tests {
         let files = list_files(root()).unwrap();
         assert!(files.iter().any(|file| file == "xtask/src/repo.rs"));
         assert!(!files.iter().any(|file| file.starts_with("target/")));
+    }
+
+    #[test]
+    fn joins_items_into_a_list_with_a_serial_comma() {
+        assert_eq!(list(&[]), "");
+        assert_eq!(list(&["a"]), "a");
+        assert_eq!(list(&["a", "b"]), "a and b");
+        assert_eq!(list(&["a", "b", "c"]), "a, b, and c");
+        assert_eq!(list(&["a", "b", "c", "d"]), "a, b, c, and d");
     }
 
     #[test]

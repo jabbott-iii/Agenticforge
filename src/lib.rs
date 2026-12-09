@@ -15,10 +15,11 @@
 
 //! The library behind the `agenticforge` command.
 //!
-//! Agenticforge lists the rules and skills of [Doctrina] under numbers that never change, and
-//! copies the ones a user types into the project in the current folder. It will also install agents
-//! and Model Context Protocol (MCP) servers, programs that give AI coding agents tools to call.
-//! The [roadmap] says which parts are built.
+//! Agenticforge lists the rules and skills of [Doctrina], and the agents and Model Context Protocol
+//! (MCP) servers it carries as modules, under numbers that never change, and copies the rules and
+//! skills a user types into the project in the current folder. MCP servers are programs that give
+//! AI coding agents tools to call. Installing agents and MCP servers in a project comes later; the
+//! [roadmap] says which parts are built.
 //!
 //! # Where it fits
 //!
@@ -37,15 +38,16 @@
 //! | Module | What it does, or will do | May use | Task |
 //! | --- | --- | --- | --- |
 //! | [`formats`] | Reads and writes JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), within its own size and depth limits, and splits a Markdown rule at the values of its **Project details** | no other module | M1.9, M4.1, M3.1 |
-//! | [`catalog`] | Holds the entry types and the index that `cargo xtask catalog` generates: each of Doctrina's rules and skills under its number, with its summary, a rule's `paths` patterns, and its files compiled in, and each retired number; [`catalog::find`] turns a number into its entry. Agents and MCP servers join it in M4.3 | `formats` | M2.2, M4.3 |
-//! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry; no server is built in yet | `formats` | M4.2 |
+//! | [`catalog`] | Holds the entry types and the index that `cargo xtask catalog` generates: each of Doctrina's rules and skills, and each agent and MCP server module, under its number, with its summary, a rule's `paths` patterns, and its files compiled in, and each retired number; [`catalog::find`] turns a number into its entry. It also holds [`catalog::Module`], the description each module exports, and [`catalog::MODULES`], every module compiled in | `formats`, `mcp` | M2.2, M4.3 |
+//! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry; the servers are the modules' ([`catalog::servers`]), and none is built in yet | `formats` | M4.2 |
 //! | [`install`] | Checks paths and plans against the project, writes and removes files inside the project root only, edits the managed block in a shared file such as `AGENTS.md`, reads and writes the record of installed entries, and merges the **Project details** a project filled in into a rule's new text, with the hash of a rule's text without its values that the record keeps | `formats` | M2.5, M2.6, M2.7, M3.1, M3.2, M3.3 |
 //! | [`clients`] | Finds the clients a project uses by their marker files ([ADR-0018]), and plans where rules and skills go and the text of the `AGENTS.md` block; it will also plan agents and MCP servers | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
 //! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, reads the numbers typed at the prompt, and runs `agenticforge list`, `show`, `add`, `update`, `remove`, and `mcp` | every module above | M2.3, M2.4, M2.7, M3.2, M3.3, M4.2 |
 //!
-//! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` will be
-//! compiled in through `modules.rs`, which `cargo xtask catalog` generates (M4.3). They may use
-//! `catalog`, `mcp`, and `formats`.
+//! The agent and MCP server modules in `catalog/agents/` and `catalog/mcp-servers/` are compiled
+//! in through `src/modules.rs`, which `cargo xtask catalog` generates (M4.3), and which
+//! [`catalog::MODULES`] lists. They may use `catalog`, `mcp`, and `formats`. None exists yet:
+//! M4.4, M4.5, and M4.8 add the first three.
 //!
 //! # Example
 //!
@@ -101,6 +103,7 @@ pub mod clients;
 pub mod formats;
 pub mod install;
 pub mod mcp;
+mod modules;
 #[cfg(test)]
 mod temp_project;
 #[cfg(test)]

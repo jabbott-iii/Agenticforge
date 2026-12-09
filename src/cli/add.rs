@@ -39,8 +39,10 @@ const NOTHING: &str = "Nothing to add: every entry named is already installed.\n
 
 /// Adds the entries `add` names to the project in `context`, writing what it prints to `output`.
 ///
-/// It looks up every number first, so an invalid one writes nothing. It prints the plan before it
-/// writes anything, checks the plan against the project, then asks, unless `--yes` was given.
+/// It looks up every number first, so an invalid one writes nothing, and neither does the number
+/// of an agent or an MCP server, which it can't install yet (tasks M4.6 and M4.7). It prints the
+/// plan before it writes anything, checks the plan against the project, then asks, unless `--yes`
+/// was given.
 pub(super) fn add<I: BufRead, O: Write, E: Write>(
     add: &Add,
     context: Context<I>,
@@ -52,10 +54,20 @@ pub(super) fn add<I: BufRead, O: Write, E: Write>(
         .map(|&number| catalog::find(number))
         .collect::<Result<Vec<_>, _>>()
         .map_err(Error::Catalog)?;
+    refuse_modules(&requested)?;
     let Some(planned) = plan(&context.project, &requested, &add.clients)? else {
         return output.result(NOTHING).map_err(Error::Output);
     };
     planned.apply(add.yes, add.force, context, output)
+}
+
+/// Refuses the first of `requested` that is an agent or an MCP server, which `add` can't install
+/// until tasks M4.6 and M4.7 plan them.
+fn refuse_modules(requested: &[&'static Entry]) -> Result<(), Error> {
+    match requested.iter().find(|entry| entry.kind.is_module()) {
+        Some(module) => Err(Error::NotInstallable(module)),
+        None => Ok(()),
+    }
 }
 
 /// Plans adding `requested` to `project`, with the clients `named` added to those it uses.
@@ -199,7 +211,7 @@ mod tests {
         let text = text(number);
         let general = match entry(number).kind {
             Kind::Rule => format!(" {:016x}", general_hash(text).unwrap()),
-            Kind::Skill => String::new(),
+            Kind::Skill | Kind::Agent | Kind::McpServer => String::new(),
         };
         format!("  {path} {:016x}{general}\n", fnv1a(text.as_bytes()))
     }
@@ -239,6 +251,41 @@ mod tests {
 
     const DECLINED: &str = "error: the plan wasn't applied, so nothing was written\n\
                             Run the command again to make another plan.\n";
+
+    #[test]
+    fn refuses_the_first_agent_or_mcp_server_among_the_entries() {
+        static MODULES: [Entry; 2] = [
+            Entry {
+                number: 40,
+                kind: Kind::Agent,
+                name: "reviewer",
+                summary: "Reviews",
+                paths: &[],
+                files: &[],
+            },
+            Entry {
+                number: 41,
+                kind: Kind::McpServer,
+                name: "docs",
+                summary: "Serves docs",
+                paths: &[],
+                files: &[],
+            },
+        ];
+        let (rule, skill) = (entry(RUST), entry(NEXT_TASK));
+        assert!(refuse_modules(&[]).is_ok());
+        assert!(refuse_modules(&[rule, skill]).is_ok());
+        for (requested, refused) in [
+            (vec![rule, &MODULES[0], skill], &MODULES[0]),
+            (vec![rule, &MODULES[1], &MODULES[0]], &MODULES[1]),
+        ] {
+            let error = refuse_modules(&requested).unwrap_err();
+            assert!(
+                matches!(error, Error::NotInstallable(module) if std::ptr::eq(module, refused)),
+                "{error:?}"
+            );
+        }
+    }
 
     #[test]
     fn adds_a_rule_and_a_skill_to_an_empty_project() {

@@ -138,18 +138,21 @@ pub(crate) const ROOT: Command = Command {
     ],
 };
 
+/// What `--kind` needs after it, in the message for a `--kind` without it.
+const KIND_NAMES: &str = "a kind: rule, skill, agent, or mcp-server";
+
 /// `agenticforge list`'s one flag, which takes a kind after it.
 const KIND: Flag = Flag {
     name: "--kind",
-    summary: "List only the entries of one kind: rule or skill",
+    summary: "List only the entries of one kind: rule, skill, agent, or mcp-server",
     request: None,
 };
 
 /// `agenticforge list`, which prints every entry of the catalog with its number.
 pub(crate) const LIST: Command = Command {
     name: "agenticforge list",
-    usage: "agenticforge list [--kind rule|skill]",
-    summary: "Print every rule and skill with its number",
+    usage: "agenticforge list [--kind rule|skill|agent|mcp-server]",
+    summary: "Print every rule, skill, agent, and MCP server with its number",
     flags: &[KIND],
 };
 
@@ -401,7 +404,7 @@ fn parse_list(mut args: impl Iterator<Item = OsString>) -> Result<Request, Usage
     let Some(name) = args.next() else {
         return Err(UsageError::MissingArgument {
             command: KIND.name,
-            what: "a kind, rule or skill",
+            what: KIND_NAMES,
         });
     };
     let Some(kind) = Kind::ALL.into_iter().find(|kind| name == kind.name()) else {
@@ -716,6 +719,14 @@ mod tests {
             parse_strs(&["list", "--kind", "skill"]),
             Ok(Request::List(Some(Kind::Skill)))
         );
+        assert_eq!(
+            parse_strs(&["list", "--kind", "agent"]),
+            Ok(Request::List(Some(Kind::Agent)))
+        );
+        assert_eq!(
+            parse_strs(&["list", "--kind", "mcp-server"]),
+            Ok(Request::List(Some(Kind::McpServer)))
+        );
     }
 
     #[test]
@@ -724,14 +735,23 @@ mod tests {
             parse_strs(&["list", "--kind"]),
             Err(UsageError::MissingArgument {
                 command: "--kind",
-                what: "a kind, rule or skill",
+                what: "a kind: rule, skill, agent, or mcp-server",
             })
         );
     }
 
     #[test]
     fn rejects_a_kind_the_catalog_does_not_have() {
-        for kind in ["agent", "mcp-server", "rules", "Rule", "", "--kind"] {
+        for kind in [
+            "agents",
+            "mcp_server",
+            "mcp",
+            "MCP-server",
+            "rules",
+            "Rule",
+            "",
+            "--kind",
+        ] {
             assert_eq!(
                 parse_strs(&["list", "--kind", kind]),
                 Err(UsageError::UnknownKind(kind.into())),
@@ -753,7 +773,7 @@ mod tests {
         assert_eq!(
             parse_strs(&["list", "rule"]),
             Err(UsageError::UnexpectedArgument {
-                after: "agenticforge list [--kind rule|skill]",
+                after: "agenticforge list [--kind rule|skill|agent|mcp-server]",
                 argument: "rule".into(),
             })
         );
@@ -764,7 +784,7 @@ mod tests {
         assert_eq!(
             parse_strs(&["list", "--kind", "rule", "--kind"]),
             Err(UsageError::UnexpectedArgument {
-                after: "agenticforge list [--kind rule|skill]",
+                after: "agenticforge list [--kind rule|skill|agent|mcp-server]",
                 argument: "--kind".into(),
             })
         );
@@ -949,9 +969,12 @@ mod tests {
     fn names_the_flag_that_lacks_a_value() {
         let error = UsageError::MissingArgument {
             command: "--kind",
-            what: "a kind, rule or skill",
+            what: KIND_NAMES,
         };
-        assert_eq!(error.to_string(), "\"--kind\" needs a kind, rule or skill");
+        assert_eq!(
+            error.to_string(),
+            "\"--kind\" needs a kind: rule, skill, agent, or mcp-server"
+        );
     }
 
     #[test]
@@ -1356,6 +1379,8 @@ mod tests {
     fn the_usage_of_list_names_every_kind() {
         for kind in Kind::ALL {
             assert!(LIST.usage.contains(kind.name()), "{kind}");
+            assert!(KIND.summary.contains(kind.name()), "{kind}");
+            assert!(KIND_NAMES.contains(kind.name()), "{kind}");
         }
     }
 

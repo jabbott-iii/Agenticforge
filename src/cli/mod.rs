@@ -125,11 +125,12 @@ pub fn run<I: BufRead, O: Write, E: Write>(
     context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Exit {
-    run_with(mcp::SERVERS, args, context, output)
+    let servers: Vec<mcp::Server> = catalog::servers().collect();
+    run_with(&servers, args, context, output)
 }
 
 /// [`run`], with `servers` as the MCP servers that `agenticforge mcp` can run, so tests can give
-/// it servers of their own.
+/// it servers of their own. [`run`] gives it the modules' servers, [`catalog::servers`].
 fn run_with<I: BufRead, O: Write, E: Write>(
     servers: &[mcp::Server],
     args: impl IntoIterator<Item = OsString>,
@@ -336,6 +337,8 @@ const fn heading(kind: Kind) -> &'static str {
     match kind {
         Kind::Rule => "Rules",
         Kind::Skill => "Skills",
+        Kind::Agent => "Agents",
+        Kind::McpServer => "MCP servers",
     }
 }
 
@@ -382,6 +385,9 @@ enum Error {
     Usage(UsageError),
     /// The number given to `agenticforge show` has no entry.
     Catalog(catalog::Error),
+    /// `agenticforge add` was given the number of an agent or an MCP server, which it can't
+    /// install yet (tasks M4.6 and M4.7).
+    NotInstallable(&'static Entry),
     /// The catalog's index lacks the main file of the entry with this number.
     Index(u32),
     /// Standard input couldn't be read.
@@ -449,7 +455,9 @@ impl Error {
     /// The exit code this failure gives.
     const fn exit(&self) -> Exit {
         match self {
-            Self::Usage(_) | Self::Catalog(_) | Self::LongLine => Exit::Usage,
+            Self::Usage(_) | Self::Catalog(_) | Self::NotInstallable(_) | Self::LongLine => {
+                Exit::Usage
+            }
             Self::Project(install::Error::Io { .. })
             | Self::Input(_)
             | Self::Output(_)
@@ -490,6 +498,9 @@ impl Error {
         match self {
             Self::Usage(_) => "Run `agenticforge --help` to see how to use it.",
             Self::Catalog(_) => "Run `agenticforge list` to see the number of each entry.",
+            Self::NotInstallable(_) => {
+                "Leave its number out: this version installs only rules and skills."
+            }
             Self::Input(_) => {
                 "Check where standard input comes from: the program that started the server may \
                  have failed."
@@ -569,6 +580,11 @@ impl fmt::Display for Error {
         match self {
             Self::Usage(error) => error.fmt(f),
             Self::Catalog(error) => error.fmt(f),
+            Self::NotInstallable(entry) => write!(
+                f,
+                "entry {} is the {} {}, which this version of agenticforge can't install yet",
+                entry.number, entry.kind, entry.name
+            ),
             Self::Index(number) => {
                 write!(f, "the catalog's index lacks the text of entry {number}")
             }
@@ -612,6 +628,7 @@ impl std::error::Error for Error {
         match self {
             Self::Usage(_)
             | Self::Catalog(_)
+            | Self::NotInstallable(_)
             | Self::Index(_)
             | Self::LongLine
             | Self::Record(_)
@@ -642,7 +659,7 @@ mod tests {
 Usage: agenticforge [--help | --version]
 
 Commands:
-  agenticforge list [--kind rule|skill]                              Print every rule and skill with its number
+  agenticforge list [--kind rule|skill|agent|mcp-server]             Print every rule, skill, agent, and MCP server with its number
   agenticforge show <number>                                         Print the text of the entry with <number>
   agenticforge add <numbers> [--client <name>]... [--yes] [--force]  Copy the entries with <numbers> into the project in this folder
   agenticforge update [<numbers>] [--yes] [--force]                  Update the installed entries, or those with <numbers>, keeping their Project details
@@ -952,6 +969,46 @@ Skills:
     }
 
     #[test]
+    fn list_shows_agents_then_mcp_servers_after_the_skills() {
+        static WITH_MODULES: &[Entry] = &[
+            Entry {
+                number: 41,
+                kind: Kind::McpServer,
+                name: "docs",
+                summary: "Serves docs",
+                paths: &[],
+                files: &[],
+            },
+            Entry {
+                number: 40,
+                kind: Kind::Agent,
+                name: "reviewer",
+                summary: "Reviews code",
+                paths: &[],
+                files: &[],
+            },
+            ENTRIES[2],
+        ];
+        assert_eq!(
+            list(WITH_MODULES, None),
+            "\
+Skills:
+  10  next-task  Pick the next task
+
+Agents:
+  40  reviewer   Reviews code
+
+MCP servers:
+  41  docs       Serves docs
+"
+        );
+        assert_eq!(
+            list(WITH_MODULES, Some(Kind::McpServer)),
+            "MCP servers:\n  41  docs  Serves docs\n"
+        );
+    }
+
+    #[test]
     fn list_leaves_out_a_kind_with_no_entries() {
         assert_eq!(
             list(&ENTRIES[..2], None),
@@ -1027,18 +1084,21 @@ Skills:
             let (exit, stdout, stderr) = run_on(&["list", "--kind", kind.name()]);
             assert_eq!((exit, stderr.as_str()), (Exit::Success, ""));
             assert_eq!(stdout, list(catalog::ENTRIES, Some(kind)));
-            assert!(stdout.starts_with(heading(kind)), "{stdout}");
+            // A kind with no entries yet, such as agents before task M4.8, prints nothing.
+            let any = catalog::ENTRIES.iter().any(|entry| entry.kind == kind);
+            assert_eq!(stdout.starts_with(heading(kind)), any, "{stdout}");
+            assert_eq!(stdout.is_empty(), !any, "{kind}");
         }
     }
 
     #[test]
     fn list_with_an_unknown_kind_exits_with_2_and_names_it() {
         assert_eq!(
-            run_on(&["list", "--kind", "agent"]),
+            run_on(&["list", "--kind", "agents"]),
             (
                 Exit::Usage,
                 String::new(),
-                format!("error: unknown kind \"agent\"\n{USAGE_ADVICE}")
+                format!("error: unknown kind \"agents\"\n{USAGE_ADVICE}")
             )
         );
     }
@@ -1131,6 +1191,29 @@ Skills:
             error.exit(),
             String::from_utf8(output.into_parts().1).unwrap(),
         )
+    }
+
+    #[test]
+    fn an_agent_or_mcp_server_to_add_exits_with_2_and_names_it() {
+        static MODULE: Entry = Entry {
+            number: 39,
+            kind: Kind::McpServer,
+            name: "doctrina",
+            summary: "Serves Doctrina",
+            paths: &[],
+            files: &[],
+        };
+        assert_eq!(
+            report(&Error::NotInstallable(&MODULE)),
+            (
+                Exit::Usage,
+                "error: entry 39 is the mcp-server doctrina, which this version of agenticforge \
+                 can't install yet\n\
+                 Leave its number out: this version installs only rules and skills.\n"
+                    .to_owned()
+            )
+        );
+        assert!(std::error::Error::source(&Error::NotInstallable(&MODULE)).is_none());
     }
 
     #[test]

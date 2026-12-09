@@ -38,7 +38,8 @@ const RULES_HEADER: &str = "| Rule | File | Applies to |\n| --- | --- | --- |\n"
 /// Returns the lines that go between the block's markers for `entries`: a heading; a table of
 /// the rules, each with its file and the patterns of its `paths` front matter, or "every file";
 /// and a line that names the skills and where they are. Each entry is listed once, in the order
-/// of the numbers, and the text ends with `\n`.
+/// of the numbers, and the text ends with `\n`. Agents and MCP servers aren't listed, because
+/// nothing installs them yet (tasks M4.6 and M4.7).
 ///
 /// # Examples
 ///
@@ -55,9 +56,14 @@ const RULES_HEADER: &str = "| Rule | File | Applies to |\n| --- | --- | --- |\n"
 #[must_use]
 pub fn block(entries: &[&Entry]) -> String {
     let entries = by_number(entries);
-    let (rules, skills): (Vec<&Entry>, Vec<&Entry>) = entries
-        .into_values()
-        .partition(|entry| entry.kind == Kind::Rule);
+    let of_kind = |kind| -> Vec<&Entry> {
+        entries
+            .values()
+            .copied()
+            .filter(|entry| entry.kind == kind)
+            .collect()
+    };
+    let (rules, skills) = (of_kind(Kind::Rule), of_kind(Kind::Skill));
     let mut out = format!("{HEADING}\n");
     // Writing to a `String` can't fail.
     if !rules.is_empty() {
@@ -198,6 +204,27 @@ Skills are in `.agents/skills/`: `fix-doc-drift`, `next-task`.
             block(&[&NEXT_TASK]),
             "## Installed by Agenticforge\n\nSkills are in `.agents/skills/`: `next-task`.\n"
         );
+    }
+
+    #[test]
+    fn leaves_out_agents_and_mcp_servers_which_nothing_installs_yet() {
+        let agent = Entry {
+            number: 40,
+            kind: Kind::Agent,
+            name: "reviewer",
+            ..NEXT_TASK
+        };
+        let server = Entry {
+            number: 41,
+            kind: Kind::McpServer,
+            name: "docs",
+            ..NEXT_TASK
+        };
+        assert_eq!(
+            block(&[&RUST, &agent, &NEXT_TASK, &server]),
+            block(&[&RUST, &NEXT_TASK])
+        );
+        assert_eq!(block(&[&agent, &server]), block(&[]));
     }
 
     #[test]

@@ -197,7 +197,7 @@ pub(super) fn written(entry: &Entry, path: &RelPath, text: &str) -> Result<Writt
                 problem,
             },
         })?),
-        Kind::Skill => None,
+        Kind::Skill | Kind::Agent | Kind::McpServer => None,
     };
     Ok(Written {
         hash: fnv1a(text.as_bytes()),

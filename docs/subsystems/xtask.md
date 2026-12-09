@@ -23,9 +23,9 @@ listed in ADR-0012.
 | `links` | Checks every relative link and anchor in the repository's Markdown files, and that the root `README.md` uses only absolute links to this repository that resolve | M1.6 |
 | `coverage` | Measures line, branch, region, and function coverage with a pinned nightly's `llvm-tools`, prints a report, and fails below the floors | M1.10 |
 | `sync-doctrina --from <checkout>`, `--check` | Copies Doctrina into `catalog/doctrina/`, or checks the copy ([`catalog.md`](catalog.md)) | M2.1 |
-| `catalog`, `--check`, `--rename <old> <new>` | Numbers the catalog's entries in the register and writes the generated index, or checks both and the numbers on `main` ([`catalog.md`](catalog.md)) | M2.2 |
+| `catalog`, `--check`, `--rename <old> <new>` | Numbers the catalog's entries in the register and writes the generated index and `src/modules.rs`, or checks them, the numbers on `main`, and the modules' versions ([`catalog.md`](catalog.md)) | M2.2, M4.3 |
 | `bench` | Times `agenticforge list` and fails above the budget in `docs/00-overview.md` | M2.8 |
-| `new agent <name>`, `new mcp-server <name>` | Scaffolds a module ([`modules.md`](modules.md)) | M4.3 |
+| `new agent <name>`, `new mcp-server <name>` | Writes a module from its template and numbers it ([`modules.md`](modules.md)) | M4.3 |
 | `release plan`, `build`, `prepare`, and the channel commands | The release pipeline ([`release.md`](release.md)) | M5.1, M5.2, M5.6, M6.1 to M6.5 |
 
 ## `deps`
@@ -232,13 +232,37 @@ Built in M2.2, in `xtask/src/catalog/`, as "Entries and numbers", "Summaries", a
 index" in [`catalog.md`](catalog.md) describe. `cargo xtask catalog` reads the Doctrina copy and
 `catalog/numbers.txt`, numbers each new entry, retires each one that left, and writes the
 register and `src/catalog/index.rs`, each only when it differs. The index also carries each
-rule's `paths` front matter (task M2.6). `--rename <old> <new>` keeps the
-number of a renamed entry. `--check` writes nothing; it fails when either file differs from
-what the command would write, or when a number in the register on `origin/main`, which it reads
-with `git show`, is gone or belongs to another entry. The register's format and the numbering
-are in `register.rs`, the summaries in `summary.rs`, and the index's text, in rustfmt's layout,
-in `index.rs`. It exits with code 0 when the files were written or match, 1 when they differ or
+rule's `paths` front matter (task M2.6). From M4.3, it also reads the agent and MCP server
+modules, numbers them after the skills, and writes `src/modules.rs`. `--rename <old> <new>`
+keeps the number of a renamed entry. `--check` writes nothing; it fails when one of the three
+files differs from what the command would write, when a number in the register on `origin/main`,
+which it reads with `git show`, is gone or belongs to another entry, or when a module changed
+since `origin/main` without a higher version, which it finds with `git diff`, `git ls-files`, and
+`git show` ("Versions" in [`modules.md`](modules.md)). The register's format and the numbering
+are in `register.rs`, the summaries in `summary.rs`, the index's text, in rustfmt's layout, in
+`index.rs`, and the reading of the modules, the text of `src/modules.rs`, and the version check
+in `module.rs`. It exits with code 0 when the files were written or match, 1 when they differ or
 the run failed, and 2 for a command line it can't use, such as `--rename` with `--check`.
+
+## `new`
+
+Built in M4.3, in `xtask/src/new.rs`, as "Scaffolding" in [`modules.md`](modules.md) describes.
+`cargo xtask new agent <name>` and `cargo xtask new mcp-server <name>` write a module folder from
+the templates in `xtask/templates/`, with `{{name}}` replaced by the name, then run
+`cargo xtask catalog`, which numbers the module and writes the index and `src/modules.rs`. The
+templates are compiled into `xtask` with `include_str!`, so a missing one fails the build.
+
+- It refuses a name that isn't a module name, a name that an agent or an MCP server already has,
+  and a `catalog/`, `catalog/agents/`, or `catalog/mcp-servers/` that is a symbolic link or a
+  file, before it writes anything.
+- When the catalog run fails, the module stays written, and `new` says to fix the problem the
+  catalog named and run `cargo xtask catalog`.
+- It ends by saying what to write next: the summary in `mod.rs`, the `README.md`, and an agent's
+  `agent.md`.
+
+It exits with code 0 when the module is written and numbered, 1 when it couldn't write the
+module or the catalog run failed, and 2 for a command line it can't use: no kind, no name, an
+unknown kind, a name that isn't a module name, or another argument.
 
 ## `bench`
 
@@ -273,7 +297,8 @@ clock.
 1. A third-party package, action, or base image fails `deps`.
 2. A broken relative link or anchor fails `links`.
 3. No `xtask` command changes a file outside `target/` unless its job is to write one, and every
-   such command has a `--check` mode that writes nothing.
+   such command has a `--check` mode that writes nothing. `new` is the exception: it only adds a
+   folder that didn't exist, which `catalog --check` then checks with the rest of the catalog.
 4. `coverage` fails when any total is below its floor, or when a test fails.
 5. `bench` fails when the median time of `agenticforge list` is over the limit, or when the build
    or a run fails, and passes at the limit.
@@ -284,6 +309,6 @@ clock.
 | --- | --- |
 | 1 | unit tests beside the code in `xtask/src/deps/`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5); the JSON reader's tests are in `src/formats/json.rs` (M4.1) |
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
-| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, `check_passes_when_everything_matches_and_writes_nothing` and `check_reports_each_stale_file_and_writes_nothing` (M2.2); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
+| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, `check_passes_when_everything_matches_and_writes_nothing` and `check_reports_each_stale_file_and_writes_nothing` (M2.2); `new`, which has no `--check`, writes only the module folder and the files `catalog` writes, as its tests in `xtask/src/new.rs` check (M4.3); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
 | 4 | unit tests beside the code in `xtask/src/coverage/`, with a fake for `rustup`, Cargo, and the LLVM tools: the exact command lines, every error, the totals at, above, and below each floor, and the report's text; the parsers' tests run on Cargo's messages and `llvm-cov`'s JSON, valid and malformed (M1.10) |
 | 5 | unit tests beside the code in `xtask/src/bench.rs`, with a fake for Cargo, the binary, and the clock: the exact command lines, a median at, below, and one microsecond past the limit, a build or a run that fails, Cargo's messages valid and malformed, and the median of an odd, an even, and an empty count (M2.8) |

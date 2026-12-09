@@ -123,12 +123,6 @@ const HANDSHAKE_VERSION: &str = "2025-11-25";
 /// The protocol versions [`serve`] speaks, newest first.
 pub const PROTOCOL_VERSIONS: [&str; 2] = [STATELESS_VERSION, HANDSHAKE_VERSION];
 
-/// The servers built into the binary, which `agenticforge mcp <name>` runs by name.
-///
-/// None is built yet. Task M4.3 gathers each MCP server module's server here, and task M4.4
-/// adds the first, `doctrina`.
-pub const SERVERS: &[Server] = &[];
-
 /// Serves `server`'s tools: reads messages from `input`, one per line, and writes each response
 /// to `output` on a line of its own, flushed at once, until `input` ends.
 ///
@@ -212,21 +206,6 @@ mod tests {
     use std::error::Error as _;
 
     use super::*;
-
-    #[test]
-    fn every_built_in_server_passes_its_check_and_has_its_own_name() {
-        for (index, server) in SERVERS.iter().enumerate() {
-            assert_eq!(server.check(), Ok(()), "{}", server.name);
-            assert!(
-                SERVERS
-                    .iter()
-                    .take(index)
-                    .all(|other| other.name != server.name),
-                "two servers are named {:?}",
-                server.name
-            );
-        }
-    }
 
     #[test]
     fn the_message_limit_is_the_json_reader_s() {

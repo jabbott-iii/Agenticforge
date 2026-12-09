@@ -1,8 +1,8 @@
 # Roadmap
 
 **Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
-exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1, and
-M4.2 are ticked:
+exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, and M4.1 to
+M4.3 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -33,7 +33,10 @@ value whose name the new rule still has and listing the others, and `agenticforg
 the installed rules and skills to the binary's Doctrina commit with those values kept, asking
 before it replaces a file the user changed, and `agenticforge remove` deletes the files the
 record lists for the entries named and updates the record and the block, asking before it removes
-a file the user changed. (2026-12-08)
+a file the user changed, and agents and MCP servers have a module format, which
+`cargo xtask catalog` reads, numbers after the skills, compiles in through `src/modules.rs`, and,
+with `--check`, holds to a new version for each change, and `cargo xtask new` writes a module from
+its template, with no module written yet. (2026-12-09)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1103,7 +1106,37 @@ with each client a project uses, and runs the servers from its own binary.
     and hostile input gets errors while the server keeps running.
   - Verify: `cargo test --workspace --locked --test mcp` (expect pass)
 
-- [ ] **M4.3 — catalog: the module format and `cargo xtask new`**
+- [x] **M4.3 — catalog: the module format and `cargo xtask new`**
+  - Note: the maintainer's choices on 2026-12-09. Until M4.6 and M4.7 install agents and MCP
+    servers, `agenticforge add` refuses the number of one with exit code 2, as it refuses any
+    number it can't use, while `list` and `show` show them. A module needs a version bump when
+    any file in its folder other than `README.md` and `CHANGELOG.md` is added, removed, or
+    changed since `origin/main`, because those two are never installed.
+  - Note: done on 2026-12-09. The library has `Kind::Agent`, `Kind::McpServer`, and
+    `Kind::is_module`, and `Module`, `ModuleKind`, and `Version` in `src/catalog/module.rs`;
+    `catalog::MODULES`, from the generated `src/modules.rs`, and `catalog::servers()`, which
+    replaced M4.2's empty `mcp::SERVERS`. `xtask/src/catalog/module.rs` reads the module folders,
+    writes `src/modules.rs`, and runs the version check, and `xtask/src/new.rs` writes a module
+    from `xtask/templates/`. `list`, `show`, `--kind`, and the register take the new kinds; the
+    `AGENTS.md` block and the client plan leave modules out until M4.6 and M4.7.
+  - Note: choices the spec left open, recorded in `docs/subsystems/modules.md`: the index refers
+    to a module's summary in its `mod.rs` instead of copying it; a module's server is built from
+    its name, version, and tools; an agent's clients and tool limits wait for M4.7, which reads
+    them; and the version check compares with `origin/main` directly, as the register check does,
+    so a branch behind `main` may name a module that changed only on `main`. The layout of
+    `src/modules.rs` was checked against rustfmt 1.11.0 on 2026-12-09: a blank line before each
+    module, so rustfmt doesn't sort the `mod` items, and the `MODULES` array on one line while its
+    items fit in 60 columns, then one item to a line.
+  - Note: removing or renaming a module folder leaves `src/modules.rs` naming a file that is gone,
+    so neither the library nor `xtask` compiles. Build `xtask` first (`cargo build -p xtask`),
+    change the folder, then run `target/debug/xtask catalog`.
+  - Note: on 2026-12-09, in a copy of this repository with `origin/main` at its `HEAD`,
+    `cargo xtask new mcp-server example` gave the module number 39, and the format, lint, and test
+    checks passed; `agenticforge list --kind mcp-server` listed it, `show 39` printed its README,
+    `add 39` exited with code 2, and `agenticforge mcp example` answered `initialize` and
+    `tools/list`. `cargo xtask catalog --check` exited with 0 with the new module, 1 after a
+    change to its `mod.rs` or a new `tools.rs`, 0 after a change to only its README and
+    changelog, and 0 again after its version went to 0.2.0 with a changelog section.
   - Note (from M4.2): an MCP server module defines an `mcp::Server`, a name, a version, and its
     `mcp::Tool`s, and the generated code lists each one in `mcp::SERVERS` in `src/mcp/mod.rs`,
     which is empty today. `Server::check` refuses a bad tool name, a repeated name, or an input
@@ -1135,6 +1168,11 @@ with each client a project uses, and runs the servers from its own binary.
     exit 0)
 
 - [ ] **M4.4 — mcp: the `doctrina` server**
+  - Note (from M4.3): start the module with `cargo xtask new mcp-server doctrina`. Its server
+    joins `catalog::servers()`, which replaced `mcp::SERVERS`, by being a module, so the note
+    below applies to it. With the first real module, add an end-to-end test to `tests/cli.rs`
+    that `agenticforge add` with its number exits with code 2 until M4.6; M4.3 tested the
+    refusal only on fixture entries, because no module existed.
   - Note (from M4.2): once `doctrina` is in `mcp::SERVERS`,
     `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in
     `tests/cli.rs` starts it through the binary. Add conversations with the built binary in each
@@ -1160,6 +1198,11 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked roadmap` (expect pass)
 
 - [ ] **M4.6 — clients: register MCP servers with each client**
+  - Note (from M4.3): `add` refuses an agent's or MCP server's number with
+    `Error::NotInstallable`, in `refuse_modules` in `src/cli/add.rs`; let it through for MCP
+    servers here. `clients::files` plans no file for a module, and the `AGENTS.md` block leaves
+    modules out (`leaves_out_agents_and_mcp_servers_which_nothing_installs_yet`); list them there
+    once they install.
   - Note (from M2.5): add `Change::EditConfig { path, edit: ConfigEdit }` to
     `src/install/plan.rs`, with M4.1's `formats` doing the edit.
   - Note (from M4.1): a TOML edit is `toml::Document::add_table`, `remove_table`, or
@@ -1178,6 +1221,9 @@ with each client a project uses, and runs the servers from its own binary.
     `agenticforge add` of the `doctrina` server, Claude Code and Codex list its tools
 
 - [ ] **M4.7 — agents: install agents for each client**
+  - Note (from M4.3): `catalog::Module` has no field yet for the clients an agent supports or the
+    tools it may use, which ADR-0007's second decision lists; add them here, with the templates
+    in `xtask/templates/agent/`, and stop `add` refusing agents.
   - Depends: M4.3, M4.6
   - Do: check CC-AGENT, CURSOR-AGENTS, COPILOT-AGENTS, GEMINI-AGENTS, and CODEX-SUBAGENTS in
     `docs/specs.md`; build agent rendering and the tool-name mapping, as
@@ -1261,6 +1307,10 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     `tests/fixtures/formats/` with `include_str!`, and the `include` list in `Cargo.toml` leaves
     `tests/` out, so `cargo test` doesn't compile from the published package. Decide whether the
     package carries those fixtures or the tests stay a repository-only check.
+  - Note (from M4.3): the library's unit test
+    `the_scaffolds_describe_a_first_version_of_their_kind` compiles the templates in
+    `xtask/templates/` with `include_str!` and `#[path]`, which the package leaves out with
+    `xtask/`. Decide it with the fixtures above.
   - Depends: M5.3
   - Do: check CRATES-TP in `docs/specs.md`; add `cargo package` to the dry run and the publish job
     to the release mode; check the crate's size against crates.io's limit.

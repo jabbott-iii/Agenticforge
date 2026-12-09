@@ -17,7 +17,8 @@ Every box you leave unticked needs a line under "Not run": the check, and why it
 - [ ] `cargo xtask links` passes.
 - [ ] `cargo xtask coverage` passes: every coverage total meets its floor.
 - [ ] `cargo xtask sync-doctrina --check --from ../Doctrina` passes, with Doctrina checked out at the commit in `catalog/doctrina/SOURCE`; `catalog/doctrina/` changed only through a sync.
-- [ ] `cargo xtask catalog --check` passes, after `git fetch origin main`; `catalog/numbers.txt` and `src/catalog/index.rs` changed only through `cargo xtask catalog` or a sync.
+- [ ] `cargo xtask catalog --check` passes, after `git fetch origin main`; `catalog/numbers.txt`, `src/catalog/index.rs`, and `src/modules.rs` changed only through `cargo xtask catalog`, `cargo xtask new`, or a sync.
+- [ ] Each agent or MCP server module that changed has a higher version in its `mod.rs` and a section for it at the head of its `CHANGELOG.md`.
 - [ ] No test was weakened: the two `git diff` checks in "Before finishing" in `.claude/rules/testing.md` print nothing.
 - [ ] The title and every commit message follow Conventional Commits. Pull requests merge with merge commits, so each commit reaches `main` as written.
 - [ ] Breaking changes are marked with `!` or a `BREAKING CHANGE:` footer: any change to "The public API" in `docs/05-release.md`, and, while Agenticforge is 0.x, a raise of the MSRV.

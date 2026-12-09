@@ -124,8 +124,11 @@ pub struct Tool {
 - `Server::check` refuses a tool name outside the rule, two tools with one name, and an input
   schema that isn't JSON or whose `"type"` isn't `"object"`. `serve` runs it before it reads
   anything, and a unit test runs it on every built-in server.
-- `mcp::SERVERS` lists the servers built into the binary, which `agenticforge mcp <name>` looks
-  up by name. Task M4.3 gathers each module's server there.
+- `catalog::servers()` gives the servers built into the binary, which `agenticforge mcp <name>`
+  looks up by name: the server of each module in `catalog::MODULES` that has tools, and of each
+  MCP server module, even one without tools ([`modules.md`](modules.md)). Task M4.3 replaced
+  M4.2's empty `mcp::SERVERS` with it, so the list comes from the modules and can't be edited by
+  hand. No module exists yet; M4.4 adds the first server, `doctrina`.
 - A tool gets its arguments as `Args`, the members of the `arguments` object, and returns its
   text, which goes out as one `{"type": "text"}` block with `isError: false`.
 - A `ToolError` goes out as a result with `isError: true` and its message as the text, so the
@@ -185,7 +188,7 @@ reads at most 4 MiB from any file. Other layouts, read from the project's own co
 | Invariant | Test |
 | --- | --- |
 | 1 to 4 | conversation tests in `tests/mcp.rs` (M4.2), which script each protocol version, and both on one connection, through `mcp::serve` with a fixture server, and compare each response byte for byte; `converse` checks that every line is one JSON-RPC message |
-| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server in `SERVERS`; conversations with the built binary are added with `doctrina` (M4.4) |
+| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; conversations with the built binary are added with `doctrina` (M4.4) |
 | 3 | hostile-input tests in `tests/mcp.rs` (M4.2): a 2 MiB line, a line of exactly 1 MiB and one a byte longer, truncated JSON, text that isn't JSON or UTF-8, a batch, a repeated key, ids that are null or fractional, a wrong `jsonrpc`, `params`, `_meta`, `name`, or `arguments`, and unknown methods and tools, each followed by a request that is answered; and unit tests of the line reader in `src/mcp/line.rs` for every size of the reader's chunks |
 | 4 | `the_server_returns_when_input_ends_mid_message` in `tests/mcp.rs`, and `mcp_serves_the_named_server_until_standard_input_ends` in `src/cli/mod.rs` (M4.2) |
 | 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read (M4.4, M4.5) |

@@ -20,7 +20,8 @@ use std::fmt;
 
 use crate::formats::json::{self, Value};
 
-/// An MCP server built into the binary: its name, its version, and its tools.
+/// An MCP server built into the binary: its name, its version, and its tools. Each one is a
+/// module's, which `catalog::Module::server` gives.
 #[derive(Debug)]
 pub struct Server {
     /// The name `agenticforge mcp <name>` runs it by, which it also gives clients.

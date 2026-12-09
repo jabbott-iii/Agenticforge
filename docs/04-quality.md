@@ -62,7 +62,7 @@ Every test tool is written here or comes with the toolchain
 | MSRV | `cargo +<MSRV> check --workspace --all-targets --locked` | M1.7 |
 | Dependencies, actions, and base image | `cargo xtask deps` | M1.5 |
 | Links in Markdown | `cargo xtask links` | M1.6 |
-| Number register and index are current, and every number on `main` keeps its entry | `cargo xtask catalog --check`, with `origin/main` fetched | M2.2 |
+| Number register, index, and `src/modules.rs` are current, every number on `main` keeps its entry, and every module that changed since `main` has a new version | `cargo xtask catalog --check`, with `origin/main` fetched | M2.2, M4.3 |
 | Doctrina copy matches its commit | `cargo xtask sync-doctrina --check --from <checkout>`, with a Doctrina checkout at the commit in `catalog/doctrina/SOURCE` | M2.1 |
 | `docs/cli.md` matches the commands | `tests/cli_doc.rs`, in `cargo test` | M2.3 |
 | Coverage | `cargo xtask coverage` | M1.10 |
@@ -85,7 +85,8 @@ Doctrina copy job (task M2.1) reads the commit from `catalog/doctrina/SOURCE`, c
 out at that commit into `target/doctrina`, and runs
 `cargo xtask sync-doctrina --check --from target/doctrina`. The catalog job (task M2.2) checks
 out with `fetch-depth: 0`, which fetches every branch, so `cargo xtask catalog --check` can
-compare `catalog/numbers.txt` with the register on `origin/main`. Each task that adds a check
+compare `catalog/numbers.txt` with the register on `origin/main`, and each module with its
+version there (task M4.3). Each task that adds a check
 above also adds its job to `ci.yml`, except `cargo xtask bench` (task M2.8): its limit holds only
 on the hardware it was set for, so the maintainer runs it on that machine before each release
 (`docs/05-release.md`). The release dry run (task M5.3) builds all six targets on every pull
@@ -138,6 +139,9 @@ For a change to what Agenticforge writes in a project:
 
 For a new module:
 
-- It has a `README.md`, a `CHANGELOG.md`, and a number from `cargo xtask catalog`.
+- It was written with `cargo xtask new`, and has a `README.md`, a `CHANGELOG.md`, and a number
+  from `cargo xtask catalog`.
+- A change to it after it reached `main` raises its version and adds a section for that version
+  at the head of its `CHANGELOG.md`, unless the change touches only those two files.
 - An agent says which clients can keep its tool limits.
 - An MCP server's tools have tests for each argument and each error.

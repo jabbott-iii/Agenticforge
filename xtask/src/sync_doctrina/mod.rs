@@ -57,7 +57,7 @@ pub(crate) const SOURCE: &str = "SOURCE";
 
 /// The largest file the copy takes, 1 MiB, the limit that `docs/subsystems/catalog.md` sets for
 /// every embedded file.
-const MAX_FILE_BYTES: u64 = 1024 * 1024;
+pub(crate) const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
 /// The most files the copy takes. Doctrina had 40 such files on 2026-12-06; the limit bounds the
 /// memory and the Git commands that a hostile checkout could cost.

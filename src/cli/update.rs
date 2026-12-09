@@ -187,10 +187,12 @@ fn update_file(
                     .is_some_and(|general| general_hash(current).ok() == Some(general));
             (merge.text, unchanged, merge.dropped)
         }
-        (Kind::Skill, Some(current)) => {
+        (Kind::Skill | Kind::Agent | Kind::McpServer, Some(current)) => {
             (text.to_owned(), is_unchanged(current, was.hash), Vec::new())
         }
-        (Kind::Rule | Kind::Skill, None) => (text.to_owned(), false, Vec::new()),
+        (Kind::Rule | Kind::Skill | Kind::Agent | Kind::McpServer, None) => {
+            (text.to_owned(), false, Vec::new())
+        }
     };
     // A file that already holds what the update would write stays as it is.
     if current.as_deref() == Some(content.as_str()) {
@@ -310,7 +312,7 @@ mod tests {
     fn kept(number: u32, text: &str) -> Written {
         let general = match entry(number).kind {
             Kind::Rule => Some(general_hash(text).unwrap()),
-            Kind::Skill => None,
+            Kind::Skill | Kind::Agent | Kind::McpServer => None,
         };
         Written {
             hash: fnv1a(text.as_bytes()),

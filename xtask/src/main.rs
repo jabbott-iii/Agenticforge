@@ -17,9 +17,10 @@
 //! `.cargo/config.toml`.
 //!
 //! Its commands so far are `bench`, the timing of `agenticforge list` in [`bench`](mod@bench),
-//! `catalog`, the number register and the generated index in [`catalog`], `coverage`, the coverage
+//! `catalog`, the number register and the generated files in [`catalog`], `coverage`, the coverage
 //! measurement in [`coverage`], `deps`, the dependency check in [`deps`], `links`, the link check
-//! in [`links`], and `sync-doctrina`, the Doctrina copy in [`sync_doctrina`].
+//! in [`links`], `new`, the module scaffold in [`new`](mod@new), and `sync-doctrina`, the Doctrina
+//! copy in [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
 //! other command line is a usage error, so that a planned command such as `cargo xtask release`
 //! can't appear to pass before it exists.
@@ -30,6 +31,7 @@ mod coverage;
 mod deps;
 mod front_matter;
 mod links;
+mod new;
 mod repo;
 mod sync_doctrina;
 
@@ -61,6 +63,9 @@ fn run(
             (Some("catalog"), first) => {
                 return catalog::run(first.into_iter().chain(args), stdout, stderr);
             }
+            (Some("new"), first) => {
+                return new::run(first.into_iter().chain(args), stdout, stderr);
+            }
             (Some("sync-doctrina"), first) => {
                 return sync_doctrina::run(first.into_iter().chain(args), stdout, stderr);
             }
@@ -86,6 +91,7 @@ fn run(
          \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
          \x20 deps           check the packages, actions, and base images against dependencies.md\n\
          \x20 links          check the links and anchors in the Markdown files\n\
+         \x20 new            write an agent or MCP server module from its template, and number it\n\
          \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
          docs/subsystems/xtask.md lists the planned commands"
     );
@@ -115,6 +121,7 @@ mod tests {
              \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
              \x20 deps           check the packages, actions, and base images against dependencies.md\n\
              \x20 links          check the links and anchors in the Markdown files\n\
+             \x20 new            write an agent or MCP server module from its template, and number it\n\
              \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
              docs/subsystems/xtask.md lists the planned commands\n"
         )
@@ -194,6 +201,28 @@ mod tests {
                 String::new(),
                 "cargo xtask catalog: unexpected argument `--fix`\n\
                  usage: cargo xtask catalog [--check | --rename <old> <new>...]\n"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn passes_the_arguments_after_new_to_it() {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let args: Vec<OsString> = vec!["new".into(), "agents".into(), "reviewer".into()];
+        let code = run(args.into_iter(), &mut stdout, &mut stderr);
+        assert_eq!(
+            (
+                code,
+                String::from_utf8(stdout).unwrap(),
+                String::from_utf8(stderr).unwrap()
+            ),
+            (
+                2,
+                String::new(),
+                "cargo xtask new: unknown kind `agents`; a module is an `agent` or an \
+                 `mcp-server`\n\
+                 usage: cargo xtask new <agent | mcp-server> <name>\n"
                     .to_owned()
             )
         );

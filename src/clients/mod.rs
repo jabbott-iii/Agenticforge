@@ -223,7 +223,9 @@ pub fn files(
         let base = fixed(folder)?;
         let base = match entry.kind {
             Kind::Rule => base,
-            Kind::Skill => base.join_name(entry.name, "").map_err(path_error)?,
+            Kind::Skill | Kind::Agent | Kind::McpServer => {
+                base.join_name(entry.name, "").map_err(path_error)?
+            }
         };
         for file in entry.files {
             files.push((base.join(file.path).map_err(path_error)?, file.text));
@@ -250,12 +252,14 @@ fn fixed(path: &'static str) -> Result<RelPath, Error> {
 }
 
 /// The folders that an entry of `kind` goes into for a project that uses `clients`: the
-/// standard one, then each bridge.
+/// standard one, then each bridge. An agent or an MCP server goes into none yet: tasks M4.6 and
+/// M4.7 plan them, and until then `agenticforge add` refuses their numbers.
 fn folders(kind: Kind, clients: &BTreeSet<Client>) -> Vec<&'static str> {
     match kind {
         Kind::Rule => vec![RULES],
         Kind::Skill if clients.contains(&Client::ClaudeCode) => vec![SKILLS, CLAUDE_SKILLS],
         Kind::Skill => vec![SKILLS],
+        Kind::Agent | Kind::McpServer => Vec::new(),
     }
 }
 

@@ -29,7 +29,6 @@ use std::process::{Command, Output, Stdio};
 use agenticforge::catalog;
 use agenticforge::cli::{self, Context, Exit, Interaction};
 use agenticforge::install::{self, Project};
-use agenticforge::mcp;
 use common::{TempProject, assert_snapshot};
 
 /// The fixture project's `AGENTS.md`, the project's own text, which `add` keeps.
@@ -176,10 +175,10 @@ fn list_with_a_kind_prints_only_that_kind_and_exits_with_0() {
 #[test]
 fn list_with_an_unknown_kind_exits_with_2_and_names_it() {
     assert_output(
-        &agenticforge(&os(&["list", "--kind", "agent"])),
+        &agenticforge(&os(&["list", "--kind", "agents"])),
         Exit::Usage,
         "",
-        "error: unknown kind \"agent\"\n\
+        "error: unknown kind \"agents\"\n\
          Run `agenticforge --help` to see how to use it.\n",
     );
 }
@@ -757,9 +756,9 @@ fn remove_examples_in_the_reference_are_what_the_binary_prints() {
     );
 }
 
-/// Each server built into the binary answers `server/discover` on standard output, with nothing
-/// else there, and exits with 0 when standard input closes. The binary has no server until task
-/// M4.4 adds `doctrina`.
+/// Each server built into the binary, one for each module that has one, answers
+/// `server/discover` on standard output, with nothing else there, and exits with 0 when standard
+/// input closes. The binary has no server until task M4.4 adds `doctrina`.
 #[test]
 fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes() {
     let discover = concat!(
@@ -768,7 +767,7 @@ fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes(
         r#""io.modelcontextprotocol/clientCapabilities":{}}}}"#,
         "\n",
     );
-    for server in mcp::SERVERS {
+    for server in catalog::servers() {
         let mut child = Command::new(env!("CARGO_BIN_EXE_agenticforge"))
             .args(["mcp", server.name])
             .stdin(Stdio::piped())

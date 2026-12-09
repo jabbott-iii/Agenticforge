@@ -201,9 +201,10 @@ jobs:
     permissions:
       contents: read # check out the repository
     steps:
-      # `--check` also compares catalog/numbers.txt with the register on main, which it reads
-      # as origin/main. `fetch-depth: 0` fetches every branch as refs/remotes/origin/*, main
-      # included; the default fetches only the commit under test.
+      # `--check` also compares catalog/numbers.txt with the register on main, and each agent
+      # and MCP server module with its version on main, which it reads as origin/main.
+      # `fetch-depth: 0` fetches every branch as refs/remotes/origin/*, main included; the
+      # default fetches only the commit under test.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,7 +212,7 @@ jobs:
           persist-credentials: false
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - name: Check the number register and the index
+      - name: Check the number register, the generated files, and the modules' versions
         run: cargo xtask catalog --check
 
   coverage:

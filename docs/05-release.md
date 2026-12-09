@@ -29,8 +29,11 @@ uses it to bring installed rules and skills to the binary's Doctrina commit and 
 replaces a file the user changed, and task M3.3 added `agenticforge remove`, which deletes the
 files the record lists for the entries named and asks before it deletes a file the user changed.
 In milestone
-M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, and task M4.2
-built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet.
+M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, task M4.2
+built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet, and task
+M4.3 built the format of agent and MCP server modules, each with its own version, which
+`cargo xtask catalog --check` requires to rise with each change, and `cargo xtask new`, which
+writes a module from its template; no module is written yet.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -56,7 +59,9 @@ This document says how Agenticforge will be versioned, built, packaged, and rele
 - An MSRV bump is breaking while Agenticforge is 0.x.
 - Each agent and MCP server module has its own version and `CHANGELOG.md`
   ([ADR-0007](adr/0007-agent-and-mcp-server-modules.md)). A change to what a module installs
-  needs a bump there and a changelog entry.
+  needs a bump there and a changelog entry. `cargo xtask catalog --check` enforces it: a module
+  in which any file other than `README.md` and `CHANGELOG.md` was added, removed, or changed since
+  `origin/main` must have a higher version than it has there (task M4.3).
 - A Doctrina sync is a change to the catalog: it is `feat(catalog)` when it adds an entry and
   `fix(catalog)` otherwise, and is breaking when it retires an entry or renames one without
   keeping its number.

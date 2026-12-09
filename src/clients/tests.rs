@@ -234,6 +234,23 @@ fn plans_each_entry_once() {
 }
 
 #[test]
+fn plans_no_file_for_an_agent_or_an_mcp_server_yet() {
+    for kind in [Kind::Agent, Kind::McpServer] {
+        let module = Entry {
+            number: 40,
+            kind,
+            name: "reviewer",
+            summary: "Reviews",
+            paths: &[],
+            files: SKILL_FILES,
+        };
+        for clients in [BTreeSet::new(), Client::ALL.into_iter().collect()] {
+            assert_eq!(files(&module, &clients).unwrap(), vec![], "{kind}");
+        }
+    }
+}
+
+#[test]
 fn plans_only_the_block_for_no_entries() {
     let plan = plan(&[], &BTreeSet::from(Client::ALL)).unwrap();
     assert_eq!(changes(&plan), ["block AGENTS.md"]);
@@ -287,7 +304,10 @@ fn installs_every_catalog_entry_for_every_client() {
     let clients = detected(&project);
     let plan = plan(&entries, &clients).unwrap();
     let skills = ENTRIES.iter().filter(|entry| entry.kind == Kind::Skill);
-    let rules = ENTRIES.len() - skills.clone().count();
+    let rules = ENTRIES
+        .iter()
+        .filter(|entry| entry.kind == Kind::Rule)
+        .count();
     let skill_files: usize = skills.map(|skill| skill.files.len()).sum();
     assert_eq!(plan.changes.len(), rules + 2 * skill_files + 1);
     Project::new(project.root()).apply(&plan).unwrap();
@@ -299,6 +319,7 @@ fn installs_every_catalog_entry_for_every_client() {
                     format!(".agents/skills/{}/{}", entry.name, file.path),
                     format!(".claude/skills/{}/{}", entry.name, file.path),
                 ],
+                Kind::Agent | Kind::McpServer => vec![],
             };
             for path in paths {
                 assert_eq!(

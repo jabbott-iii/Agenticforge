@@ -45,7 +45,10 @@ Task M3.2 added `agenticforge update`, which brings the rules and skills install
 to the binary's Doctrina commit with those values kept, and asks before it replaces a file you
 changed. Task M3.3 added `agenticforge remove`, which deletes the files that `add` wrote for the
 entries you name, updates the section in `AGENTS.md` and the record, and asks before it deletes a
-file you changed, including a rule whose values you filled in.
+file you changed, including a rule whose values you filled in. Task M4.3 built the format of the
+agent and MCP server modules that Agenticforge will carry, each with a version of its own, and the
+command that starts a new one; no module exists yet, and `agenticforge add` can't install one
+until tasks M4.6 and M4.7.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
@@ -57,7 +60,8 @@ and MCP servers, the weekly pull request from Doctrina, and the servers built in
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
-  its text (M2.4). Agents and MCP servers join the list with their modules (M4.3).
+  its text (M2.4). Agents and MCP servers are listed with their modules too; the module format
+  is built (M4.3), and the first modules come with tasks M4.4, M4.5, and M4.8.
 - **It copies what you type.** Run `agenticforge`, type numbers such as `1 4 7-9` at its prompt,
   or run `agenticforge add 1 4 7-9`. It shows every file it will write, asks, and then writes
   them (M2.7). `agenticforge remove 4` deletes the files it wrote for an entry, and asks first

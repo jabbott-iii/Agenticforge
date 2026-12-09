@@ -10,7 +10,7 @@ the commands still to come, each with the task that adds it.
 
 ```text
 agenticforge [--help | --version]
-agenticforge list [--kind rule|skill]
+agenticforge list [--kind rule|skill|agent|mcp-server]
 agenticforge show <number>
 agenticforge add <numbers> [--client <name>]... [--yes] [--force]
 agenticforge update [<numbers>] [--yes] [--force]
@@ -21,7 +21,7 @@ agenticforge mcp <name>
 Every flag starts with `--`; there are no short forms such as `-h`. Agenticforge reads no
 configuration file and no environment variable. Besides the command line, it reads standard
 input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add`, `update`, and
-`remove` read the project in the current folder, the only place Agenticforge writes. Every rule and skill is
+`remove` read the project in the current folder, the only place Agenticforge writes. Every entry is
 compiled into the binary, so no command uses the network, and `list` and `show` read no files.
 
 ## `agenticforge`
@@ -49,16 +49,17 @@ Each flag must be the only argument.
 ## `agenticforge list`
 
 `agenticforge list` prints every entry in the catalog to standard output: Doctrina's rules, then
-its skills, each with its number. A number never changes and is never given to another entry, so
+its skills, then the agents and the MCP servers that Agenticforge carries as modules, each with its
+number. This version carries no module yet; the first ones come with tasks M4.4, M4.5, and M4.8. A number never changes and is never given to another entry, so
 a number means the same entry in every release
 ([ADR-0005](adr/0005-stable-entry-numbers.md)).
 
-- Each kind starts with a heading, `Rules:` or `Skills:`, and a blank line separates the kinds. A
-  kind with no entries is left out.
+- Each kind starts with a heading, `Rules:`, `Skills:`, `Agents:`, or `MCP servers:`, and a blank
+  line separates the kinds. A kind with no entries is left out.
 - Each entry takes one line: its number, right-aligned; its name; and its summary, one sentence on
   what it is for. The columns line up across the kinds.
 - Within a kind, the entries are in the order of their numbers. A rule that Doctrina adds later
-  gets a number after the skills' numbers, and is still listed with the rules.
+  gets a number after the numbers already given, and is still listed with the rules.
 - A line has at most 100 characters. A summary that doesn't fit ends after the last whole word
   that does, with `…` after it. `agenticforge show` prints the whole entry. The limit counts
   characters, not terminal columns: every summary is ASCII today, but a Chinese character, for
@@ -66,10 +67,10 @@ a number means the same entry in every release
 
 | Flag | What it does |
 | --- | --- |
-| `--kind` | Lists only the entries of the kind named after it: `--kind rule` or `--kind skill` |
+| `--kind` | Lists only the entries of the kind named after it: `--kind rule`, `--kind skill`, `--kind agent`, or `--kind mcp-server` |
 
-`--kind` without a kind, a kind other than `rule` or `skill`, and any other argument exit with
-code 2. Agents and MCP servers join the list and `--kind` with task M4.3.
+`--kind` without a kind, a kind other than these four, and any other argument exit with code 2.
+A kind with no entries prints nothing.
 
 The list begins like this:
 
@@ -83,7 +84,8 @@ Rules:
 
 `agenticforge show <number>` prints the text of the entry with that number to standard output: a
 rule's Markdown file, or a skill's `SKILL.md`, front matter included, as Doctrina wrote it at the
-commit that `--version` names. A skill's other files, when it has any, aren't printed. It takes
+commit that `--version` names, or an agent's or MCP server's `README.md`. An entry's other files,
+when it has any, aren't printed. It takes
 exactly one argument, the number, and no flags.
 
 - The number is written in the digits 0 to 9, such as `19` or `019`. A sign, a space, or anything
@@ -125,6 +127,10 @@ written in the digits 0 to 9, as for `show`.
 An item that is neither a number nor a range, a range that ends before it starts, more than 1,000
 numbers, and a number that no entry has or that is retired exit with code 2 before the project is
 read. The numbers typed at the prompt follow the same rules.
+
+This version of `add` installs only rules and skills. The number of an agent or an MCP server
+exits with code 2 before the project is read, and the error names the entry; tasks M4.6 and M4.7
+install them.
 
 ### The plan
 
@@ -414,6 +420,6 @@ Run `agenticforge --help` to see how to use it.
 | --- | --- |
 | 0 | Success, including a prompt left empty, an `add` with nothing to add, an `update` with nothing to update, and a `remove` with nothing to remove |
 | 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add`, `update`, or `remove` couldn't read the project or write or remove a file |
-| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `add` with the number of an agent or an MCP server, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
 | 3 | `add`, `update`, or `remove` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, a file you changed, a value the update would drop, an `AGENTS.md` it can't edit, a rule whose **Project details** it can't read, or a record it can't read or that names an entry or a client this `agenticforge` doesn't have |
 | 4 | `add`, `update`, or `remove` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |

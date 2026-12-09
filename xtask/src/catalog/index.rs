@@ -26,11 +26,12 @@
 
 use std::fmt::Write as _;
 
-use super::Found;
+use super::module::rust_name;
 use super::register::Line;
+use super::{Found, Summary};
 
 /// The license header that every Rust file in the repository carries (task M1.4).
-const LICENSE_HEADER: &str = "\
+pub(super) const LICENSE_HEADER: &str = "\
 // Copyright 2026 Joseph Anthony Abbott III
 // SPDX-License-Identifier: Apache-2.0
 //
@@ -64,7 +65,7 @@ const MAX_WIDTH: usize = 100;
 
 /// The widest that rustfmt keeps the items of an array of several items on one line, joined by
 /// `, `: its `array_width`, 60% of [`MAX_WIDTH`] under the default `use_small_heuristics`.
-const ARRAY_WIDTH: usize = 60;
+pub(super) const ARRAY_WIDTH: usize = 60;
 
 /// The widest item, a string literal with its quotes, that rustfmt counts as short: its
 /// `short_array_element_width_threshold`. Only an array of short items is packed several to a
@@ -129,7 +130,7 @@ pub(super) fn write(
                         Value::Plain(format!("Kind::{}", line.kind.variant())),
                     ),
                     ("name", Value::Plain(format!("{:?}", line.name))),
-                    ("summary", Value::Plain(format!("{:?}", found.summary))),
+                    ("summary", Value::Plain(summary(line, &found.summary))),
                     ("paths", Value::Strings(found.paths.clone())),
                     ("files", Value::Array(files)),
                 ],
@@ -192,6 +193,15 @@ pub(super) fn write(
         ";",
     );
     out
+}
+
+/// Returns the Rust for the summary of the entry on `line`: a string literal for a rule or a
+/// skill, and the summary in its `mod.rs` for a module, which `src/modules.rs` compiles.
+fn summary(line: &Line, summary: &Summary) -> String {
+    match summary {
+        Summary::Text(text) => format!("{text:?}"),
+        Summary::Module => format!("crate::modules::{}::MODULE.summary", rust_name(line.number)),
+    }
 }
 
 /// Appends `value` to `out` as lines indented by `indent` spaces, with `prefix` before it on its
@@ -296,7 +306,7 @@ mod tests {
 
     fn found(summary: &str, files: &[(&str, &str)]) -> Found {
         Found {
-            summary: summary.to_owned(),
+            summary: Summary::Text(summary.to_owned()),
             paths: Vec::new(),
             files: files
                 .iter()
@@ -457,6 +467,54 @@ pub static RETIRED: &[Retired] = &[
         name: \"go\",
     }},
 ];
+"
+            )
+        );
+    }
+
+    #[test]
+    fn reads_a_module_s_summary_from_its_mod_rs() {
+        let server = line(39, Status::Active, Kind::McpServer, "doctrina");
+        let mut doctrina = found(
+            "",
+            &[
+                ("CHANGELOG.md", "catalog/mcp-servers/doctrina/CHANGELOG.md"),
+                ("README.md", "catalog/mcp-servers/doctrina/README.md"),
+            ],
+        );
+        doctrina.summary = Summary::Module;
+        let index = write(
+            "0123abc",
+            "catalog/doctrina/LICENSE",
+            &[(&server, &doctrina)],
+            &[],
+        );
+        assert_eq!(
+            body(&index),
+            format!(
+                "{CONSTANTS}
+/// Every entry in the catalog, in the order of their numbers.
+pub static ENTRIES: &[Entry] = &[Entry {{
+    number: 39,
+    kind: Kind::McpServer,
+    name: \"doctrina\",
+    summary: crate::modules::m39::MODULE.summary,
+    paths: &[],
+    files: &[
+        File {{
+            path: \"CHANGELOG.md\",
+            text: include_str!(\"../../catalog/mcp-servers/doctrina/CHANGELOG.md\"),
+        }},
+        File {{
+            path: \"README.md\",
+            text: include_str!(\"../../catalog/mcp-servers/doctrina/README.md\"),
+        }},
+    ],
+}}];
+
+/// Every retired number, in order, with the entry it belonged to. A retired number is
+/// never given to another entry.
+pub static RETIRED: &[Retired] = &[];
 "
             )
         );

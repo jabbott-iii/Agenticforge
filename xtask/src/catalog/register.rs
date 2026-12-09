@@ -29,11 +29,14 @@ use crate::sync_doctrina::checkout::is_name;
 /// The register's first line.
 pub(super) const HEADER: &str = "# Written by `cargo xtask catalog`. Never edit by hand.";
 
-/// What kind of entry a number belongs to. Task M4.3 adds agents and MCP servers.
+/// What kind of entry a number belongs to. The order of the variants is the order in which
+/// [`assign`] numbers new entries: rules, skills, agents, then MCP servers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Kind {
     Rule,
     Skill,
+    Agent,
+    McpServer,
 }
 
 impl Kind {
@@ -42,6 +45,8 @@ impl Kind {
         match text {
             "rule" => Some(Kind::Rule),
             "skill" => Some(Kind::Skill),
+            "agent" => Some(Kind::Agent),
+            "mcp-server" => Some(Kind::McpServer),
             _ => None,
         }
     }
@@ -51,6 +56,8 @@ impl Kind {
         match self {
             Kind::Rule => "Rule",
             Kind::Skill => "Skill",
+            Kind::Agent => "Agent",
+            Kind::McpServer => "McpServer",
         }
     }
 }
@@ -60,6 +67,8 @@ impl fmt::Display for Kind {
         f.write_str(match self {
             Kind::Rule => "rule",
             Kind::Skill => "skill",
+            Kind::Agent => "agent",
+            Kind::McpServer => "mcp-server",
         })
     }
 }
@@ -125,7 +134,8 @@ impl fmt::Display for Problem {
         match self {
             Problem::Malformed => f.write_str(
                 "the line isn't `<number> [retired] <kind> <name> [was <old name>]`, with a kind \
-                 of `rule` or `skill` and names of lowercase ASCII letters, digits, and `-`",
+                 of `rule`, `skill`, `agent`, or `mcp-server` and names of lowercase ASCII \
+                 letters, digits, and `-`",
             ),
             Problem::Number { expected } => write!(
                 f,
@@ -280,7 +290,8 @@ impl fmt::Display for Change {
 /// Numbers the entries in `catalog`, each a kind and a name, from `register`, and returns the new
 /// register with what changed. Each rename in `renames` is applied first. Then each entry that
 /// left the catalog is retired, each retired entry that is back gets its number again, and each
-/// new entry gets the next number, in the order of `catalog`: rules, then skills, each by name.
+/// new entry gets the next number, in the order of `catalog`: rules, skills, agents, then MCP
+/// servers, each by name.
 ///
 /// # Errors
 ///
@@ -423,7 +434,9 @@ mod tests {
              1 rule android\n\
              2 retired rule c\n\
              3 skill next-task was work-task\n\
-             4 retired skill old-name was older-name\n"
+             4 retired skill old-name was older-name\n\
+             5 agent security-reviewer\n\
+             6 retired mcp-server docs was doc\n"
         );
         let parsed = Register::parse(&text).unwrap();
         assert_eq!(
@@ -445,6 +458,8 @@ mod tests {
                     "old-name",
                     Some("older-name")
                 ),
+                active(5, Kind::Agent, "security-reviewer"),
+                line(6, Status::Retired, Kind::McpServer, "docs", Some("doc")),
             ])
         );
         assert_eq!(parsed.to_text(), text);
@@ -467,7 +482,10 @@ mod tests {
             "01 rule android",
             "1  rule android",
             "1 rule android ",
-            "1 agent android",
+            "1 agents android",
+            "1 mcp_server android",
+            "1 mcp android",
+            "1 MCP-server android",
             "1 retired",
             "1 retired rule",
             "1 rule Android",
@@ -526,7 +544,8 @@ mod tests {
         assert_eq!(
             Problem::Malformed.to_string(),
             "the line isn't `<number> [retired] <kind> <name> [was <old name>]`, with a kind of \
-             `rule` or `skill` and names of lowercase ASCII letters, digits, and `-`"
+             `rule`, `skill`, `agent`, or `mcp-server` and names of lowercase ASCII letters, \
+             digits, and `-`"
         );
         assert_eq!(
             Problem::Number { expected: 4 }.to_string(),
@@ -539,10 +558,13 @@ mod tests {
     }
 
     #[test]
-    fn numbers_rules_then_skills_each_by_name_on_the_first_run() {
+    fn numbers_rules_skills_agents_then_mcp_servers_each_by_name_on_the_first_run() {
         let entries = catalog(&[
+            (Kind::McpServer, "doctrina"),
             (Kind::Skill, "next-task"),
+            (Kind::Agent, "security-reviewer"),
             (Kind::Rule, "writing"),
+            (Kind::McpServer, "a-server"),
             (Kind::Skill, "add-roadmap-tasks"),
             (Kind::Rule, "android"),
         ]);
@@ -554,6 +576,9 @@ mod tests {
                 active(2, Kind::Rule, "writing"),
                 active(3, Kind::Skill, "add-roadmap-tasks"),
                 active(4, Kind::Skill, "next-task"),
+                active(5, Kind::Agent, "security-reviewer"),
+                active(6, Kind::McpServer, "a-server"),
+                active(7, Kind::McpServer, "doctrina"),
             ])
         );
         let names: Vec<String> = changes.iter().map(ToString::to_string).collect();
@@ -564,6 +589,9 @@ mod tests {
                 "new rule writing: number 2",
                 "new skill add-roadmap-tasks: number 3",
                 "new skill next-task: number 4",
+                "new agent security-reviewer: number 5",
+                "new mcp-server a-server: number 6",
+                "new mcp-server doctrina: number 7",
             ]
         );
     }
@@ -776,6 +804,14 @@ mod tests {
         assert_eq!(
             (Kind::Skill.to_string(), Kind::Skill.variant()),
             ("skill".to_owned(), "Skill")
+        );
+        assert_eq!(
+            (Kind::Agent.to_string(), Kind::Agent.variant()),
+            ("agent".to_owned(), "Agent")
+        );
+        assert_eq!(
+            (Kind::McpServer.to_string(), Kind::McpServer.variant()),
+            ("mcp-server".to_owned(), "McpServer")
         );
     }
 }

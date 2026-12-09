@@ -13,23 +13,33 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The catalog: every rule and skill that Agenticforge can install, each under a number that never
-//! changes ([ADR-0005], entry numbers never change and are never reused), with its files compiled
-//! into the binary ([ADR-0006], Doctrina is embedded from a pinned commit).
+//! The catalog: every rule, skill, agent, and MCP server that Agenticforge carries, each under a
+//! number that never changes ([ADR-0005], entry numbers never change and are never reused), with
+//! its files compiled into the binary ([ADR-0006], Doctrina is embedded from a pinned commit).
 //!
-//! The entries come from the copy of Doctrina in `catalog/doctrina/`. `cargo xtask catalog`
-//! numbers them in `catalog/numbers.txt` and writes the index, [`ENTRIES`] and [`RETIRED`], from
-//! that register, so nothing is read from disk or parsed at run time. [`find`] turns a number into
-//! its entry. Agents and MCP servers join the catalog as modules in task M4.3.
+//! The rules and skills come from the copy of Doctrina in `catalog/doctrina/`. The agents and MCP
+//! servers are modules, one folder each in `catalog/agents/` or `catalog/mcp-servers/` ([ADR-0007],
+//! agents and MCP servers are modules of Markdown and first-party Rust), and each one's `mod.rs`
+//! describes it as a [`Module`]. `cargo xtask catalog` numbers every entry in
+//! `catalog/numbers.txt` and writes the index, [`ENTRIES`] and [`RETIRED`], from that register,
+//! and the list of modules, [`MODULES`], so nothing is read from disk or parsed at run time.
+//! [`find`] turns a number into its entry, and [`servers`] gives the MCP server of each module
+//! that has one.
 //!
 //! [ADR-0005]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0005-stable-entry-numbers.md
 //! [ADR-0006]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0006-embedded-doctrina.md
+//! [ADR-0007]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0007-agent-and-mcp-server-modules.md
 
 use std::fmt;
 
-mod index;
+use crate::mcp::Server;
 
+mod index;
+mod module;
+
+pub use crate::modules::MODULES;
 pub use index::{DOCTRINA_COMMIT, DOCTRINA_LICENSE, ENTRIES, RETIRED};
+pub use module::{Module, ModuleKind, Version};
 
 /// What kind of entry a number belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -38,19 +48,35 @@ pub enum Kind {
     Rule,
     /// A skill: a folder with a `SKILL.md` and any files it uses, in the Agent Skills format.
     Skill,
+    /// An agent: a module whose `agent.md` holds instructions that a client runs as an assistant
+    /// of its own.
+    Agent,
+    /// An MCP server: a module whose tools `agenticforge mcp <name>` serves.
+    McpServer,
 }
 
 impl Kind {
     /// Every kind, in the order `agenticforge list` groups them.
-    pub const ALL: [Self; 2] = [Self::Rule, Self::Skill];
+    pub const ALL: [Self; 4] = [Self::Rule, Self::Skill, Self::Agent, Self::McpServer];
 
-    /// The kind's name, as `catalog/numbers.txt` and `agenticforge list --kind` write it: `rule`
-    /// or `skill`.
+    /// The kind's name, as `catalog/numbers.txt` and `agenticforge list --kind` write it: `rule`,
+    /// `skill`, `agent`, or `mcp-server`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Kind::Rule => "rule",
             Kind::Skill => "skill",
+            Kind::Agent => "agent",
+            Kind::McpServer => "mcp-server",
+        }
+    }
+
+    /// Whether entries of this kind are modules: agents and MCP servers.
+    #[must_use]
+    pub const fn is_module(self) -> bool {
+        match self {
+            Kind::Rule | Kind::Skill => false,
+            Kind::Agent | Kind::McpServer => true,
         }
     }
 }
@@ -69,30 +95,33 @@ pub struct Entry {
     /// What kind of entry it is.
     pub kind: Kind,
     /// Its name: lowercase ASCII letters, digits, and `-`. A rule's file is `<name>.md`, and a
-    /// skill's folder is `<name>`.
+    /// skill's or a module's folder is `<name>`.
     pub name: &'static str,
     /// One sentence on one line that says what the entry is for.
     pub summary: &'static str,
     /// The glob patterns of a rule's `paths` front matter, in the order the rule gives them: the
     /// rule applies only to work on a file that one of them matches. Empty for a rule without
-    /// `paths`, which applies to every file, and for a skill. Each pattern is printable ASCII
-    /// with no backtick or `|`, which `cargo xtask catalog` checks.
+    /// `paths`, which applies to every file, and for the other kinds. Each pattern is printable
+    /// ASCII with no backtick or `|`, which `cargo xtask catalog` checks.
     pub paths: &'static [&'static str],
-    /// The entry's files, in the order of their paths.
+    /// The entry's files, in the order of their paths. A module's are the Markdown files in its
+    /// folder that Agenticforge reads: `CHANGELOG.md`, `README.md`, and an agent's `agent.md`.
     pub files: &'static [File],
 }
 
 impl Entry {
     /// The file that holds the entry's text, which `agenticforge show` prints: a rule's
-    /// `<name>.md`, or a skill's `SKILL.md`.
+    /// `<name>.md`, a skill's `SKILL.md`, or a module's `README.md`.
     ///
     /// Returns `None` only when the index is wrong. `cargo xtask sync-doctrina` refuses a rule or
-    /// a skill without that file, and a test checks every entry of [`ENTRIES`].
+    /// a skill without that file, `cargo xtask catalog` refuses a module without it, and a test
+    /// checks every entry of [`ENTRIES`].
     #[must_use]
     pub fn main_file(&self) -> Option<&'static File> {
         self.files.iter().find(|file| match self.kind {
             Kind::Rule => file.path.strip_suffix(".md") == Some(self.name),
             Kind::Skill => file.path == "SKILL.md",
+            Kind::Agent | Kind::McpServer => file.path == "README.md",
         })
     }
 }
@@ -101,7 +130,7 @@ impl Entry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct File {
     /// The file's path in the entry, with `/` between folders: `<name>.md` for a rule, and the
-    /// path in the skill's folder for a skill, such as `SKILL.md`.
+    /// path in its folder for a skill or a module, such as `SKILL.md` or `README.md`.
     pub path: &'static str,
     /// The file's contents.
     pub text: &'static str,
@@ -161,6 +190,13 @@ impl std::error::Error for Error {}
 /// ```
 pub fn find(number: u32) -> Result<&'static Entry, Error> {
     find_in(ENTRIES, RETIRED, number)
+}
+
+/// The MCP server of each module that has one, in the order of the modules' numbers: every MCP
+/// server module, and every agent with tools. `agenticforge mcp <name>` runs the one named
+/// `name`.
+pub fn servers() -> impl Iterator<Item = Server> {
+    MODULES.iter().filter_map(Module::server)
 }
 
 /// Returns the entry with `number` from `entries` and `retired`, each in the order of their
@@ -234,8 +270,10 @@ mod tests {
 
     #[test]
     fn names_every_kind_in_the_order_list_groups_them() {
-        assert_eq!(Kind::ALL.map(Kind::name), ["rule", "skill"]);
-        assert_eq!(Kind::ALL.map(|kind| kind.to_string()), ["rule", "skill"]);
+        let names = ["rule", "skill", "agent", "mcp-server"];
+        assert_eq!(Kind::ALL.map(Kind::name), names);
+        assert_eq!(Kind::ALL.map(|kind| kind.to_string()), names);
+        assert_eq!(Kind::ALL.map(Kind::is_module), [false, false, true, true]);
     }
 
     #[test]
@@ -244,6 +282,7 @@ mod tests {
             let expected = match entry.kind {
                 Kind::Rule => format!("{}.md", entry.name),
                 Kind::Skill => "SKILL.md".to_owned(),
+                Kind::Agent | Kind::McpServer => "README.md".to_owned(),
             };
             assert_eq!(
                 entry.main_file().map(|file| file.path),
@@ -279,6 +318,40 @@ mod tests {
             files: FILES,
         };
         assert_eq!(skill.main_file(), Some(&FILES[1]));
+    }
+
+    #[test]
+    fn finds_a_module_s_readme_as_its_main_file() {
+        static FILES: &[File] = &[
+            File {
+                path: "CHANGELOG.md",
+                text: "changes",
+            },
+            File {
+                path: "README.md",
+                text: "readme",
+            },
+            File {
+                path: "agent.md",
+                text: "agent",
+            },
+        ];
+        for kind in [Kind::Agent, Kind::McpServer] {
+            let module = Entry {
+                number: 4,
+                kind,
+                name: "reviewer",
+                summary: "Reviews",
+                paths: &[],
+                files: FILES,
+            };
+            assert_eq!(module.main_file(), Some(&FILES[1]), "{kind}");
+            let without = Entry {
+                files: &FILES[..1],
+                ..module
+            };
+            assert_eq!(without.main_file(), None, "{kind}");
+        }
     }
 
     #[test]
@@ -341,7 +414,8 @@ mod tests {
 
     #[test]
     fn embeds_each_file_of_an_entry_as_the_catalog_holds_it() {
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/catalog/doctrina");
+        let catalog = concat!(env!("CARGO_MANIFEST_DIR"), "/catalog");
+        let root = format!("{catalog}/doctrina");
         for entry in ENTRIES {
             assert!(!entry.files.is_empty(), "{}", entry.name);
             assert!(
@@ -353,6 +427,10 @@ mod tests {
                 let path = match entry.kind {
                     Kind::Rule => format!("{root}/rules/{}", file.path),
                     Kind::Skill => format!("{root}/skills/{}/{}", entry.name, file.path),
+                    Kind::Agent => format!("{catalog}/agents/{}/{}", entry.name, file.path),
+                    Kind::McpServer => {
+                        format!("{catalog}/mcp-servers/{}/{}", entry.name, file.path)
+                    }
                 };
                 assert_eq!(file.text, std::fs::read_to_string(&path).unwrap(), "{path}");
             }

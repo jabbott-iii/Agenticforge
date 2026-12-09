@@ -58,6 +58,7 @@ body:
     id: maintain
     attributes:
       label: "Would you write it?"
+      description: "To write it, run `cargo xtask new agent <name>` or `cargo xtask new mcp-server <name>`, as \"Adding an agent or MCP server\" in CONTRIBUTING.md describes."
       options:
         - "I'll write it"
         - "I'm asking someone else to write it"

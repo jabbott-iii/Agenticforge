@@ -14,20 +14,24 @@
 // limitations under the License.
 
 //! `cargo xtask catalog`: numbers the catalog's entries in the register, `catalog/numbers.txt`,
-//! and writes the generated index, `src/catalog/index.rs`, or checks both, as "Entries and
-//! numbers", "Summaries", and "The generated index" in `docs/subsystems/catalog.md` describe
-//! (ADR-0005, entry numbers never change and are never reused).
+//! and writes the generated index, `src/catalog/index.rs`, and the list of modules,
+//! `src/modules.rs`, or checks them, as "Entries and numbers", "Summaries", and "The generated
+//! index" in `docs/subsystems/catalog.md` and "Versions" in `docs/subsystems/modules.md`
+//! describe (ADR-0005, entry numbers never change and are never reused).
 //!
-//! - `cargo xtask catalog` reads the Doctrina copy in `catalog/doctrina/` and the register
-//!   ([`register`]). It gives each new entry the next number, retires each entry that left the
-//!   catalog, and gives a returning entry its number back. Each `--rename <old> <new>` keeps the
-//!   number of an entry that Doctrina renamed. It then writes the register and the index
-//!   ([`index`]), each only when it differs.
-//! - `cargo xtask catalog --check` writes nothing. It fails when the register or the index
-//!   differs from what the command would write, or when a number in the register on
-//!   `origin/main` is gone from the register or belongs to another entry.
+//! - `cargo xtask catalog` reads the Doctrina copy in `catalog/doctrina/`, the agent and MCP
+//!   server modules in `catalog/agents/` and `catalog/mcp-servers/` ([`module`]), and the
+//!   register ([`register`]). It gives each new entry the next number, retires each entry that
+//!   left the catalog, and gives a returning entry its number back. Each `--rename <old> <new>`
+//!   keeps the number of an entry that was renamed. It then writes the register, the index
+//!   ([`index`]), and the list of modules, each only when it differs.
+//! - `cargo xtask catalog --check` writes nothing. It fails when the register, the index, or the
+//!   list of modules differs from what the command would write, when a number in the register on
+//!   `origin/main` is gone from the register or belongs to another entry, or when a module
+//!   changed since `origin/main` without a version above the one it had there.
 
 mod index;
+mod module;
 mod register;
 mod summary;
 
@@ -40,10 +44,12 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::front_matter::{self, Value};
-use crate::repo::{self, CommandError};
+use crate::repo::{self, CommandError, list};
 use crate::sync_doctrina::checkout::fits_catalog;
 use crate::sync_doctrina::compare::read_copy;
 use crate::sync_doctrina::{self, COPY, DOCTRINA, SOURCE};
+use module::{MODULES_RS, Modules, Unbumped};
+pub(crate) use module::{ModuleProblem, is_module_name, module_kinds};
 use register::{Change, Kind, Line, Moved, Register, Rename, Status};
 
 /// The register, from the repository root.
@@ -71,9 +77,18 @@ enum Mode {
 /// root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Found {
-    summary: String,
+    summary: Summary,
     paths: Vec<String>,
     files: Vec<(String, String)>,
+}
+
+/// Where an entry's summary comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Summary {
+    /// A rule's or a skill's summary, which the catalog reads from Doctrina.
+    Text(String),
+    /// A module's, which its `mod.rs` gives, so the index reads it from there.
+    Module,
 }
 
 /// The catalog's entries, by kind and name.
@@ -88,6 +103,15 @@ pub(crate) enum Error {
     Unexpected(String),
     /// A path that should be a file is something else, such as a symbolic link.
     NotAFile(String),
+    /// A path that should be a folder is something else, such as a symbolic link.
+    NotAFolder(String),
+    /// A module's folder, or a file in it, that `docs/subsystems/modules.md` doesn't allow.
+    Module {
+        path: String,
+        problem: ModuleProblem,
+    },
+    /// An agent and an MCP server have this name.
+    SharedName(String),
     /// A file in the Doctrina copy isn't UTF-8 text.
     NotUtf8(String),
     /// The Doctrina copy has no `SOURCE`, `LICENSE`, or `README.md`.
@@ -112,6 +136,9 @@ pub(crate) enum Error {
     Rename(Rename),
     /// The register on [`BASE`] couldn't be read.
     NoBase(CommandError),
+    /// The module files that changed since [`BASE`] couldn't be listed, or a module's
+    /// `CHANGELOG.md` there couldn't be read.
+    Changes(CommandError),
     /// The register or the index couldn't be read.
     Read { file: String, source: io::Error },
     /// The register or the index couldn't be written.
@@ -130,6 +157,16 @@ impl fmt::Display for Error {
             Error::NotAFile(file) => write!(
                 f,
                 "{file} isn't a file; it may be a symbolic link, which the catalog never reads"
+            ),
+            Error::NotAFolder(path) => write!(
+                f,
+                "{path} isn't a folder; it may be a symbolic link, which the catalog never follows"
+            ),
+            Error::Module { path, problem } => problem.describe(f, path),
+            Error::SharedName(name) => write!(
+                f,
+                "an agent and an MCP server are both named {name}; rename one of them, because \
+                 `agenticforge mcp <name>` finds a module's server by its name"
             ),
             Error::NotUtf8(file) => write!(f, "{file} isn't UTF-8 text"),
             Error::Missing(file) => write!(
@@ -176,6 +213,12 @@ impl fmt::Display for Error {
                 "couldn't read {NUMBERS} on {BASE}, which `--check` compares with; fetch it with \
                  `git fetch origin main`, then check again"
             ),
+            Error::Changes(_) => write!(
+                f,
+                "couldn't compare the modules with {BASE}, which `--check` does to find each \
+                 module that changed without a new version; fetch it with `git fetch origin \
+                 main`, then check again"
+            ),
             Error::Read { file, .. } => write!(f, "couldn't read {file}"),
             Error::Write { file, .. } => write!(f, "couldn't write {file}"),
         }
@@ -188,10 +231,13 @@ impl std::error::Error for Error {
             // `Copy` shows the copy's error as its own, so its cause comes next.
             Error::Copy(error) => error.source(),
             Error::FrontMatter { source, .. } => Some(source),
-            Error::NoBase(source) => Some(source),
+            Error::NoBase(source) | Error::Changes(source) => Some(source),
             Error::Read { source, .. } | Error::Write { source, .. } => Some(source),
             Error::Unexpected(_)
             | Error::NotAFile(_)
+            | Error::NotAFolder(_)
+            | Error::Module { .. }
+            | Error::SharedName(_)
             | Error::NotUtf8(_)
             | Error::Missing(_)
             | Error::Source
@@ -213,8 +259,9 @@ impl PartialEq for Error {
 }
 
 /// What a run found: how many entries and retired numbers the register holds, what changed in
-/// it, which of the register and the index differ from what the command writes, and, for
-/// `--check`, each number that moved since [`BASE`].
+/// it, which of the generated files differ from what the command writes, and, for `--check`,
+/// each number that moved since [`BASE`] and each module that changed since then without a new
+/// version.
 #[derive(Debug, PartialEq, Eq)]
 struct Report {
     entries: usize,
@@ -222,7 +269,11 @@ struct Report {
     changes: Vec<Change>,
     stale: Vec<&'static str>,
     moved: Vec<Moved>,
+    unbumped: Vec<Unbumped>,
 }
+
+/// The generated files, in the order the command writes them.
+const GENERATED: [&str; 3] = [NUMBERS, INDEX, MODULES_RS];
 
 /// Numbers the catalog or checks it as the command line `args` asks, writes the result, and
 /// returns the exit code: 0 when the files were written or match, 1 when they differ or the run
@@ -236,7 +287,7 @@ pub(crate) fn run(
 }
 
 /// Runs `catalog` for the repository at `root`.
-fn run_in(
+pub(crate) fn run_in(
     root: &Path,
     args: impl Iterator<Item = OsString>,
     stdout: &mut impl Write,
@@ -271,23 +322,27 @@ fn run_in(
             let _ = if report.stale.is_empty() {
                 writeln!(
                     stdout,
-                    "cargo xtask catalog: {NUMBERS} and {INDEX} already match the catalog; {counts}"
+                    "cargo xtask catalog: {} already match the catalog; {counts}",
+                    list(&GENERATED)
                 )
             } else {
                 writeln!(
                     stdout,
                     "cargo xtask catalog: wrote {}; {counts}, changes: {}",
-                    report.stale.join(" and "),
+                    list(&report.stale),
                     report.changes.len()
                 )
             };
             0
         }
-        Mode::Check if report.stale.is_empty() && report.moved.is_empty() => {
+        Mode::Check
+            if report.stale.is_empty() && report.moved.is_empty() && report.unbumped.is_empty() =>
+        {
             let _ = writeln!(
                 stdout,
-                "cargo xtask catalog: passed; {NUMBERS} and {INDEX} match the catalog, and every \
-                 number on {BASE} keeps its entry; {counts}"
+                "cargo xtask catalog: passed; {} match the catalog, every number on {BASE} keeps \
+                 its entry, and every module that changed since then has a new version; {counts}",
+                list(&GENERATED)
             );
             0
         }
@@ -297,14 +352,16 @@ fn run_in(
                 .iter()
                 .map(|file| format!("{file} differs from what `cargo xtask catalog` would write"));
             let moved = report.moved.iter().map(describe_moved);
-            for line in changes.chain(stale).chain(moved) {
+            let unbumped = report.unbumped.iter().map(ToString::to_string);
+            for line in changes.chain(stale).chain(moved).chain(unbumped) {
                 let _ = writeln!(stderr, "cargo xtask catalog: {line}");
             }
             let _ = writeln!(
                 stderr,
                 "cargo xtask catalog: failed; problems: {}. `cargo xtask catalog` rewrites the \
-                 files, and a number keeps its entry for life (ADR-0005)",
-                report.stale.len() + report.moved.len()
+                 files, a number keeps its entry for life (ADR-0005), and a module that changed \
+                 needs a new version (ADR-0007)",
+                report.stale.len() + report.moved.len() + report.unbumped.len()
             );
             1
         }
@@ -349,23 +406,28 @@ fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<(Mode, Vec<Ren
     Ok((mode, renames))
 }
 
-/// What the register and the index would be: the register as it is, the register and the index
-/// the command would write, with what changed, and which of the two files differ.
+/// What the generated files would be: the register as it is, the modules, each generated file
+/// as the command would write it, with what changed, and which of the files differ.
 struct Plan {
     current: Register,
+    modules: Modules,
     report: Report,
-    files: [(&'static str, String); 2],
+    files: [(&'static str, String); 3],
 }
 
 /// Numbers the catalog under `root`, or checks it, as `mode` says.
 fn catalog(root: &Path, mode: Mode, renames: &[Rename]) -> Result<Report, Error> {
     let Plan {
         current,
+        modules,
         mut report,
         files,
     } = plan(root, renames)?;
     match mode {
-        Mode::Check => report.moved = history(root, &current)?,
+        Mode::Check => {
+            report.moved = history(root, &current)?;
+            report.unbumped = module::unbumped(root, &modules)?;
+        }
         Mode::Write => {
             for (file, text) in &files {
                 if report.stale.contains(file) {
@@ -377,10 +439,10 @@ fn catalog(root: &Path, mode: Mode, renames: &[Rename]) -> Result<Report, Error>
     Ok(report)
 }
 
-/// Works out the register and the index for the catalog under `root`, with `renames` applied,
-/// and compares them with the files, without writing anything.
+/// Works out the generated files for the catalog under `root`, with `renames` applied, and
+/// compares them with the files there, without writing anything.
 fn plan(root: &Path, renames: &[Rename]) -> Result<Plan, Error> {
-    let (commit, catalog) = read_catalog(root)?;
+    let (commit, catalog, modules) = read_catalog(root)?;
     let numbers = read_text(root, NUMBERS)?;
     let current = match &numbers {
         Some(text) => Register::parse(text).map_err(|source| Error::Register {
@@ -394,14 +456,20 @@ fn plan(root: &Path, renames: &[Rename]) -> Result<Plan, Error> {
     let files = [
         (NUMBERS, register.to_text()),
         (INDEX, write_index(&commit, &catalog, &register)),
+        (MODULES_RS, write_modules(&catalog, &register)),
     ];
     let index = read_text(root, INDEX)?;
-    let stale = [(NUMBERS, &numbers), (INDEX, &index)]
-        .into_iter()
-        .zip(&files)
-        .filter(|((_, now), (_, new))| now.as_deref() != Some(new.as_str()))
-        .map(|((file, _), _)| file)
-        .collect();
+    let modules_rs = read_text(root, MODULES_RS)?;
+    let stale = [
+        (NUMBERS, &numbers),
+        (INDEX, &index),
+        (MODULES_RS, &modules_rs),
+    ]
+    .into_iter()
+    .zip(&files)
+    .filter(|((_, now), (_, new))| now.as_deref() != Some(new.as_str()))
+    .map(|((file, _), _)| file)
+    .collect();
     let retired = register
         .lines
         .iter()
@@ -409,41 +477,63 @@ fn plan(root: &Path, renames: &[Rename]) -> Result<Plan, Error> {
         .count();
     Ok(Plan {
         current,
+        modules,
         report: Report {
             entries: register.lines.len() - retired,
             retired,
             changes,
             stale,
             moved: Vec::new(),
+            unbumped: Vec::new(),
         },
         files,
     })
 }
 
-/// Returns the index for `catalog`, a copy of Doctrina at `commit`, with the numbers that
-/// `register` gives. A number whose entry isn't in `catalog` is left out.
-fn write_index(commit: &str, catalog: &Catalog, register: &Register) -> String {
-    let (active, retired): (Vec<&Line>, Vec<&Line>) = register
+/// Returns the register's lines of the entries in `catalog`, each with what the catalog holds
+/// for it, in the order of their numbers. A number whose entry isn't in `catalog` is left out.
+fn numbered<'a>(catalog: &'a Catalog, register: &'a Register) -> Vec<(&'a Line, &'a Found)> {
+    register
         .lines
         .iter()
-        .partition(|line| line.status == Status::Active);
-    let entries: Vec<(&Line, &Found)> = active
-        .into_iter()
+        .filter(|line| line.status == Status::Active)
         .filter_map(|line| {
             catalog
                 .get(&(line.kind, line.name.clone()))
                 .map(|found| (line, found))
         })
+        .collect()
+}
+
+/// Returns the index for `catalog`, a copy of Doctrina at `commit` and the modules, with the
+/// numbers that `register` gives. A number whose entry isn't in `catalog` is left out.
+fn write_index(commit: &str, catalog: &Catalog, register: &Register) -> String {
+    let retired: Vec<&Line> = register
+        .lines
+        .iter()
+        .filter(|line| line.status == Status::Retired)
         .collect();
+    let entries = numbered(catalog, register);
     index::write(commit, &format!("{COPY}/LICENSE"), &entries, &retired)
 }
 
+/// Returns `src/modules.rs` for the modules in `catalog`, with the numbers that `register` gives.
+/// A module without a number is left out.
+fn write_modules(catalog: &Catalog, register: &Register) -> String {
+    let lines: Vec<&Line> = numbered(catalog, register)
+        .into_iter()
+        .map(|(line, _)| line)
+        .collect();
+    module::write(&lines)
+}
+
 /// Returns the index for `copy`, the files that `cargo xtask sync-doctrina` is about to write in
-/// the Doctrina copy, by their path in the copy, with the numbers of the register under `root` as
-/// it is. It numbers nothing: an entry that the register doesn't number yet stays out of the
-/// index until `cargo xtask catalog` numbers it, and so does a numbered entry whose files the
-/// copy no longer has, until `cargo xtask catalog` retires its number. So the library, which
-/// embeds every file the index names, still compiles after a sync that removes one.
+/// the Doctrina copy, by their path in the copy, and the modules under `root`, with the numbers
+/// of the register under `root` as it is. It numbers nothing: an entry that the register doesn't
+/// number yet stays out of the index until `cargo xtask catalog` numbers it, and so does a
+/// numbered entry whose files the copy no longer has, until `cargo xtask catalog` retires its
+/// number. So the library, which embeds every file the index names, still compiles after a sync
+/// that removes one.
 ///
 /// Returns `None` when `root` has no index to keep in step, or when its index already matches.
 pub(crate) fn refreshed_index(
@@ -453,7 +543,8 @@ pub(crate) fn refreshed_index(
     let Some(index) = read_text(root, INDEX)? else {
         return Ok(None);
     };
-    let (commit, catalog) = catalog_of(copy)?;
+    let (commit, mut catalog) = catalog_of(copy)?;
+    catalog.extend(found_of(module::read_modules(root)?));
     let register = match read_text(root, NUMBERS)? {
         Some(text) => Register::parse(&text).map_err(|source| Error::Register {
             file: NUMBERS.to_owned(),
@@ -470,9 +561,9 @@ pub(crate) fn write_refreshed_index(root: &Path, text: &str) -> Result<(), Error
     write_text(root, INDEX, text)
 }
 
-/// Reads the Doctrina copy under `root`, and returns the commit that `SOURCE` records and the
-/// copy's rules and skills, each with its summary and files.
-fn read_catalog(root: &Path) -> Result<(String, Catalog), Error> {
+/// Reads the Doctrina copy and the modules under `root`, and returns the commit that `SOURCE`
+/// records, the catalog's entries, each with its summary and files, and the modules.
+fn read_catalog(root: &Path) -> Result<(String, Catalog, Modules), Error> {
     let mut texts = BTreeMap::new();
     for (path, bytes) in read_copy(root).map_err(Error::Copy)? {
         let file = format!("{COPY}/{path}");
@@ -483,7 +574,15 @@ fn read_catalog(root: &Path) -> Result<(String, Catalog), Error> {
         let text = String::from_utf8(bytes).map_err(|_| Error::NotUtf8(file))?;
         texts.insert(path, text);
     }
-    catalog_of(&texts)
+    let (commit, mut catalog) = catalog_of(&texts)?;
+    let modules = module::read_modules(root)?;
+    catalog.extend(found_of(modules.clone()));
+    Ok((commit, catalog, modules))
+}
+
+/// Returns what the catalog holds for each of `modules`.
+fn found_of(modules: Modules) -> impl Iterator<Item = ((Kind, String), Found)> {
+    modules.into_iter().map(|(key, module)| (key, module.found))
 }
 
 /// Returns the commit that `SOURCE` records and the rules and skills of `texts`, the files of a
@@ -504,10 +603,10 @@ fn catalog_of(texts: &BTreeMap<String, String>) -> Result<(String, Catalog), Err
         match path.splitn(3, '/').collect::<Vec<_>>().as_slice() {
             ["rules", file] => {
                 let name = file.trim_end_matches(".md");
-                let summary = rule_summaries
-                    .get(name)
-                    .cloned()
-                    .unwrap_or_else(|| summary::first_sentence(&summary::first_paragraph(text)));
+                let summary =
+                    Summary::Text(rule_summaries.get(name).cloned().unwrap_or_else(|| {
+                        summary::first_sentence(&summary::first_paragraph(text))
+                    }));
                 let paths = rule_paths(&source, text)?;
                 let files = vec![((*file).to_owned(), source)];
                 catalog.insert(
@@ -523,19 +622,23 @@ fn catalog_of(texts: &BTreeMap<String, String>) -> Result<(String, Catalog), Err
                 let found = catalog
                     .entry((Kind::Skill, (*skill).to_owned()))
                     .or_insert_with(|| Found {
-                        summary: String::new(),
+                        summary: Summary::Text(String::new()),
                         paths: Vec::new(),
                         files: Vec::new(),
                     });
                 if *inner == "SKILL.md" {
-                    found.summary = skill_summary(&source, text)?;
+                    found.summary = Summary::Text(skill_summary(&source, text)?);
                 }
                 found.files.push(((*inner).to_owned(), source));
             }
             _ => {}
         }
     }
-    if let Some(((kind, name), _)) = catalog.iter().find(|(_, found)| found.summary.is_empty()) {
+    let unsummarized = Summary::Text(String::new());
+    if let Some(((kind, name), _)) = catalog
+        .iter()
+        .find(|(_, found)| found.summary == unsummarized)
+    {
         return Err(Error::Summary {
             kind: *kind,
             name: name.clone(),
@@ -858,8 +961,9 @@ mod tests {
                     numbered(2, Kind::Rule, "writing"),
                     numbered(3, Kind::Skill, "next-task"),
                 ],
-                stale: vec![NUMBERS, INDEX],
+                stale: vec![NUMBERS, INDEX, MODULES_RS],
                 moved: vec![],
+                unbumped: vec![],
             }
         );
         assert_eq!(fixture.read(NUMBERS), NUMBERED);
@@ -933,6 +1037,7 @@ pub static RETIRED: &[Retired] = &[];
             changes: vec![],
             stale: vec![],
             moved: vec![],
+            unbumped: vec![],
         };
         assert_eq!(fixture.catalog(Mode::Write, &[]).unwrap(), unchanged);
     }
@@ -1017,6 +1122,7 @@ pub static RETIRED: &[Retired] = &[];
                 changes: vec![],
                 stale: vec![],
                 moved: vec![],
+                unbumped: vec![],
             }
         );
     }
@@ -1099,7 +1205,10 @@ pub static RETIRED: &[Retired] = &[];
         let fixture = Fixture::new("check-new");
         fixture.commit_as_base();
         let report = fixture.catalog(Mode::Check, &[]).unwrap();
-        assert_eq!((report.stale, report.moved), (vec![NUMBERS, INDEX], vec![]));
+        assert_eq!(
+            (report.stale, report.moved, report.unbumped),
+            (vec![NUMBERS, INDEX, MODULES_RS], vec![], vec![])
+        );
     }
 
     #[test]
@@ -1692,8 +1801,8 @@ pub static RETIRED: &[Retired] = &[];
                 "cargo xtask catalog: new rule rust: number 1\n\
                  cargo xtask catalog: new rule writing: number 2\n\
                  cargo xtask catalog: new skill next-task: number 3\n\
-                 cargo xtask catalog: wrote catalog/numbers.txt and src/catalog/index.rs; \
-                 entries: 3, retired: 0, changes: 3\n"
+                 cargo xtask catalog: wrote catalog/numbers.txt, src/catalog/index.rs, and \
+                 src/modules.rs; entries: 3, retired: 0, changes: 3\n"
                     .to_owned(),
                 String::new()
             )
@@ -1702,8 +1811,8 @@ pub static RETIRED: &[Retired] = &[];
             fixture.run(&[]),
             (
                 0,
-                "cargo xtask catalog: catalog/numbers.txt and src/catalog/index.rs already match \
-                 the catalog; entries: 3, retired: 0\n"
+                "cargo xtask catalog: catalog/numbers.txt, src/catalog/index.rs, and \
+                 src/modules.rs already match the catalog; entries: 3, retired: 0\n"
                     .to_owned(),
                 String::new()
             )
@@ -1719,8 +1828,9 @@ pub static RETIRED: &[Retired] = &[];
             fixture.run(&["--check"]),
             (
                 0,
-                "cargo xtask catalog: passed; catalog/numbers.txt and src/catalog/index.rs match \
-                 the catalog, and every number on origin/main keeps its entry; entries: 3, \
+                "cargo xtask catalog: passed; catalog/numbers.txt, src/catalog/index.rs, and \
+                 src/modules.rs match the catalog, every number on origin/main keeps its entry, \
+                 and every module that changed since then has a new version; entries: 3, \
                  retired: 0\n"
                     .to_owned(),
                 String::new()
@@ -1745,7 +1855,8 @@ pub static RETIRED: &[Retired] = &[];
                  cargo xtask catalog: number 3 is skill next-task on origin/main but rule \
                  writing here\n\
                  cargo xtask catalog: failed; problems: 4. `cargo xtask catalog` rewrites the \
-                 files, and a number keeps its entry for life (ADR-0005)\n"
+                 files, a number keeps its entry for life (ADR-0005), and a module that changed \
+                 needs a new version (ADR-0007)\n"
                     .to_owned()
             )
         );
@@ -1802,7 +1913,8 @@ pub static RETIRED: &[Retired] = &[];
                 "cargo xtask catalog: number 1 is rule rust on origin/main but rule writing here\n\
                  cargo xtask catalog: number 2 is rule writing on origin/main but rule rust here\n\
                  cargo xtask catalog: failed; problems: 2. `cargo xtask catalog` rewrites the \
-                 files, and a number keeps its entry for life (ADR-0005)\n"
+                 files, a number keeps its entry for life (ADR-0005), and a module that changed \
+                 needs a new version (ADR-0007)\n"
             )
         );
     }
@@ -1847,6 +1959,533 @@ pub static RETIRED: &[Retired] = &[];
         assert_eq!(
             parse_args(args.into_iter()),
             Ok((Mode::Write, vec![rename("a", "b"), rename("c", "d")]))
+        );
+    }
+
+    /// The `CHANGELOG.md` of a module at its first version.
+    const CHANGELOG: &str = "# Changelog\n\n## 0.1.0\n\n- The first version.\n";
+
+    /// Writes a module of `kind` named `name` that the catalog accepts, and returns its folder.
+    fn write_module(fixture: &Fixture, kind: Kind, name: &str) -> String {
+        let folder = format!("{}/{name}", module::home_of(kind).unwrap().folder);
+        fixture.write(&format!("{folder}/README.md"), format!("# {name}\n"));
+        fixture.write(&format!("{folder}/CHANGELOG.md"), CHANGELOG);
+        fixture.write(&format!("{folder}/mod.rs"), "// The module.\n");
+        if kind == Kind::Agent {
+            fixture.write(
+                &format!("{folder}/agent.md"),
+                format!("---\nname: \"{name}\"\ndescription: \"Reviews code.\"\n---\n\nReview.\n"),
+            );
+        }
+        folder
+    }
+
+    #[test]
+    fn reads_a_module_and_numbers_it_after_the_skills() {
+        let fixture = Fixture::new("modules");
+        write_module(&fixture, Kind::McpServer, "doctrina");
+        write_module(&fixture, Kind::Agent, "reviewer");
+        fixture.write(
+            "catalog/agents/reviewer/tools/secret_scan.rs",
+            "// A tool.\n",
+        );
+        let report = fixture.catalog(Mode::Write, &[]).unwrap();
+        assert_eq!(
+            report.changes,
+            [
+                numbered(1, Kind::Rule, "rust"),
+                numbered(2, Kind::Rule, "writing"),
+                numbered(3, Kind::Skill, "next-task"),
+                numbered(4, Kind::Agent, "reviewer"),
+                numbered(5, Kind::McpServer, "doctrina"),
+            ]
+        );
+        let modules = fixture.read(MODULES_RS);
+        assert_eq!(
+            modules
+                .split_once("use crate::catalog::Module;\n")
+                .unwrap()
+                .1,
+            "
+#[path = \"../catalog/agents/reviewer/mod.rs\"]
+pub(crate) mod m4;
+
+#[path = \"../catalog/mcp-servers/doctrina/mod.rs\"]
+pub(crate) mod m5;
+
+/// Every module, in the order of their numbers.
+pub static MODULES: &[Module] = &[m4::MODULE, m5::MODULE];
+"
+        );
+        assert!(fixture.read(INDEX).contains(
+            "    Entry {
+        number: 4,
+        kind: Kind::Agent,
+        name: \"reviewer\",
+        summary: crate::modules::m4::MODULE.summary,
+        paths: &[],
+        files: &[
+            File {
+                path: \"CHANGELOG.md\",
+                text: include_str!(\"../../catalog/agents/reviewer/CHANGELOG.md\"),
+            },
+            File {
+                path: \"README.md\",
+                text: include_str!(\"../../catalog/agents/reviewer/README.md\"),
+            },
+            File {
+                path: \"agent.md\",
+                text: include_str!(\"../../catalog/agents/reviewer/agent.md\"),
+            },
+        ],
+    },
+"
+        ));
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap().stale,
+            Vec::<&str>::new()
+        );
+    }
+
+    #[test]
+    fn takes_a_module_s_markdown_file_at_the_size_limit() {
+        let fixture = Fixture::new("module-limit");
+        let folder = write_module(&fixture, Kind::McpServer, "doctrina");
+        fixture.write(&format!("{folder}/README.md"), "a".repeat(1024 * 1024));
+        assert_eq!(fixture.catalog(Mode::Write, &[]).unwrap().entries, 4);
+    }
+
+    /// Writes `text` to `file`, or removes `file` when `text` is `None`, in a fixture named
+    /// `fixture_name` with the MCP server `doctrina` and the agent `reviewer`, and returns the
+    /// error that stops the catalog before it writes anything.
+    fn refused(fixture_name: &str, file: &str, text: Option<&[u8]>) -> Error {
+        let fixture = Fixture::new(fixture_name);
+        write_module(&fixture, Kind::McpServer, "doctrina");
+        write_module(&fixture, Kind::Agent, "reviewer");
+        match text {
+            Some(text) => fixture.write(file, text),
+            None => fixture.remove(file),
+        }
+        let error = fixture.catalog(Mode::Write, &[]).unwrap_err();
+        assert!(!fixture.root().join(NUMBERS).exists(), "{file}");
+        error
+    }
+
+    fn module_error(path: &str, problem: ModuleProblem) -> Error {
+        Error::Module {
+            path: path.to_owned(),
+            problem,
+        }
+    }
+
+    #[test]
+    fn refuses_a_module_folder_without_its_files_or_with_others() {
+        let server = "catalog/mcp-servers/doctrina";
+        let cases: [(&str, Option<&[u8]>, Error); 8] = [
+            (
+                "catalog/mcp-servers/Doctrina/mod.rs",
+                Some(b""),
+                module_error("catalog/mcp-servers/Doctrina", ModuleProblem::Name),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/mod.rs",
+                None,
+                module_error(server, ModuleProblem::Missing("mod.rs")),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/README.md",
+                None,
+                module_error(server, ModuleProblem::Missing("README.md")),
+            ),
+            (
+                "catalog/agents/reviewer/agent.md",
+                None,
+                module_error(
+                    "catalog/agents/reviewer",
+                    ModuleProblem::Missing("agent.md"),
+                ),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/notes.txt",
+                Some(b""),
+                module_error(
+                    "catalog/mcp-servers/doctrina/notes.txt",
+                    ModuleProblem::Unexpected,
+                ),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/agent.md",
+                Some(b""),
+                module_error(
+                    "catalog/mcp-servers/doctrina/agent.md",
+                    ModuleProblem::Unexpected,
+                ),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/Tools/mod.rs",
+                Some(b""),
+                module_error(
+                    "catalog/mcp-servers/doctrina/Tools/mod.rs",
+                    ModuleProblem::Unexpected,
+                ),
+            ),
+            (
+                "catalog/agents/README.md",
+                Some(b"# Agents\n"),
+                Error::NotAFolder("catalog/agents/README.md".to_owned()),
+            ),
+        ];
+        for (test, (file, text, error)) in cases.into_iter().enumerate() {
+            assert_eq!(
+                refused(&format!("module-folder-{test}"), file, text),
+                error,
+                "{file}"
+            );
+        }
+        let fixture = Fixture::new("agents-file");
+        fixture.write("catalog/agents", "not a folder\n");
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::NotAFolder("catalog/agents".to_owned())
+        );
+    }
+
+    #[test]
+    fn refuses_a_module_s_markdown_that_the_index_cannot_embed() {
+        let too_large = vec![b'a'; 1024 * 1024 + 1];
+        let cases: [(&str, &[u8], Error); 3] = [
+            (
+                "catalog/mcp-servers/doctrina/README.md",
+                b"# \xFF\n",
+                Error::NotUtf8("catalog/mcp-servers/doctrina/README.md".to_owned()),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/README.md",
+                &too_large,
+                module_error(
+                    "catalog/mcp-servers/doctrina/README.md",
+                    ModuleProblem::TooLarge(1024 * 1024 + 1),
+                ),
+            ),
+            (
+                "catalog/mcp-servers/doctrina/CHANGELOG.md",
+                b"# Changelog\n\n## Next\n",
+                module_error(
+                    "catalog/mcp-servers/doctrina/CHANGELOG.md",
+                    ModuleProblem::NoVersion,
+                ),
+            ),
+        ];
+        for (test, (file, text, error)) in cases.into_iter().enumerate() {
+            assert_eq!(
+                refused(&format!("module-markdown-{test}"), file, Some(text)),
+                error,
+                "{file}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_an_agent_md_without_the_agent_s_name_and_a_description() {
+        let agent = "catalog/agents/reviewer/agent.md";
+        let cases: [(&str, Error); 6] = [
+            (
+                "---\nname: \"other\"\ndescription: \"Reviews.\"\n---\n",
+                module_error(agent, ModuleProblem::AgentName),
+            ),
+            (
+                "# No front matter\n",
+                module_error(agent, ModuleProblem::AgentName),
+            ),
+            (
+                "---\nname: [reviewer]\n---\n",
+                module_error(agent, ModuleProblem::AgentName),
+            ),
+            (
+                "---\nname: reviewer\n---\n",
+                module_error(agent, ModuleProblem::AgentDescription),
+            ),
+            (
+                "---\nname: reviewer\ndescription: \" \"\n---\n",
+                module_error(agent, ModuleProblem::AgentDescription),
+            ),
+            (
+                "---\nname: reviewer\n",
+                Error::FrontMatter {
+                    file: agent.to_owned(),
+                    source: front_matter::Error {
+                        line: 1,
+                        problem: front_matter::Problem::Unclosed,
+                    },
+                },
+            ),
+        ];
+        for (test, (text, error)) in cases.into_iter().enumerate() {
+            assert_eq!(
+                refused(&format!("agent-md-{test}"), agent, Some(text.as_bytes())),
+                error,
+                "{text:?}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_a_module_folder_or_file_it_cannot_read() {
+        use std::os::unix::fs::PermissionsExt;
+        let set_mode = |fixture: &Fixture, path: &str, mode: u32| {
+            fs::set_permissions(fixture.root().join(path), fs::Permissions::from_mode(mode))
+                .unwrap();
+        };
+        for (path, restore) in [
+            ("catalog/mcp-servers", 0o755),
+            ("catalog/mcp-servers/doctrina/README.md", 0o644),
+        ] {
+            let fixture = Fixture::new(&format!("unreadable-{}", path.len()));
+            write_module(&fixture, Kind::McpServer, "doctrina");
+            set_mode(&fixture, path, 0o000);
+            let error = fixture.catalog(Mode::Write, &[]).unwrap_err();
+            set_mode(&fixture, path, restore);
+            assert!(
+                matches!(&error, Error::Read { file, source }
+                    if file == path && source.kind() == io::ErrorKind::PermissionDenied),
+                "{error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_an_agent_and_an_mcp_server_of_one_name() {
+        let fixture = Fixture::new("shared-name");
+        write_module(&fixture, Kind::Agent, "example");
+        write_module(&fixture, Kind::McpServer, "example");
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::SharedName("example".to_owned())
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_a_symbolic_link_where_a_module_or_its_files_belong() {
+        let fixture = Fixture::new("module-links");
+        write_module(&fixture, Kind::McpServer, "doctrina");
+        let outside = fixture.root().join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("tools.rs"), "// Outside.\n").unwrap();
+        let link = fixture.root().join("catalog/mcp-servers/doctrina/tools.rs");
+        std::os::unix::fs::symlink(outside.join("tools.rs"), &link).unwrap();
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::NotAFile("catalog/mcp-servers/doctrina/tools.rs".to_owned())
+        );
+        fs::remove_file(&link).unwrap();
+        let module = fixture.root().join("catalog/mcp-servers/linked");
+        std::os::unix::fs::symlink(&outside, &module).unwrap();
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::NotAFolder("catalog/mcp-servers/linked".to_owned())
+        );
+        fs::remove_file(&module).unwrap();
+        let servers = fixture.root().join("catalog/mcp-servers");
+        fs::rename(&servers, fixture.root().join("servers")).unwrap();
+        std::os::unix::fs::symlink(fixture.root().join("servers"), &servers).unwrap();
+        assert_eq!(
+            fixture.catalog(Mode::Write, &[]).unwrap_err(),
+            Error::NotAFolder("catalog/mcp-servers".to_owned())
+        );
+    }
+
+    #[test]
+    fn check_needs_a_new_version_for_a_change_to_what_a_module_installs() {
+        let fixture = Fixture::new("check-versions");
+        let mut folders = BTreeMap::new();
+        for name in [
+            "same", "code", "docs", "added", "removed", "lowered", "bumped", "gone",
+        ] {
+            folders.insert(name, write_module(&fixture, Kind::McpServer, name));
+        }
+        let staged = write_module(&fixture, Kind::Agent, "staged");
+        fixture.write(&format!("{}/tools.rs", folders["removed"]), "// Tools.\n");
+        fixture.catalog(Mode::Write, &[]).unwrap();
+        fixture.commit_as_base();
+        let changed = "// Changed.\n";
+        fixture.write(&format!("{}/mod.rs", folders["code"]), changed);
+        fixture.write(&format!("{}/README.md", folders["docs"]), "# Reworded\n");
+        fixture.write(
+            &format!("{}/CHANGELOG.md", folders["docs"]),
+            CHANGELOG.replace("version.", "version, reworded."),
+        );
+        fixture.write(&format!("{}/tools.rs", folders["added"]), "// Tools.\n");
+        fixture.remove(&format!("{}/tools.rs", folders["removed"]));
+        fixture.write(&format!("{}/mod.rs", folders["lowered"]), changed);
+        fixture.write(
+            &format!("{}/CHANGELOG.md", folders["lowered"]),
+            CHANGELOG.replace("0.1.0", "0.0.9"),
+        );
+        fixture.write(&format!("{}/mod.rs", folders["bumped"]), changed);
+        fixture.write(
+            &format!("{}/CHANGELOG.md", folders["bumped"]),
+            CHANGELOG.replace("## 0.1.0", "## 0.2.0\n\n- Changed.\n\n## 0.1.0"),
+        );
+        fs::remove_dir_all(fixture.root().join(&folders["gone"])).unwrap();
+        write_module(&fixture, Kind::McpServer, "fresh");
+        fixture.write(&format!("{staged}/mod.rs"), changed);
+        fixture.git(&["add", &format!("{staged}/mod.rs")]);
+        let version = |text: &str| agenticforge::catalog::Version::parse(text).unwrap();
+        let unbumped = |kind, name: &str, now| Unbumped {
+            kind,
+            name: name.to_owned(),
+            base: version("0.1.0"),
+            now: version(now),
+        };
+        let report = fixture.catalog(Mode::Check, &[]).unwrap();
+        assert_eq!(
+            report.unbumped,
+            [
+                unbumped(Kind::Agent, "staged", "0.1.0"),
+                unbumped(Kind::McpServer, "added", "0.1.0"),
+                unbumped(Kind::McpServer, "code", "0.1.0"),
+                unbumped(Kind::McpServer, "lowered", "0.0.9"),
+                unbumped(Kind::McpServer, "removed", "0.1.0"),
+            ]
+        );
+        let (code, _, stderr) = fixture.run(&["--check"]);
+        assert_eq!(code, 1);
+        assert!(
+            stderr.contains(
+                "\ncargo xtask catalog: mcp-server code changed since origin/main but its \
+                 version, 0.1.0, isn't above 0.1.0 there; raise it in its mod.rs and add a \
+                 section for it at the head of its CHANGELOG.md\n"
+            ),
+            "{stderr}"
+        );
+    }
+
+    #[test]
+    fn check_passes_a_module_whose_only_change_is_a_new_version() {
+        let fixture = Fixture::new("check-bump");
+        let folder = write_module(&fixture, Kind::McpServer, "doctrina");
+        fixture.catalog(Mode::Write, &[]).unwrap();
+        fixture.commit_as_base();
+        fixture.write(&format!("{folder}/mod.rs"), "// Changed.\n");
+        fixture.write(
+            &format!("{folder}/CHANGELOG.md"),
+            CHANGELOG.replace("## 0.1.0", "## 0.1.1\n\n- Fixed.\n\n## 0.1.0"),
+        );
+        assert_eq!(
+            fixture.run(&["--check"]).0,
+            0,
+            "{:?}",
+            fixture.run(&["--check"])
+        );
+    }
+
+    #[test]
+    fn refreshes_the_index_with_the_modules_as_they_are() {
+        let fixture = Fixture::new("refresh-modules");
+        write_module(&fixture, Kind::McpServer, "doctrina");
+        fixture.catalog(Mode::Write, &[]).unwrap();
+        assert!(
+            fixture
+                .read(INDEX)
+                .contains("summary: crate::modules::m4::MODULE.summary")
+        );
+        assert_eq!(refreshed_index(fixture.root(), &copy()).unwrap(), None);
+    }
+
+    #[test]
+    fn describes_each_error_with_the_modules() {
+        let cases = [
+            (
+                Error::NotAFolder("catalog/agents".to_owned()),
+                "catalog/agents isn't a folder; it may be a symbolic link, which the catalog never \
+                 follows",
+                false,
+            ),
+            (
+                Error::Module {
+                    path: "catalog/agents/Reviewer".to_owned(),
+                    problem: ModuleProblem::Name,
+                },
+                "the module folder catalog/agents/Reviewer needs a name of 1 to 64 lowercase ASCII \
+                 letters, digits, and hyphens, with no hyphen at either end or next to another",
+                false,
+            ),
+            (
+                Error::SharedName("example".to_owned()),
+                "an agent and an MCP server are both named example; rename one of them, because \
+                 `agenticforge mcp <name>` finds a module's server by its name",
+                false,
+            ),
+            (
+                Error::Changes(CommandError::NotUtf8 {
+                    command: "git diff",
+                }),
+                "couldn't compare the modules with origin/main, which `--check` does to find \
+                 each module that changed without a new version; fetch it with `git fetch origin \
+                 main`, then check again",
+                true,
+            ),
+        ];
+        for (error, message, has_source) in cases {
+            assert_eq!(error.to_string(), message);
+            assert_eq!(std::error::Error::source(&error).is_some(), has_source);
+        }
+    }
+
+    #[test]
+    fn describes_each_problem_with_a_module() {
+        let at = |path: &str, problem| {
+            Error::Module {
+                path: path.to_owned(),
+                problem,
+            }
+            .to_string()
+        };
+        let folder = "catalog/agents/reviewer";
+        assert_eq!(
+            at(folder, ModuleProblem::Missing("agent.md")),
+            "the module catalog/agents/reviewer has no agent.md: a module has README.md, \
+             CHANGELOG.md, and mod.rs, and an agent also has agent.md"
+        );
+        assert_eq!(
+            at(
+                "catalog/agents/reviewer/notes.txt",
+                ModuleProblem::Unexpected
+            ),
+            "catalog/agents/reviewer/notes.txt can't be in a module: a module's folder holds its \
+             README.md, CHANGELOG.md, and mod.rs, an agent's agent.md, and other Rust files, \
+             whose folders and names are lowercase Rust names"
+        );
+        assert_eq!(
+            at(
+                "catalog/agents/reviewer/README.md",
+                ModuleProblem::TooLarge(1_048_577)
+            ),
+            "catalog/agents/reviewer/README.md is 1048577 bytes, over the limit of 1 MiB \
+             (1,048,576 bytes)"
+        );
+        assert_eq!(
+            at(
+                "catalog/agents/reviewer/CHANGELOG.md",
+                ModuleProblem::NoVersion
+            ),
+            "catalog/agents/reviewer/CHANGELOG.md names no version in its first `## ` heading, \
+             such as `## 0.1.0`, which gives the module's newest version"
+        );
+        assert_eq!(
+            at("catalog/agents/reviewer/agent.md", ModuleProblem::AgentName),
+            "the front matter of catalog/agents/reviewer/agent.md needs a `name` that is its \
+             folder's name"
+        );
+        assert_eq!(
+            at(
+                "catalog/agents/reviewer/agent.md",
+                ModuleProblem::AgentDescription
+            ),
+            "the front matter of catalog/agents/reviewer/agent.md needs a `description` that \
+             says what the agent does and when to use it"
         );
     }
 

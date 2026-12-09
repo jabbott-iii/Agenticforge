@@ -22,11 +22,12 @@ make a contribution that can be merged.
   that reads the files Agenticforge writes. Clients change their file formats often. A fix that
   follows such a change, with the client's own docs or source as evidence, keeps Agenticforge's
   output right ([Verify external formats first](#verify-external-formats-first)).
-- **Agents and MCP servers.** Each one will be a module: one folder under `catalog/agents/` or
+- **Agents and MCP servers.** Each one is a module: one folder under `catalog/agents/` or
   `catalog/mcp-servers/`, compiled into the binary
   ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md), agents and MCP servers as modules).
-  Task M4.3 adds the module format and `cargo xtask new`, which scaffolds a module. Until then,
-  propose one with the "Module request" form.
+  Propose one with the "Module request" form first, so the maintainer can say whether it fits.
+  Then write it as "Adding an agent or MCP server" below describes. Until tasks M4.6 and M4.7,
+  `agenticforge add` lists modules but can't install them.
 - **Docs** that are wrong, missing, or hard to follow.
 
 Two kinds of change don't belong here:
@@ -137,12 +138,13 @@ cargo xtask catalog --check
   Without `--check`, the command copies whatever commit the clone has checked out, so a pull
   request that changes the copy is a sync of a new Doctrina commit, never a hand edit.
 - `cargo xtask catalog --check` checks that `catalog/numbers.txt`, the register of entry numbers,
-  and `src/catalog/index.rs`, the index generated from it, match the catalog, and that every
-  number in the register on `main` keeps its entry. It reads that register from `origin/main`,
-  so run `git fetch origin main` first. After a sync, run `cargo xtask catalog`, without
+  and the files generated from it, `src/catalog/index.rs` and `src/modules.rs`, match the
+  catalog; that every number in the register on `main` keeps its entry; and that every module
+  that changed since `main` has a new version. It compares with `origin/main`, so run
+  `git fetch origin main` first. After a sync, run `cargo xtask catalog`, without
   `--check`, to number each new rule or skill and retire each one that left. When the sync's
   report says that a rule or skill looks renamed, and it was, add
-  `--rename <old name> <new name>` so it keeps its number. Never edit either file by hand.
+  `--rename <old name> <new name>` so it keeps its number. Never edit these files by hand.
 - `cargo xtask bench` times `agenticforge list` 50 times and fails when the median is over the
   20 ms budget in [`docs/00-overview.md`](docs/00-overview.md#budgets). That budget is set for the
   maintainer's machine, so the command isn't one of the checks above and CI doesn't run it; the
@@ -182,6 +184,22 @@ Read the spec of the part you change, in [`docs/subsystems/`](docs/subsystems/),
   its own error enum, and tests assert on the exact variant.
 - **A new Rust or TOML file, or a new workflow, starts with the Apache-2.0 header** that the other
   files of its kind carry.
+
+### Adding an agent or MCP server
+
+1. Run `cargo xtask new agent <name>` or `cargo xtask new mcp-server <name>`. It writes the module
+   folder from its template, gives the module the next number, and writes `src/modules.rs` and the
+   index.
+2. Write the module's `summary` in its `mod.rs`, what it does in its `README.md`, and, for an
+   agent, its instructions in `agent.md`. An MCP server's tools go in `mod.rs` or in other Rust
+   files in its folder; [`docs/subsystems/mcp.md`](docs/subsystems/mcp.md) says what a tool may
+   do.
+3. Run the checks in [Checking a change](#checking-a-change).
+
+Once a module is on `main`, any change to a file in its folder other than `README.md` and
+`CHANGELOG.md` needs a higher version: raise `version` in its `mod.rs`, and add a section for that
+version at the head of its `CHANGELOG.md`. `cargo xtask catalog --check` fails until both are
+done. [`docs/subsystems/modules.md`](docs/subsystems/modules.md) describes the whole format.
 
 ### Update the documents in the same change
 

@@ -104,8 +104,9 @@ In scope:
   the code that reads and writes files in a user's project;
 - `xtask`, the repository's own checks and release commands, and the workflows under `.github/`
   that check, build, and will publish Agenticforge;
-- the agents and MCP servers that Agenticforge will carry as modules, under `catalog/agents/` and
-  `catalog/mcp-servers/` (task M4.3), and the way it installs Doctrina's rules and skills;
+- the agents and MCP servers that Agenticforge carries as modules, under `catalog/agents/` and
+  `catalog/mcp-servers/` (the format from task M4.3; the first modules from M4.4), and the way it
+  installs Doctrina's rules and skills;
 - the release files, from the first release: the archives, `SHA256SUMS`, and attestations (signed
   statements about how a file was built); the crates.io package; the container image
   `ghcr.io/jabbott-iii/agenticforge`; the Homebrew formula; the Scoop and winget manifests; and
