@@ -99,10 +99,25 @@ GitHub Apps, Dependabot among them, can bypass the ruleset.
 Every action is pinned to a full commit hash and comes from the organizations that
 `dependencies.md`'s **Platform** names; `ci.yml` uses only `actions/checkout`. Each workflow gives
 `GITHUB_TOKEN` no permissions at the top level and read access to the repository contents in each
-job, which the analysis in `codeql.yml` extends with permission to upload its results.
+job, which the analysis in `codeql.yml` extends with permission to upload its results, and the
+Doctrina sync with permission to push its branch and open its pull request.
 `codeql.yml` scans the workflows and the Rust code on the same events and weekly. Dependabot
 proposes updates to the actions, the crates, and the pinned toolchain each week
 (`.github/dependabot.yml`), and each of its pull requests runs CI like any other.
+
+`.github/workflows/doctrina-sync.yml` (task M3.4) brings Doctrina's changes in, each Monday and
+when run by hand. It checks out `main` and Doctrina's `main`, runs `cargo xtask sync-doctrina`
+and `cargo xtask catalog`, and when `catalog/` or the index changed, commits them on the
+`doctrina-sync` branch and opens a pull request from it, with the two commands' report as its
+description and a title whose type follows "Versioning" in `docs/05-release.md`. While that pull
+request is open, each run refreshes its branch and description, so at most one is open. A run
+pushes only when the branch's files differ, and leaves an open pull request's branch alone when it
+holds a commit the workflow didn't make, such as the maintainer's `cargo xtask catalog --rename`.
+Only the step that pushes and calls `gh` holds the token, so the build and the sync run without
+one. Because `GITHUB_TOKEN` opens the pull request, GitHub holds its `ci.yml` and `codeql.yml`
+runs until the maintainer approves them on it (GHA-TOKEN in `docs/specs.md`); the checks then run
+as on any pull request. The workflow needs the repository setting "Allow GitHub Actions to create
+and approve pull requests" (`docs/05-release.md`, "Maintainer steps").
 
 ## Review checklists
 

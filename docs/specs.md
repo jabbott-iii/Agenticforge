@@ -42,7 +42,9 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
-| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` uses, and the inputs of `actions/checkout` | docs fetched 2026-12-04; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06 | M1.5, M1.7, M3.4, M5.3 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` and `doctrina-sync.yml` use, the workflow commands, and the inputs of `actions/checkout` | docs fetched 2026-12-04 and 2026-12-09; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09 | M1.5, M1.7, M3.4, M5.3 |
+| GHA-TOKEN | GitHub Actions: `GITHUB_TOKEN`, the events it can start, scheduled and manual runs, and the setting that lets workflows open pull requests | docs fetched 2026-12-09 | https://docs.github.com/en/actions/concepts/security/github_token | Partial, 2026-12-09 | M3.4 |
+| GH-CLI | The GitHub CLI's `pr`, `workflow run`, and `auth setup-git` commands and its variables; `git push --force-with-lease`; the commit identity in `actions/checkout`'s README | the manual fetched 2026-12-09; GitHub CLI 2.106.0 on the `ubuntu-24.04` image 20261129.29.1; Git 2.56.1 | https://cli.github.com/manual/ | Partial, 2026-12-09 | M3.4 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
 | DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
 | GH-COMMUNITY | GitHub's issue forms and their `config.yml`, the pull request template, and `CODEOWNERS` | docs fetched 2026-12-05 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms | Partial, 2026-12-05 | M1.8 |
@@ -920,6 +922,90 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
   all history for all branches and tags", with a default of 1. With 0, the action fetches the
   refspec `+refs/heads/*:refs/remotes/origin/*`, so `origin/main` exists for
   `cargo xtask catalog --check`.
+- Read on 2026-12-09 for `doctrina-sync.yml` (task M3.4) from the workflow syntax reference,
+  the workflow commands reference
+  (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands), and
+  the variables reference
+  (https://docs.github.com/en/actions/reference/workflows-and-actions/variables). Status:
+  Partial.
+  - `jobs.<job_id>.defaults.run` provides a default `shell` and `working-directory` "to all `run`
+    steps in the job". `jobs.<job_id>.env` is "A `map` of variables that are available to all
+    steps in the job".
+  - With `concurrency`, a run queued while another of its group is in progress is `pending`, and
+    "any existing `pending` job or workflow run in the same group is canceled and replaced".
+    Only `cancel-in-progress: true` also cancels the run in progress.
+  - A step sets an output with `echo "{name}={value}" >> "$GITHUB_OUTPUT"`, and "the step will
+    need an `id`" for a later step to read it. `::warning::{message}` creates an annotation.
+  - `GITHUB_REPOSITORY` is "The owner and repository name".
+  - UNVERIFIED, because the fetch didn't reach the text: that a job whose `if` is false is
+    skipped and that the `github` context is available in a job's `if`; that a later step's
+    `if` and `env` can read `steps.<step_id>.outputs.<name>`; and that `RUNNER_TEMP` is a
+    temporary folder emptied at the start and end of each job. The first run on GitHub checks
+    them (M3.4).
+
+### GHA-TOKEN: `GITHUB_TOKEN`, scheduled and manual runs, and pull requests from a workflow
+
+Read on 2026-12-09 from the `GITHUB_TOKEN` concepts page (the register's URL), the events
+reference (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
+the workflow syntax reference, the repository's Actions settings
+(https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository),
+and the rulesets' rules
+(https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets),
+none of which shows a version or date. Status: Partial. `doctrina-sync.yml` (M3.4) relies on it.
+
+- **Events the token starts:** "events triggered by the `GITHUB_TOKEN` will not create a new
+  workflow run", except that "`workflow_dispatch` and `repository_dispatch` events always create
+  workflow runs", and that for `pull_request` events with the `opened`, `synchronize`, or
+  `reopened` types, when a workflow using the token creates or updates a pull request, "the
+  resulting `pull_request` event creates workflow runs in an **approval-required** state". "a
+  user with write access to the repository can start the runs by selecting **Approve workflows to
+  run**". A GitHub App installation token or a personal access token avoids the approval.
+- **Permissions:** each of `actions`, `contents`, `pull-requests`, and the other keys takes
+  `read`, `write`, or `none`. `contents: write` "allows the action to create a release", and
+  `pull-requests: write` "permits an action to add a label to a pull request". The pages don't say
+  in so many words that pushing a branch needs `contents: write` or that opening a pull request
+  needs `pull-requests: write` (UNVERIFIED).
+- **The setting:** "Allow GitHub Actions to create and approve pull requests", under **Settings**,
+  **Actions**, **General**, **Workflow permissions**. In a repository in a personal account,
+  "workflows are not allowed to create or approve pull requests" by default.
+- **`schedule`:** POSIX cron syntax in five fields, in UTC unless a `timezone` is given;
+  "Scheduled workflows will only run on the default branch"; at most once every 5 minutes; runs
+  "can be delayed during periods of high loads"; and "In a public repository, scheduled workflows
+  are automatically disabled when no repository activity has occurred in 60 days."
+- **`workflow_dispatch`:** "This event will only trigger a workflow run if the workflow file
+  exists on the default branch."
+- **Required status checks:** the rulesets page doesn't say how a required check is matched to a
+  run, or whether checks from a `workflow_dispatch` run count (UNVERIFIED). This is why the sync
+  pull request uses the held `pull_request` runs (task M3.4).
+
+### GH-CLI: the GitHub CLI, `git push --force-with-lease`, and the workflow's commit identity
+
+Read on 2026-12-09 from the GitHub CLI manual's pages for `gh pr create`, `gh pr list`,
+`gh pr edit`, `gh workflow run`, `gh auth setup-git`, and its environment variables, from
+`git help push` for Git 2.43.0 on the maintainer's machine, and from the README of
+`actions/checkout` (https://github.com/actions/checkout). The Ubuntu 24.04 image's README in
+`actions/runner-images`, image 20261129.29.1, lists GitHub CLI 2.106.0 and Git 2.56.1. Status:
+Partial. `doctrina-sync.yml` (M3.4) relies on it.
+
+- `gh pr create` takes `--base`, `--head` ("Use `--head` to explicitly skip any forking or
+  pushing behavior"), `--title`, and `--body-file`. The page doesn't say what happens when a pull
+  request from the head branch is already open (UNVERIFIED), so the workflow looks first.
+- `gh pr list` takes `--head`, `--base`, `--state` (`open` by default), `--json` with fields such
+  as `number`, and `--jq`. `gh pr edit [<number> | <url> | <branch>]` takes `--title` and
+  `--body-file`.
+- `gh auth setup-git` "configures `git` to use GitHub CLI as a credential helper" for every
+  authenticated host, and "If there is no authenticated hosts the command fails with an error".
+  The page doesn't say whether `GH_TOKEN` alone counts. With GitHub CLI 2.45.0 on the maintainer's
+  machine and a home folder of its own, it wrote the helper for `https://github.com` and exited
+  with 0 when only `GH_TOKEN` was set, and exited with 1 without it (2026-12-09); 2.106.0 isn't
+  checked.
+- `GH_TOKEN`, then `GITHUB_TOKEN`, is "an authentication token" that "takes precedence over
+  previously stored credentials"; `GH_REPO` names the repository as `[HOST/]OWNER/REPO`.
+- `git push --force-with-lease=<refname>:<expect>` updates the ref only when its current value is
+  `<expect>`, and "If <expect> is the empty string, then the named ref must not already exist".
+- `actions/checkout`'s README, under "Push a commit using the built-in token", sets
+  `user.name` to `github-actions[bot]` and `user.email` to
+  `41898282+github-actions[bot]@users.noreply.github.com`.
 
 ### CODEQL: CodeQL code scanning
 

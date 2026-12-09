@@ -141,6 +141,10 @@ These need the maintainer's accounts, and no workflow can do them:
   required status checks in the branch ruleset, `BestBranch`, with GitHub Actions as its source.
   GitHub requires only the checks the ruleset names. Task M1.10 added `coverage`, task M2.1
   added `Doctrina copy`, and task M2.2 added `catalog`, to `ci.yml`.
+- Turn on "Allow GitHub Actions to create and approve pull requests" under **Settings**,
+  **Actions**, **General**, **Workflow permissions**, which the weekly Doctrina sync needs to open
+  its pull request (task M3.4). On each sync pull request, approve the held `ci.yml` and
+  `codeql.yml` runs with **Approve workflows to run**.
 - Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
   has no pending publisher (`docs/specs.md`, CRATES-TP).
 - Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release

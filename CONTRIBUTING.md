@@ -286,7 +286,11 @@ The ruleset requires 11 of these jobs to pass before a pull request merges: ever
 `coverage` and `Doctrina copy`, which tasks M1.10 and M2.1 added and which are required once the
 maintainer adds them to the ruleset. A branch doesn't need to be
 up to date with `main` first. Dependabot proposes updates to the actions, the crates, and the
-pinned toolchain each week, and its pull requests run the same checks. `docs/04-quality.md` says
+pinned toolchain each week, and its pull requests run the same checks. Each Monday, the Doctrina
+sync ([`doctrina-sync.yml`](.github/workflows/doctrina-sync.yml)) copies Doctrina's `main` with
+`cargo xtask sync-doctrina` and `cargo xtask catalog`, and opens a pull request from the
+`doctrina-sync` branch when anything changed, or refreshes the one that is open. GitHub holds that
+pull request's checks until the maintainer approves them on it. `docs/04-quality.md` says
 what each check covers, and the tasks that will add more.
 
 ## Coding agents

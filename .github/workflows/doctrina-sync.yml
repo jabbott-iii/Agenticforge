@@ -1,0 +1,161 @@
+# Copyright 2026 Joseph Anthony Abbott III
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# The weekly Doctrina sync (task M3.4): copies Doctrina's main into catalog/doctrina/ with
+# `cargo xtask sync-doctrina`, numbers each new entry with `cargo xtask catalog`, and, when
+# anything changed, opens a pull request from the doctrina-sync branch, or refreshes the one that
+# is open. The workflow's GITHUB_TOKEN opens it, so GitHub holds the pull request's ci.yml and
+# codeql.yml runs until the maintainer approves them on it. GitHub lets the token open pull
+# requests only with the repository setting "Allow GitHub Actions to create and approve pull
+# requests" on (docs/04-quality.md, "Continuous integration").
+name: Doctrina sync
+
+on:
+  schedule:
+    # Mondays at 05:23 UTC, away from the start of the hour, when GitHub's scheduled runs are
+    # most often delayed.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time, so two runs can't push the branch at once. A run that starts while another
+# is going waits for it.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: sync
+    # A fork has no use for the sync, and its token can't open the pull request here.
+    if: github.repository == 'jabbott-iii/Agenticforge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # push the doctrina-sync branch
+      pull-requests: write # open the sync pull request, or edit the open one
+    env:
+      BRANCH: doctrina-sync
+      # The account that actions/checkout's README gives for commits made with GITHUB_TOKEN.
+      BOT_NAME: github-actions[bot]
+      BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+    defaults:
+      run:
+        # `bash -eo pipefail`, so a command that fails inside a pipeline fails the step.
+        shell: bash
+    steps:
+      # The branch always starts from main, whichever branch the run was started on.
+      # `fetch-depth: 0` also fetches the doctrina-sync branch, if it exists, as
+      # origin/doctrina-sync. No step before the push holds a token.
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      # target/ is ignored by Git, so the second checkout adds nothing to this one's status.
+      - name: Check out Doctrina's main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jabbott-iii/Doctrina
+          ref: main
+          path: target/doctrina
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Sync Doctrina and number its entries
+        run: |
+          cargo xtask sync-doctrina --from target/doctrina > "$RUNNER_TEMP/sync.txt"
+          cargo xtask catalog > "$RUNNER_TEMP/catalog.txt"
+          cat "$RUNNER_TEMP/sync.txt" "$RUNNER_TEMP/catalog.txt"
+      # The title follows "Versioning" in docs/05-release.md: feat(catalog) when an entry was
+      # added or came back, fix(catalog) otherwise, and `!` when an entry was retired.
+      - name: Commit the changes on the sync branch
+        id: commit
+        run: |
+          if [ -z "$(git status --porcelain -- catalog src/catalog/index.rs)" ]; then
+            echo "catalog/doctrina/ already matches Doctrina's main, so there is nothing to propose."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          commit="$(git -C target/doctrina rev-parse HEAD)"
+          type=fix
+          if grep -qE '^cargo xtask catalog: (new |.* is back: )' "$RUNNER_TEMP/catalog.txt"; then
+            type=feat
+          fi
+          mark=""
+          if grep -q ' left the catalog: ' "$RUNNER_TEMP/catalog.txt"; then
+            mark="!"
+          fi
+          title="$type(catalog)$mark: sync Doctrina at ${commit:0:12}"
+          git switch --quiet --create "$BRANCH"
+          git add -- catalog src/catalog/index.rs
+          git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit --quiet \
+            --message "$title" \
+            --message "Copies Doctrina's main at $commit into catalog/doctrina/."
+          {
+            echo "Copies Doctrina's \`main\` at [\`${commit:0:12}\`](https://github.com/jabbott-iii/Doctrina/commit/$commit) into \`catalog/doctrina/\`, and numbers each new entry in \`catalog/numbers.txt\`. The weekly Doctrina sync (\`.github/workflows/doctrina-sync.yml\`) opened this pull request, and refreshes it each week while it stays open."
+            echo
+            echo "## What changed"
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/sync.txt" "$RUNNER_TEMP/catalog.txt"
+            echo '```'
+            echo
+            echo "## Before merging"
+            echo
+            echo "1. Approve the held workflow runs with **Approve workflows to run**, so that CI and CodeQL check this branch. GitHub holds them because the workflow's token opened this pull request."
+            echo "2. For each entry that the report says looks renamed, keep its number (ADR-0005): on this branch, restore the register with \`git checkout origin/main -- catalog/numbers.txt\`, run \`cargo xtask catalog --rename <old> <new>\`, and push."
+            echo "3. Check the title against \"Versioning\" in \`docs/05-release.md\`: \`feat(catalog)\` when an entry was added, \`fix(catalog)\` otherwise, and \`!\` when an entry was retired."
+            echo
+            echo "Once you push to this branch, the workflow stops refreshing it until this pull request is merged or closed."
+          } > "$RUNNER_TEMP/body.md"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+      # Only this step holds the token. It leaves the branch alone when an open pull request
+      # has a commit on it that the workflow didn't make, so a push of the maintainer's is
+      # never lost, and pushes only when the branch's files differ, so an unchanged pull
+      # request isn't checked again.
+      - name: Push the branch and open or refresh the pull request
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ steps.commit.outputs.title }}
+        run: |
+          open="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          expect=""
+          push=true
+          if old="$(git rev-parse --quiet --verify "refs/remotes/origin/$BRANCH")"; then
+            expect="$old"
+            if [ -n "$open" ] && git log --format=%ae "origin/main..$old" | grep -vxF "$BOT_EMAIL" > /dev/null; then
+              echo "::warning::$BRANCH has a commit that the workflow didn't make, so the run leaves pull request #$open as it is. Merge or close it, and the next run proposes the sync again."
+              exit 0
+            fi
+            if [ "$(git rev-parse "$old^{tree}")" = "$(git rev-parse 'HEAD^{tree}')" ]; then
+              echo "$BRANCH already holds these files."
+              push=false
+            fi
+          fi
+          if [ "$push" = true ]; then
+            gh auth setup-git
+            git push --force-with-lease="refs/heads/$BRANCH:$expect" origin "HEAD:refs/heads/$BRANCH"
+          fi
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi

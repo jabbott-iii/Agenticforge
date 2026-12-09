@@ -953,6 +953,42 @@ and `agenticforge update` brings it into their projects without losing the value
   - Verify: `cargo test --workspace --locked --test cli remove` (expect pass)
 
 - [ ] **M3.4 — ci: the weekly Doctrina sync pull request**
+  - Note: the maintainer's choices on 2026-12-09. `cargo xtask sync-doctrina` leaves out each
+    `rules/<name>.mdc`, the copy of a rule in Cursor's format, when `rules/<name>.md` is in the
+    commit, and refuses one with no such rule. A run opens or refreshes a pull request whenever
+    Doctrina's `main` moved, even when only `SOURCE` and the README's links to that commit
+    changed, from one branch, so at most one sync pull request is open. The workflow's
+    `GITHUB_TOKEN` opens it, so GitHub holds its `ci.yml` and `codeql.yml` runs until the
+    maintainer approves them on the pull request; the first choice, dispatching both workflows
+    on the branch, was dropped the same day, because GitHub's docs don't say whether the ruleset
+    counts checks from a dispatched run.
+  - Note: built on 2026-12-09, except the run on GitHub. `sync-doctrina` leaves out
+    `rules/<name>.mdc` in `xtask/src/sync_doctrina/checkout.rs`, counts only the files it copies
+    against `MAX_FILES`, and refuses a copy with no rule as `Error::CursorCopyWithoutRule`. In a
+    scratch copy of this repository, a sync of Doctrina's `main` at `d1320e9` changed the skill
+    `security-sweep`, `README.md`, and `SOURCE`, and rewrote the index; `cargo xtask catalog`
+    numbered and retired nothing; and every test passed on that copy. So the first run should
+    open `fix(catalog): sync Doctrina at d1320e92b6bf`.
+  - Note: `.github/workflows/doctrina-sync.yml` runs on Mondays at 05:23 UTC and by hand, in
+    `jabbott-iii/Agenticforge` only. A dry run of its three shell steps on 2026-12-09, against a
+    local bare repository and a stub `gh`, gave each expected result: the first run pushed the
+    branch and opened a pull request; a second run, with that pull request open and the same
+    files, pushed nothing and edited its description; a maintainer's commit on the open pull
+    request's branch made the run stop with a warning and push nothing; the same commit with no
+    pull request open was pushed over, and a pull request opened; and with `main` already synced,
+    the run committed nothing and called no `gh` command. The title's type, checked on sample
+    `catalog` output, is `feat` for a new or returned entry and `fix` otherwise, with `!` for a
+    retired one.
+  - Note: GitHub's docs don't confirm everything the workflow relies on, marked UNVERIFIED in
+    GHA-USES, GHA-TOKEN, and GH-CLI in `docs/specs.md`: a job's `if` on `github.repository`, a
+    step's output in a later step's `if`, `RUNNER_TEMP`, the permissions that pushing and opening
+    a pull request need, and `gh auth setup-git` with only `GH_TOKEN` on GitHub CLI 2.106.0
+    (tested on 2.45.0). The first run on GitHub settles them.
+  - ⏳ needs GitHub: the maintainer turns on "Allow GitHub Actions to create and approve pull
+    requests", merges this change, and runs **Doctrina sync** by hand from **Actions**. It opens
+    one pull request, `fix(catalog): sync Doctrina at d1320e92b6bf` while Doctrina's `main` is at
+    `d1320e9`, whose held `ci.yml` and `codeql.yml` runs pass once approved and satisfy
+    `BestBranch`. Once that pull request merges, a second run by hand opens none.
   - Note (from M2.1): any new commit on Doctrina's `main` changes the copy, even one that touches
     no rule or skill, because `SOURCE` and the README's rewritten links name the commit. So
     every week that Doctrina's `main` moves, the run opens a pull request. Decide whether a run
@@ -971,8 +1007,6 @@ and `agenticforge update` brings it into their projects without losing the value
   - Do: write `.github/workflows/doctrina-sync.yml`: weekly and on demand, check out Doctrina's
     `main`, run `cargo xtask sync-doctrina` and `cargo xtask catalog`, and open a pull request
     with the GitHub CLI when anything changed, with the sync's report as its description.
-  - ⏳ needs GitHub: a run on demand, and the repository setting that lets Actions create pull
-    requests.
   - Accept: a run with Doctrina changed opens one pull request; a run with nothing changed opens
     none.
   - Verify: `cargo xtask deps` (expect exit 0); on GitHub, run the workflow by hand and read its
