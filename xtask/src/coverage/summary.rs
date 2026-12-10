@@ -17,7 +17,8 @@
 //! messages, and the counts that `llvm-cov export --summary-only` gives for each file and in
 //! total (LLVM-COV and CARGO-TEST in `docs/specs.md`).
 
-use std::path::{Path, PathBuf};
+use std::borrow::Cow;
+use std::path::{Component, Path, PathBuf};
 
 use agenticforge::formats::json::{self, Value};
 
@@ -123,8 +124,8 @@ impl Summary {
 /// The counts that `llvm-cov export --summary-only` gave.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Export {
-    /// Each file, relative to the repository root with `/` between folders, with its counts, in
-    /// the order `llvm-cov` gave them.
+    /// Each file, relative to the repository root with `/` between folders and each `folder/..`
+    /// removed, with its counts, in the order `llvm-cov` gave them.
     pub(super) files: Vec<(String, Summary)>,
     pub(super) totals: Summary,
 }
@@ -229,16 +230,23 @@ fn summary(value: Option<&Value>, field: &str) -> Result<Summary, Error> {
 }
 
 /// Names `file` relative to `root`, with `/` between folders, or gives it whole when it is
-/// outside `root`.
+/// outside `root`. A folder followed by `..` drops out with it, so the module that the library
+/// includes as `src/../catalog/mcp-servers/doctrina/mod.rs` is named
+/// `catalog/mcp-servers/doctrina/mod.rs`.
 fn relative(root: &Path, file: &str) -> String {
-    match Path::new(file).strip_prefix(root) {
-        Ok(path) => path
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy())
-            .collect::<Vec<_>>()
-            .join("/"),
-        Err(_) => file.to_owned(),
+    let Ok(path) = Path::new(file).strip_prefix(root) else {
+        return file.to_owned();
+    };
+    let mut parts: Vec<Cow<'_, str>> = Vec::new();
+    for part in path.components() {
+        match part {
+            Component::ParentDir if parts.last().is_some_and(|last| last != "..") => {
+                parts.pop();
+            }
+            _ => parts.push(part.as_os_str().to_string_lossy()),
+        }
     }
+    parts.join("/")
 }
 
 #[cfg(test)]
@@ -378,12 +386,14 @@ mod tests {
             r#"{{"data":[{{"files":[
                 {{"filename":"/repo/src/lib.rs","summary":{{{}}}}},
                 {{"filename":"/repo/xtask/src/main.rs","summary":{{{}}}}},
+                {{"filename":"/repo/src/../catalog/mcp-servers/doctrina/mod.rs","summary":{{{}}}}},
                 {{"filename":"/elsewhere/lib.rs","summary":{{{}}}}}
             ],"totals":{{{}}}}}],"type":"llvm.coverage.json.export","version":"3.1.0"}}"#,
             summary_json(1, 2),
             summary_json(3, 3),
+            summary_json(2, 2),
             summary_json(0, 0),
-            summary_json(4, 5),
+            summary_json(6, 7),
         );
         assert_eq!(
             export(&output, root).unwrap(),
@@ -391,11 +401,27 @@ mod tests {
                 files: vec![
                     ("src/lib.rs".to_owned(), uniform(1, 2)),
                     ("xtask/src/main.rs".to_owned(), uniform(3, 3)),
+                    (
+                        "catalog/mcp-servers/doctrina/mod.rs".to_owned(),
+                        uniform(2, 2)
+                    ),
                     ("/elsewhere/lib.rs".to_owned(), uniform(0, 0)),
                 ],
-                totals: uniform(4, 5),
+                totals: uniform(6, 7),
             }
         );
+    }
+
+    #[test]
+    fn removes_each_folder_that_a_parent_component_follows() {
+        let root = Path::new("/repo");
+        assert_eq!(
+            relative(root, "/repo/src/../catalog/a/mod.rs"),
+            "catalog/a/mod.rs"
+        );
+        assert_eq!(relative(root, "/repo/a/b/../../c.rs"), "c.rs");
+        assert_eq!(relative(root, "/repo/../other/c.rs"), "../other/c.rs");
+        assert_eq!(relative(root, "/repo/../../c.rs"), "../../c.rs");
     }
 
     #[test]

@@ -1,7 +1,8 @@
 # ADR-0017 — Coverage is measured on a pinned nightly toolchain
 
 - **Status:** Accepted (the user's choice on 2026-12-05, in task M1.10, with the branch floor
-  chosen on 2026-12-06)
+  chosen on 2026-12-06); [ADR-0019](0019-coverage-counts-the-modules.md) adds `catalog/` to the
+  folders that decision 3 counts
 - **Date:** 2026-12-05
 
 ## Context

@@ -199,12 +199,17 @@ installs it.
 5. Merges the profiles with `llvm-profdata merge --sparse`, then reads the counts with
    `llvm-cov export --format=text --summary-only`, giving it every test program, the
    `agenticforge` binary that `tests/cli.rs` runs, and each doctest program, and limiting it to
-   `src/`, `xtask/src/`, and `tests/`. Test code counts too, and nothing is excluded.
+   `src/`, `xtask/src/`, `tests/`, and `catalog/`, whose agent and MCP server modules the library
+   compiles in ([ADR-0019](../adr/0019-coverage-counts-the-modules.md), coverage counts the
+   modules). Test code counts too, and nothing is excluded. `src/modules.rs` includes each module
+   by a path through `src/..`, which the compiler records as it is, so `coverage` also passes
+   `--path-equivalence=<root>,<root>`, which makes `llvm-cov` match that path to `catalog/`
+   (LLVM-COV).
 6. Writes a line-by-line HTML report with `llvm-cov show --format=html`, in
    `target/coverage/html/`, which marks each line and branch that no test ran.
-7. Prints a table on standard output, with a row for each file and one for the totals, and for
-   each measure the count covered, the count, and the percent, rounded down to hundredths so that
-   99.996% never shows as 100.00%. Then it compares each total with its floor: lines 98%, branches
+7. Prints a table on standard output, with a row for each file, named from the root with each
+   `folder/..` removed, and one for the totals. For each measure, it gives the count covered, the
+   count, and the percent, rounded down to hundredths so that 99.996% never shows as 100.00%. Then it compares each total with its floor: lines 98%, branches
    85%, regions 97%, and functions 98%, the totals after M1.10 rounded down, the maintainer's
    choice on 2026-12-05 and, for branches, 2026-12-06. Each total below its floor is named on
    standard error.

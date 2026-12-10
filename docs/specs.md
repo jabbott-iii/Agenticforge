@@ -39,7 +39,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-04 | M1.5, M1.9 |
 | CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
 | CARGO-TEST | `cargo test`, Cargo's JSON messages, and the variables that pass flags to `rustc` and `rustdoc` | the Cargo Book pages, fetched 2026-12-05; Cargo 1.100.0 and 1.102.0-nightly | https://doc.rust-lang.org/cargo/reference/external-tools.html | Verified 2026-12-05 | M1.10 |
-| LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
+| LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05, and the `llvm-cov` guide read again 2026-12-10; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
 | GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` and `doctrina-sync.yml` use, the workflow commands, and the inputs of `actions/checkout` | docs fetched 2026-12-04 and 2026-12-09; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09 | M1.5, M1.7, M3.4, M5.3 |
@@ -672,7 +672,9 @@ from LLVM's command guides for `llvm-cov` and `llvm-profdata`, which name no ver
 (the site's release notes link reads 24.0.0git). Checked against `nightly-2026-12-04` (rustc
 1.102.0-nightly `5989b83b1`, LLVM 23.1.7) and Rust 1.100.0 (LLVM 23.1.5). Status: Partial: the
 facts marked "Observed" come from runs, not from a document. `cargo xtask coverage` (M1.10;
-[ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md)) relies on it.
+[ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md)) relies on it. The `llvm-cov` guide was read
+again on 2026-12-10, for `-path-equivalence` ([ADR-0019](adr/0019-coverage-counts-the-modules.md),
+coverage counts the modules); its site's release notes link still reads 24.0.0git.
 
 - **Instrumentation:** `-C instrument-coverage` is a stable flag, with the values `yes` (the
   default), `no`, and `all`, an alias of `yes` that the book doesn't recommend. It "also
@@ -706,6 +708,16 @@ facts marked "Observed" come from runs, not from a document. `cargo xtask covera
   `functions`, `instantiations`, `regions`, `branches`, and `mcdc`, each with `count`, `covered`,
   and `percent`. Observed: a folder given as a source limits the export to the files under it; the
   page doesn't say a source can be a folder.
+- **`-path-equivalence=<from>,<to>`:** the guide lists it under `show` only. It maps "the paths
+  in the coverage data to local source file paths", can be given more than once, and the first
+  mapping that applies wins. The guide doesn't say how it treats `..`. Observed with LLVM 23.1.7
+  on 2026-12-10: `export` accepts it too. The compiler records a file that a `#[path]` attribute
+  reaches through `..` with the `..` kept, such as `<root>/src/../catalog/a/mod.rs`, and a folder
+  given as a source, `<root>/catalog`, matches no such file. With
+  `-path-equivalence=<root>,<root>`, it matches, and the export still names the file with the
+  `..`. With a second comma in the value, those files matched nothing again, and the rest still
+  matched. When no source matches any file, `export` gives every file instead, the ones outside
+  the sources included.
 - **`llvm-cov show`:** `-format=html` with `-output-dir`, which it creates,
   `-show-branches=count`, and `-show-line-counts-or-regions`. Observed: it writes `index.html` at
   the top of the folder.

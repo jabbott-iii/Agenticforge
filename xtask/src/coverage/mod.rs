@@ -61,8 +61,9 @@ const FLOORS: [(Measure, u64); 4] = [
 const INSTRUMENT: [&str; 2] = ["-Cinstrument-coverage", "-Zcoverage-options=branch"];
 
 /// The folders whose files the report covers, relative to the repository root: the code of both
-/// packages and the integration tests.
-const SOURCES: [&str; 3] = ["src", "xtask/src", "tests"];
+/// packages, the integration tests, and the agent and MCP server modules in `catalog/`, which the
+/// library compiles in.
+const SOURCES: [&str; 4] = ["src", "xtask/src", "tests", "catalog"];
 
 /// The separator between flags in `CARGO_ENCODED_RUSTFLAGS` and `CARGO_ENCODED_RUSTDOCFLAGS`,
 /// which keeps a path with spaces in one flag.
@@ -250,7 +251,7 @@ impl fmt::Display for Error {
             ),
             Error::NoSources => write!(
                 f,
-                "`{}` found no file under src/, xtask/src/, or tests/ in the profile",
+                "`{}` found no file under src/, xtask/src/, tests/, or catalog/ in the profile",
                 summary::EXPORT
             ),
         }
@@ -440,6 +441,12 @@ fn cargo_test(root: &Path, layout: &Layout, host: &str) -> Command {
 
 /// An `llvm-cov` command, `subcommand` with `options`, that reads the merged profile in `layout`
 /// and the coverage maps in `objects`, and covers the files in [`SOURCES`].
+///
+/// `src/modules.rs` includes each module by a path through `src/..`, and the compiler records
+/// that path as it is, so on its own `llvm-cov` finds no module under the folders in
+/// [`SOURCES`]. Mapping `root` to itself with `--path-equivalence` makes it match those paths to
+/// `catalog/` (LLVM-COV in `docs/specs.md`). The value is two paths split at a comma, so a `root`
+/// with a comma in its path leaves the modules out of the report and keeps the rest.
 fn llvm_cov(
     tool: &Path,
     subcommand: &str,
@@ -448,10 +455,15 @@ fn llvm_cov(
     layout: &Layout,
     objects: &[PathBuf],
 ) -> Command {
+    let mut equivalence = OsString::from("--path-equivalence=");
+    equivalence.push(root);
+    equivalence.push(",");
+    equivalence.push(root);
     let mut command = Command::new(tool);
     command
         .arg(subcommand)
         .args(options)
+        .arg(equivalence)
         .arg("--instr-profile")
         .arg(&layout.profdata);
     // The first program is a positional argument, and every other one follows `--object`.
@@ -826,11 +838,12 @@ mod tests {
              --target-dir <root>/target/coverage/build"
         );
         let objects = format!(
-            "--instr-profile <root>/target/coverage/coverage.profdata /t/tests-1 \
+            "--path-equivalence=<root>,<root> \
+             --instr-profile <root>/target/coverage/coverage.profdata /t/tests-1 \
              --object /t/agenticforge \
              --object <root>/target/coverage/doctests/merged_doctest_2024_0/rust_out{EXE} \
              --object <root>/target/coverage/doctests/src_lib_rs_12_0/rust_out{EXE} \
-             <root>/src <root>/xtask/src <root>/tests"
+             <root>/src <root>/xtask/src <root>/tests <root>/catalog"
         );
         assert_eq!(
             fake.calls,
@@ -885,7 +898,8 @@ mod tests {
         measure_with(&dir, &mut fake).unwrap();
         assert!(
             fake.calls[5].contains(
-                "/t/tests-1 --object /t/agenticforge <root>/src <root>/xtask/src <root>/tests"
+                "/t/tests-1 --object /t/agenticforge <root>/src <root>/xtask/src <root>/tests \
+                 <root>/catalog"
             ),
             "{}",
             fake.calls[5]
@@ -1308,7 +1322,8 @@ total         7652/7795 98.16%  626/726 86.22%  9033/9249 97.66%  954/973 98.04%
             ),
             (
                 Error::NoSources,
-                "`llvm-cov export` found no file under src/, xtask/src/, or tests/ in the profile"
+                "`llvm-cov export` found no file under src/, xtask/src/, tests/, or catalog/ in the \
+                 profile"
                     .to_owned(),
             ),
         ];

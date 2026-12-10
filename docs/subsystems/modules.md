@@ -240,3 +240,7 @@ deleted it. Its tool limits are checked again for each client in M4.7.
 | the scaffold | in `xtask/src/new.rs`, the tests on fixture repositories, such as `new_writes_an_mcp_server_from_its_template_and_numbers_it`; in `src/catalog/module.rs`, `the_scaffolds_describe_a_first_version_of_their_kind`, which compiles each template (M4.3) |
 | `src/modules.rs` | in `xtask/src/catalog/module.rs`, the tests of its layout (M4.3) |
 | each tool | unit tests for every argument and every error, and an MCP conversation test: for `doctrina`, in its `mod.rs` and in `tests/mcp.rs` (M4.4); for the others, M4.5 and M4.8 |
+
+`cargo xtask coverage` counts each module's `mod.rs`, its tests included, toward the totals and
+the floors, like the rest of the workspace ([ADR-0019](../adr/0019-coverage-counts-the-modules.md),
+coverage counts the modules).

@@ -408,6 +408,11 @@ the checks that keep it that way.
     `coverage` can't run under its own tests, which would start it again, so they stay unrun.
   - Note: the `coverage` job in `ci.yml` hasn't run on GitHub yet. It becomes a required check
     once the maintainer adds it to `BestBranch`.
+  - Note (2026-12-10): the report also counts `catalog/`, whose agent and MCP server modules the
+    library compiles in, the user's choice on 2026-12-10
+    ([ADR-0019](adr/0019-coverage-counts-the-modules.md), coverage counts the modules). `llvm-cov`
+    gets `--path-equivalence=<root>,<root>`, because the compiler records each module's path
+    through `src/..`. The floors stay.
   - Depends: M1.7
   - Do: check LLVM-COV in `docs/specs.md`, build `cargo xtask coverage` (`docs/04-quality.md`),
     run it in CI, set the **Coverage command** in `.claude/rules/testing.md`, and propose a
@@ -1194,6 +1199,10 @@ with each client a project uses, and runs the servers from its own binary.
     `llvm-cov report`, `catalog/mcp-servers/doctrina/mod.rs` had 474 of 475 lines, 29 of 30
     branches, and all 60 functions covered; the one miss is the `panic!` in the test helper
     `args`, which only a failing test reaches (ADR-0017).
+  - Note (2026-12-10): `cargo xtask coverage` now counts the module, with the same counts, the
+    user's choice ([ADR-0019](adr/0019-coverage-counts-the-modules.md), coverage counts the
+    modules). The totals went to lines 99.33%, branches 88.87%, regions 98.72%, and functions
+    98.83%.
   - Note (from M4.3): start the module with `cargo xtask new mcp-server doctrina`. Its server
     joins `catalog::servers()`, which replaced `mcp::SERVERS`, by being a module, so the note
     below applies to it. With the first real module, add an end-to-end test to `tests/cli.rs`

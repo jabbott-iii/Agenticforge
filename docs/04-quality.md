@@ -49,7 +49,9 @@ Every test tool is written here or comes with the toolchain
   ([ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md), coverage is measured on a pinned
   nightly). It prints line, branch, region, and function coverage for each file and in total,
   writes a line-by-line HTML report, and fails below the **Coverage floor** in `testing.md`
-  (M1.10). `docs/subsystems/xtask.md` describes it.
+  (M1.10). It counts `src/`, `xtask/src/`, `tests/`, and the agent and MCP server modules in
+  `catalog/` ([ADR-0019](adr/0019-coverage-counts-the-modules.md), coverage counts the modules).
+  `docs/subsystems/xtask.md` describes it.
 
 ## Automated checks
 

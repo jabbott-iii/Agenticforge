@@ -28,7 +28,8 @@ branches".
 - **Coverage command:** `cargo xtask coverage` (task M1.10). It runs every test, the doctests
   included, on the dated nightly that `xtask/src/coverage/mod.rs` names, because branch coverage
   needs a nightly compiler (ADR-0017), and prints line, branch, region, and function coverage for
-  `src/`, `xtask/src/`, and `tests/`, test code included. When the nightly is missing, the
+  `src/`, `xtask/src/`, `tests/`, and the agent and MCP server modules in `catalog/` (ADR-0019),
+  test code included. When the nightly is missing, the
   command prints the `rustup` command that installs it. The HTML report in
   `target/coverage/html/` shows each line and branch that no test ran.
 - **Coverage floor:** lines 98%, branches 85%, regions 97%, and functions 98% of the totals,
