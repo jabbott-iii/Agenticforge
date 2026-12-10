@@ -49,9 +49,9 @@
 //! # Example
 //!
 //! ```
-//! use agenticforge::mcp::{self, Args, Server, Tool, ToolError};
+//! use agenticforge::mcp::{self, Args, Context, Server, Tool, ToolError};
 //!
-//! fn greet(args: &Args) -> Result<String, ToolError> {
+//! fn greet(_: &Context, args: &Args) -> Result<String, ToolError> {
 //!     match args.get("name").and_then(|name| name.as_str()) {
 //!         Some(name) => Ok(format!("Hello, {name}!")),
 //!         None => Err(ToolError::new("\"name\" must be a string")),
@@ -77,7 +77,7 @@
 //!     "\n",
 //! );
 //! let mut output = Vec::new();
-//! mcp::serve(&GREETER, input.as_bytes(), &mut output)?;
+//! mcp::serve(&GREETER, &Context::new("."), input.as_bytes(), &mut output)?;
 //! assert_eq!(
 //!     String::from_utf8(output)?,
 //!     concat!(
@@ -105,7 +105,7 @@ use session::Session;
 
 use crate::formats::json;
 
-pub use registry::{Args, Server, ServerError, Tool, ToolError};
+pub use registry::{Args, Context, Server, ServerError, Tool, ToolError};
 
 /// The longest message [`serve`] reads, in bytes, without its line feed: 1 MiB, the most the
 /// JSON reader accepts ([`crate::formats::MAX_INPUT_BYTES`]).
@@ -124,7 +124,8 @@ const HANDSHAKE_VERSION: &str = "2025-11-25";
 pub const PROTOCOL_VERSIONS: [&str; 2] = [STATELESS_VERSION, HANDSHAKE_VERSION];
 
 /// Serves `server`'s tools: reads messages from `input`, one per line, and writes each response
-/// to `output` on a line of its own, flushed at once, until `input` ends.
+/// to `output` on a line of its own, flushed at once, until `input` ends. Each tool gets
+/// `context`.
 ///
 /// A line that holds only spaces, tabs, and carriage returns is skipped. The last line counts
 /// even without a line feed.
@@ -136,10 +137,11 @@ pub const PROTOCOL_VERSIONS: [&str; 2] = [STATELESS_VERSION, HANDSHAKE_VERSION];
 /// - [`Error::Write`] when `output` fails, for example because the client closed the pipe.
 pub fn serve<R: BufRead, W: Write>(
     server: &Server,
+    context: &Context,
     mut input: R,
     mut output: W,
 ) -> Result<(), Error> {
-    let mut session = Session::new(server).map_err(Error::Server)?;
+    let mut session = Session::new(server, context).map_err(Error::Server)?;
     let mut line = Vec::with_capacity(4096);
     loop {
         let response =

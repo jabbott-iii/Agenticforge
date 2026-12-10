@@ -91,6 +91,15 @@ impl RelPath {
         })
     }
 
+    /// Returns this path followed by `name`, the name of an entry found in the folder it leads
+    /// to, checked as [`RelPath::fixed`] checks fixed text.
+    pub(crate) fn child(&self, name: &str) -> Result<Self, PathError> {
+        check_fixed(name)?;
+        Ok(Self {
+            text: format!("{}/{name}", self.text),
+        })
+    }
+
     /// The path as text, with its parts separated by `/`.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -300,6 +309,23 @@ mod tests {
             ("caf\u{e9}", "caf\u{e9}", PathProblem::Character('\u{e9}')),
         ] {
             assert_eq!(RelPath::recorded(path), refused(part, problem), "{path:?}");
+        }
+    }
+
+    #[test]
+    fn joins_the_name_of_an_entry_found_in_a_folder() {
+        let adr = RelPath::fixed("docs/adr").unwrap();
+        assert_eq!(
+            adr.child("0001-Use_Rust.md").unwrap().as_str(),
+            "docs/adr/0001-Use_Rust.md"
+        );
+        for (name, problem) in [
+            ("..", PathProblem::EndsWithDot),
+            ("a/b", PathProblem::Character('/')),
+            ("with space.md", PathProblem::Character(' ')),
+            ("", PathProblem::Empty),
+        ] {
+            assert_eq!(adr.child(name), refused(name, problem), "{name:?}");
         }
     }
 

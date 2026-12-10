@@ -152,6 +152,44 @@ fn read_text(root: &Path, path: &RelPath) -> Result<Option<String>, Error> {
         .map_err(|_| Error::NotUtf8(path.clone()))
 }
 
+/// The paths of the entries in the folder at `folder` whose names `keep` accepts, sorted, or
+/// `None` when nothing is there. Each part of `folder` is checked as [`walk`] checks the folders
+/// of a file. A name that a [`RelPath`] can't hold is left out.
+pub(crate) fn list(
+    root: &Path,
+    folder: &RelPath,
+    mut keep: impl FnMut(&str) -> bool,
+) -> Result<Option<Vec<RelPath>>, Error> {
+    let mut parent = root.to_path_buf();
+    let mut parent_shown = ".".to_owned();
+    for part in folder.prefixes() {
+        check_case(&parent, part.file_name(), &part, &parent_shown)?;
+        let current = part.to_path(root);
+        match inspect(&current)
+            .map_err(|source| Error::io(Action::Inspect, part.as_str(), source))?
+        {
+            Entry::Missing => return Ok(None),
+            Entry::Folder => {}
+            Entry::SymbolicLink => return Err(Error::SymbolicLink(part)),
+            Entry::File | Entry::Other => return Err(Error::NotAFolder(part)),
+        }
+        parent = current;
+        parent_shown = part.to_string();
+    }
+    let read_error = |source| Error::io(Action::ReadFolder, folder.as_str(), source);
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(&parent).map_err(read_error)? {
+        let name = entry.map_err(read_error)?.file_name();
+        if let Some(path) = name.to_str().and_then(|name| folder.child(name).ok())
+            && keep(path.file_name())
+        {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    Ok(Some(paths))
+}
+
 /// Whether the project at `root` has an entry at `path` under its exact name: a file, a folder,
 /// or a symbolic link, which isn't followed. Each folder on the way must be a folder under its
 /// exact name too; a symbolic link or a file there means the entry isn't counted.

@@ -358,8 +358,9 @@ fn value_line(line: &str) -> Option<(&str, usize)> {
     Some((name, "- **".len() + name.len() + ":**".len()))
 }
 
-/// A code fence: a run of at least three backticks or tildes.
-struct Fence {
+/// A code fence: a run of at least three backticks or tildes. The `roadmap` MCP server reads
+/// fences in a roadmap and its decision records the same way.
+pub(crate) struct Fence {
     marker: u8,
     length: usize,
 }
@@ -367,7 +368,7 @@ struct Fence {
 impl Fence {
     /// Returns the fence that `line` opens, if it opens one. A backtick in the text after a run of
     /// backticks means the line is inline code, not a fence.
-    fn open(line: &str) -> Option<Self> {
+    pub(crate) fn open(line: &str) -> Option<Self> {
         let rest = line.trim_start_matches([' ', '\t']);
         let marker = *rest.as_bytes().first()?;
         if marker != b'`' && marker != b'~' {
@@ -383,7 +384,7 @@ impl Fence {
 
     /// Whether `line` closes this fence: a run of the same character, at least as long, with
     /// nothing after it but spaces and tabs.
-    fn closes(&self, line: &str) -> bool {
+    pub(crate) fn closes(&self, line: &str) -> bool {
         let rest = line.trim_start_matches([' ', '\t']);
         let after = rest.trim_start_matches(char::from(self.marker));
         rest.len() - after.len() >= self.length && after.trim_matches([' ', '\t']).is_empty()

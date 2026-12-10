@@ -24,6 +24,7 @@
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
+use std::path::PathBuf;
 
 use super::numbers::{self, Numbers, NumbersError};
 use crate::catalog::Kind;
@@ -76,8 +77,8 @@ pub(crate) enum Request {
     Update(Update),
     /// Remove installed entries from the project in the current folder.
     Remove(Remove),
-    /// Run the MCP server with this name, which may not exist.
-    Mcp(OsString),
+    /// Run an MCP server.
+    Mcp(Mcp),
 }
 
 /// What `agenticforge add` asks for: the entries, the clients named, and how to confirm.
@@ -116,6 +117,15 @@ pub(crate) struct Remove {
     pub(crate) yes: bool,
     /// Whether `--force` was given: also remove the files the user changed.
     pub(crate) force: bool,
+}
+
+/// What `agenticforge mcp` asks for: the server, and the project it serves.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Mcp {
+    /// The name of the server to run, which may not exist.
+    pub(crate) name: OsString,
+    /// The folder `--root` names, which may not exist, or `None` for the current folder.
+    pub(crate) root: Option<PathBuf>,
 }
 
 /// `agenticforge` itself. With no arguments it prints the list and, on a terminal, asks for
@@ -224,13 +234,21 @@ pub(crate) const REMOVE: Command = Command {
     flags: &[YES, REMOVE_FORCE],
 };
 
+/// The flag of `agenticforge mcp` that names the project the server serves, which takes a folder
+/// after it.
+const PROJECT_ROOT: Flag = Flag {
+    name: "--root",
+    summary: "Serve the project in this folder instead of the current one",
+    request: None,
+};
+
 /// `agenticforge mcp <name>`, which runs an MCP server built into the binary until standard input
 /// closes.
 pub(crate) const MCP: Command = Command {
     name: "agenticforge mcp",
-    usage: "agenticforge mcp <name>",
+    usage: "agenticforge mcp <name> [--root <dir>]",
     summary: "Run the MCP server <name> on standard input and output",
-    flags: &[],
+    flags: &[PROJECT_ROOT],
 };
 
 /// Every command of `agenticforge`, starting with `agenticforge` itself.
@@ -332,8 +350,8 @@ impl fmt::Display for Shown<'_> {
 /// `--help`, has to be the only argument. `list` takes nothing more, or `--kind` and a kind.
 /// `show` takes exactly one more argument, an entry number, which the parser doesn't look up.
 /// `add` and `remove` take entry numbers and their flags, in any order, and `update` takes its
-/// flags and, in any order among them, entry numbers or none. `mcp` takes exactly one more
-/// argument, the server's name, which the parser doesn't look up either.
+/// flags and, in any order among them, entry numbers or none. `mcp` takes the server's name, which
+/// the parser doesn't look up either, and `--root` and a folder, once, before or after it.
 ///
 /// # Errors
 ///
@@ -342,14 +360,14 @@ impl fmt::Display for Shown<'_> {
 /// [`UsageError::UnknownCommand`] for any other first argument that isn't one of those flags or a
 /// command; [`UsageError::MissingArgument`] for `show` without a number, `add` or `remove`
 /// without numbers, `update` with arguments that hold no numbers, `mcp` without a name, `--kind`
-/// without a kind, or `--client` without a client;
+/// without a kind, `--client` without a client, or `--root` without a folder;
 /// [`UsageError::UnknownKind`] for a kind that isn't `rule` or `skill`;
 /// [`UsageError::UnknownClient`] for a client Agenticforge doesn't know;
 /// [`UsageError::InvalidNumber`] for a number that isn't one; [`UsageError::InvalidNumbers`],
 /// [`UsageError::BackwardRange`], or [`UsageError::TooManyNumbers`] for the numbers of `add`,
 /// `update`, or `remove`; and
-/// [`UsageError::UnexpectedArgument`] for an argument after a flag that must stand alone, or
-/// after the last argument a command takes.
+/// [`UsageError::UnexpectedArgument`] for an argument after a flag that must stand alone, after
+/// the last argument a command takes, or a second `--root`.
 pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Request, UsageError> {
     let mut args = args.into_iter();
     let Some(first) = args.next() else {
@@ -545,19 +563,44 @@ fn parse_remove(args: impl Iterator<Item = OsString>) -> Result<Request, UsageEr
     }))
 }
 
-/// Reads the arguments after `mcp`: one server name, which isn't a flag.
+/// Reads the arguments after `mcp`: one server name, which isn't a flag, and `--root` with a
+/// folder, at most once, in either order.
 fn parse_mcp(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageError> {
-    let Some(name) = args.next() else {
+    let mut name = None;
+    let mut root = None;
+    let unexpected = |argument| UsageError::UnexpectedArgument {
+        after: MCP.usage,
+        argument,
+    };
+    while let Some(argument) = args.next() {
+        if argument == PROJECT_ROOT.name {
+            if root.is_some() {
+                return Err(unexpected(argument));
+            }
+            // An empty folder would read the paths relative to wherever the client runs, so it
+            // counts as no folder at all.
+            let Some(folder) = args.next().filter(|folder| !folder.is_empty()) else {
+                return Err(UsageError::MissingArgument {
+                    command: PROJECT_ROOT.name,
+                    what: "a folder",
+                });
+            };
+            root = Some(PathBuf::from(folder));
+        } else if starts_with_dash(&argument) {
+            return Err(UsageError::UnknownFlag(argument));
+        } else if name.is_none() {
+            name = Some(argument);
+        } else {
+            return Err(unexpected(argument));
+        }
+    }
+    let Some(name) = name else {
         return Err(UsageError::MissingArgument {
             command: MCP.name,
             what: "a server name",
         });
     };
-    if starts_with_dash(&name) {
-        return Err(UsageError::UnknownFlag(name));
-    }
-    no_more(&MCP, args)?;
-    Ok(Request::Mcp(name))
+    Ok(Request::Mcp(Mcp { name, root }))
 }
 
 /// Whether `argument` starts with `-`, as every flag does.
@@ -641,21 +684,81 @@ mod tests {
         );
     }
 
+    fn mcp(name: &str, root: Option<&str>) -> Request {
+        Request::Mcp(Mcp {
+            name: name.into(),
+            root: root.map(PathBuf::from),
+        })
+    }
+
     #[test]
     fn asks_to_run_the_named_mcp_server() {
-        assert_eq!(
-            parse_strs(&["mcp", "doctrina"]),
-            Ok(Request::Mcp("doctrina".into()))
-        );
+        assert_eq!(parse_strs(&["mcp", "doctrina"]), Ok(mcp("doctrina", None)));
     }
 
     #[test]
     fn leaves_the_server_name_for_the_command_to_look_up() {
         assert_eq!(
             parse_strs(&["mcp", "no such server"]),
-            Ok(Request::Mcp("no such server".into()))
+            Ok(mcp("no such server", None))
         );
-        assert_eq!(parse_strs(&["mcp", ""]), Ok(Request::Mcp(OsString::new())));
+        assert_eq!(parse_strs(&["mcp", ""]), Ok(mcp("", None)));
+    }
+
+    #[test]
+    fn takes_the_root_before_or_after_the_server_name() {
+        assert_eq!(
+            parse_strs(&["mcp", "roadmap", "--root", "../project"]),
+            Ok(mcp("roadmap", Some("../project")))
+        );
+        assert_eq!(
+            parse_strs(&["mcp", "--root", "/srv/project", "roadmap"]),
+            Ok(mcp("roadmap", Some("/srv/project")))
+        );
+    }
+
+    #[test]
+    fn takes_any_folder_after_root_even_one_that_looks_like_a_flag() {
+        assert_eq!(
+            parse_strs(&["mcp", "roadmap", "--root", "--help"]),
+            Ok(mcp("roadmap", Some("--help")))
+        );
+        assert_eq!(
+            parse_strs(&["mcp", "--root", "--root", "roadmap"]),
+            Ok(mcp("roadmap", Some("--root")))
+        );
+    }
+
+    #[test]
+    fn rejects_root_without_a_folder_or_with_an_empty_one() {
+        let missing = Err(UsageError::MissingArgument {
+            command: "--root",
+            what: "a folder",
+        });
+        assert_eq!(parse_strs(&["mcp", "roadmap", "--root"]), missing);
+        assert_eq!(parse_strs(&["mcp", "roadmap", "--root", ""]), missing);
+    }
+
+    #[test]
+    fn rejects_a_second_root() {
+        assert_eq!(
+            parse_strs(&["mcp", "roadmap", "--root", "a", "--root", "b"]),
+            Err(UsageError::UnexpectedArgument {
+                after: "agenticforge mcp <name> [--root <dir>]",
+                argument: "--root".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_mcp_with_only_a_root() {
+        assert_eq!(
+            parse_strs(&["mcp", "--root", "a"]),
+            Err(UsageError::MissingArgument {
+                command: "agenticforge mcp",
+                what: "a server name",
+            })
+        );
     }
 
     #[test]
@@ -680,10 +783,17 @@ mod tests {
     #[test]
     fn rejects_an_argument_after_the_server_name() {
         assert_eq!(
-            parse_strs(&["mcp", "doctrina", "--root"]),
+            parse_strs(&["mcp", "doctrina", "roadmap"]),
             Err(UsageError::UnexpectedArgument {
-                after: "agenticforge mcp <name>",
-                argument: "--root".into(),
+                after: "agenticforge mcp <name> [--root <dir>]",
+                argument: "roadmap".into(),
+            })
+        );
+        assert_eq!(
+            parse_strs(&["mcp", "doctrina", "--root", "a", "b"]),
+            Err(UsageError::UnexpectedArgument {
+                after: "agenticforge mcp <name> [--root <dir>]",
+                argument: "b".into(),
             })
         );
     }

@@ -13,10 +13,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The tool registry: a server, the tools it serves, the arguments a tool gets, and the check
-//! that runs on a server's definition before it answers anything.
+//! The tool registry: a server, the tools it serves, the context and the arguments a tool gets,
+//! and the check that runs on a server's definition before it answers anything.
 
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 use crate::formats::json::{self, Value};
 
@@ -46,9 +47,34 @@ pub struct Tool {
     pub description: &'static str,
     /// A JSON Schema for its arguments, as JSON text: an object whose `type` is `"object"`.
     pub input_schema: &'static str,
-    /// Runs the tool. The text it returns is the result. Its error is a result too, marked as
-    /// an error, so the agent sees what went wrong and can call again.
-    pub call: fn(&Args) -> Result<String, ToolError>,
+    /// Runs the tool with the server's [`Context`] and the call's arguments. The text it returns
+    /// is the result. Its error is a result too, marked as an error, so the agent sees what went
+    /// wrong and can call again.
+    pub call: fn(&Context, &Args) -> Result<String, ToolError>,
+}
+
+/// What a tool gets besides its arguments: the root of the project the server serves, which
+/// `agenticforge mcp <name> --root <dir>` names, or the current folder.
+///
+/// The runtime never reads under the root itself. A tool that reads the project reads only under
+/// it, through `install::Project`, which refuses symbolic links; a tool that doesn't read the
+/// project ignores it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Context {
+    root: PathBuf,
+}
+
+impl Context {
+    /// The context of a server that serves the project whose root is `root`.
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    /// The project's root.
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
 }
 
 impl Server {
@@ -225,7 +251,7 @@ mod tests {
     use super::*;
 
     /// The checks read a tool's name and schema, never call it.
-    fn never_called(_: &Args) -> Result<String, ToolError> {
+    fn never_called(_: &Context, _: &Args) -> Result<String, ToolError> {
         Err(ToolError::new("the checks don't call tools"))
     }
 
@@ -412,6 +438,13 @@ mod tests {
         let args = Args::default();
         assert_eq!(args.get("a"), None);
         assert_eq!(args.names().count(), 0);
+    }
+
+    #[test]
+    fn a_context_gives_the_root_it_was_made_with() {
+        let context = Context::new("projects/example");
+        assert_eq!(context.root(), Path::new("projects/example"));
+        assert_eq!(context.clone(), context);
     }
 
     #[test]

@@ -34,7 +34,7 @@ use crate::mcp::{Args, Tool, ToolError};
 /// The module's description, which `src/modules.rs` lists.
 pub(crate) const MODULE: Module = Module {
     name: "doctrina",
-    version: "0.1.0",
+    version: "0.1.1",
     summary: "Lists, reads, and searches Doctrina's rules and skills for agents",
     kind: ModuleKind::McpServer,
     tools: TOOLS,
@@ -63,7 +63,7 @@ const TOOLS: &[Tool] = &[
                       to a line: each one's number, kind, name, and summary. Give \"kind\" to list \
                       only the rules or only the skills.",
         input_schema: r#"{"type": "object", "properties": {"kind": {"type": "string", "enum": ["rule", "skill"], "description": "List only the entries of this kind"}}}"#,
-        call: |args| list_entries(catalog::ENTRIES, args),
+        call: |_, args| list_entries(catalog::ENTRIES, args),
     },
     Tool {
         name: "get_entry",
@@ -72,7 +72,7 @@ const TOOLS: &[Tool] = &[
                       more files gives each one after a line \"==> <path> <==\". Name the entry by \
                       its \"number\" or its \"name\", as list_entries gives them, not both.",
         input_schema: r#"{"type": "object", "properties": {"number": {"type": "integer", "description": "The entry's number, such as 19"}, "name": {"type": "string", "description": "The entry's name, such as \"rust\""}}}"#,
-        call: |args| get_entry(catalog::ENTRIES, catalog::RETIRED, args),
+        call: |_, args| get_entry(catalog::ENTRIES, catalog::RETIRED, args),
     },
     Tool {
         name: "search",
@@ -80,7 +80,7 @@ const TOOLS: &[Tool] = &[
                       \"query\", ignoring case. Gives each one as list_entries does, then up to 5 \
                       of its matching lines, each with its file and line number.",
         input_schema: r#"{"type": "object", "properties": {"query": {"type": "string", "description": "The text to find within one line, 1 to 1000 characters"}}, "required": ["query"]}"#,
-        call: |args| search(catalog::ENTRIES, args),
+        call: |_, args| search(catalog::ENTRIES, args),
     },
 ];
 
@@ -291,6 +291,7 @@ mod tests {
     use super::*;
     use crate::catalog::File;
     use crate::formats::json;
+    use crate::mcp::Context;
 
     const fn entry(
         number: u32,
@@ -400,16 +401,17 @@ mod tests {
         Err(ToolError::new(message))
     }
 
-    /// Calls the server's tool `name`, as `agenticforge mcp doctrina` does.
+    /// Calls the server's tool `name`, as `agenticforge mcp doctrina` does. The tools read no
+    /// project, so the root is one that doesn't exist.
     fn call(name: &str, json: &str) -> Result<String, ToolError> {
         let tool = MODULE.tools.iter().find(|tool| tool.name == name).unwrap();
-        (tool.call)(&args(json))
+        (tool.call)(&Context::new("no-such-project"), &args(json))
     }
 
     #[test]
     fn serves_its_three_tools_in_order() {
         let server = MODULE.server().unwrap();
-        assert_eq!((server.name, server.version), ("doctrina", "0.1.0"));
+        assert_eq!((server.name, server.version), ("doctrina", "0.1.1"));
         let names: Vec<&str> = server.tools.iter().map(|tool| tool.name).collect();
         assert_eq!(names, ["list_entries", "get_entry", "search"]);
         assert_eq!(server.check(), Ok(()));

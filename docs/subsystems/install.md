@@ -7,7 +7,8 @@ project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-
 this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
 writer in `src/install/`, task M2.6 the managed block and the look for a client's markers, task
 M2.7 the record of installed entries, task M3.1 the merge of a rule's **Project details**, task
-M3.2 the hash of a rule's general text, which `update` uses, and task M3.3 the removal of files.
+M3.2 the hash of a rule's general text, which `update` uses, task M3.3 the removal of files, and
+task M4.5 the listing of a folder, for the `roadmap` MCP server.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -196,6 +197,16 @@ anything (M2.7). It checks each part of the path as `Project::check` does, so a 
 case clash, or a file where a folder should be is refused with the same error, and reads at most
 1 MiB of UTF-8 text, as for `AGENTS.md`. It returns nothing when the file isn't there.
 
+`Project::list(folder, keep)` lists the files and folders in a folder whose names `keep`
+accepts, as paths in the project, sorted, without writing anything (M4.5). The `roadmap` MCP
+server uses it to find a decision record in `docs/adr/`, and modules use `install` only to read
+([`01-architecture.md`](../01-architecture.md), "Layers"). It checks each part of the folder's
+path as `Project::read` does, so a symbolic link, a case clash, or a file where a folder should
+be is refused. It returns nothing when the folder isn't there. It lists a symbolic link in the
+folder by its name, without following it, so a later `read` of that path refuses it. It leaves
+out, without offering it to `keep`, a name that isn't UTF-8 or that a fixed path part can't
+hold, such as one with a space, so every path it gives is one `RelPath` accepts.
+
 ## The record of installed entries
 
 `.agenticforge/installed`, a text file in the project, committed with it so teammates can run
@@ -347,7 +358,7 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 
 | Invariant | Test |
 | --- | --- |
-| 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs`. For removal (M3.3): `install_refuses_to_remove_through_a_symbolic_link_or_a_folder`, `install_refuses_to_remove_a_file_someone_edited`, and `install_refuses_to_remove_a_file_that_is_gone` in `src/install/mod.rs`; the `refuses_to_remove_…` and `reports_…` tests in `src/install/write.rs` for a link, a file, or a folder that appears after the checks; `rejects_a_recorded_path_that_could_leave_the_root` in `src/install/path.rs`; and, in `src/cli/remove.rs`, a recorded file reached through a symbolic link and a record that lists `AGENTS.md` |
+| 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs`. For listing (M4.5): `install_refuses_to_list_through_a_symbolic_link_a_file_or_a_case_clash` and `install_lists_a_symbolic_link_in_a_folder_without_following_it` in `src/install/mod.rs`. For removal (M3.3): `install_refuses_to_remove_through_a_symbolic_link_or_a_folder`, `install_refuses_to_remove_a_file_someone_edited`, and `install_refuses_to_remove_a_file_that_is_gone` in `src/install/mod.rs`; the `refuses_to_remove_…` and `reports_…` tests in `src/install/write.rs` for a link, a file, or a folder that appears after the checks; `rejects_a_recorded_path_that_could_leave_the_root` in `src/install/path.rs`; and, in `src/cli/remove.rs`, a recorded file reached through a symbolic link and a record that lists `AGENTS.md` |
 | 3 | for a file the user changed, which `remove` deletes, `remove_exits_with_3_and_writes_nothing_when_a_file_was_changed` and `remove_with_force_deletes_a_changed_file_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/remove.rs` a rule with its values filled in, a changed copy of a skill, and a file that isn't text (M3.3); end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7); for a file the user changed, `update_exits_with_3_and_writes_nothing_when_a_skill_was_changed` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/update.rs` a changed skill, a skill that isn't text, a rule edited outside its values, and a file Agenticforge didn't write where a bridge goes (M3.2) |
 | 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
 | 5 | tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1). Built in `tests/merge.rs`, through the public API, because `install` may not use `catalog` (`docs/01-architecture.md`, "Layers"): `merge_of_each_rule_from_its_first_doctrina_version_keeps_every_filled_in_value` fills in every value of each rule as Doctrina first added it, from `tests/fixtures/rules/`, or of its current text for the 13 rules that haven't changed, merges it into the current text, and compares the result with the current text filled in by name; `merge_of_a_rule_from_its_first_version_adds_each_new_value_as_a_placeholder` checks the five values Doctrina added since; `merge_of_this_repository_s_own_rules_keeps_each_value_it_filled_in` merges the seven rules in `.claude/rules/`. Built in `src/install/merge.rs`, as unit tests: `merge_gives_an_added_value_its_placeholder`, `merge_drops_a_removed_value_only_from_the_text_and_lists_it`, and `merge_gives_a_renamed_value_its_placeholder_and_lists_the_old_one` on small fixtures; and `merge_keeps_every_filled_in_value_of_generated_rules`, over 512 seeds, which also merges each result again and gets it back unchanged. Through the binary (M3.2): `update_keeps_the_values_of_an_older_rule_and_exits_with_0` in `tests/cli.rs` updates `rust` as Doctrina first added it, with its 14 values filled in, and checks the file against the merge and the record's hashes against the file |

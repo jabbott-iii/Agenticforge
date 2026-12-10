@@ -28,7 +28,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP and CURSOR-AGENTS Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
 | GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10); context, settings, and skills read again for v0.72.0 (2026-12-02) | https://github.com/google-gemini/gemini-cli | GEMINI-CONTEXT and GEMINI-SKILLS Verified 2026-12-06; GEMINI-SETTINGS Partial, 2026-12-06; GEMINI-AGENTS Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
 | COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04) | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-06; COPILOT-MCP Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
-| MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05; both `server/tools` pages read again 2026-12-09 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05; tools Verified 2026-12-09 | M4.2, M4.4 |
+| MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05; both `server/tools` pages read again 2026-12-09 and 2026-12-10 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05; tools Verified 2026-12-10 | M4.2, M4.4, M4.5 |
 | MCP-CLIENTS | The MCP versions that Codex, Gemini CLI, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Gemini CLI v0.72.0; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05 | M4.2 |
 | JSONRPC | JSON-RPC 2.0 | the specification page, undated, fetched 2026-12-05 | https://www.jsonrpc.org/specification | Verified 2026-12-05 | M4.2 |
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
@@ -461,6 +461,22 @@ these points.
   of range)", is a result with `isError: true`. An unknown tool or a malformed request is a
   JSON-RPC error.
 - Neither version states a limit on the size of a text block.
+
+**Tools, read again on 2026-12-10** for task M4.5, whose `roadmap` tools read files in the
+user's project: the same two pages, both fetched in full that day. Status: Verified for these
+points. Every point above still holds, and:
+
+- Both pages give `{"type": "object", "additionalProperties": false}` as the recommended schema
+  of a tool with no arguments, and list `{"type": "object"}` as valid too.
+- Both pages' security sections say servers "**MUST**: Validate all tool inputs" and should
+  implement access controls. Neither mentions roots, paths, or reading the user's files, so how
+  far a tool may read is the server's to decide; `docs/subsystems/mcp.md` says what `roadmap`
+  reads.
+- An error in a tool other than an invalid input, such as a missing file, isn't named on either
+  page. The runtime reports it as it reports an invalid input, a result with `isError: true`,
+  since only an unknown tool and a malformed request are protocol errors.
+- Neither page mentions `readOnlyHint`. Both say clients "**MUST** consider tool annotations to
+  be untrusted unless they come from trusted servers".
 
 `docs/subsystems/mcp.md` records how the runtime settles what the spec leaves open.
 

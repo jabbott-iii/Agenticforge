@@ -18,19 +18,23 @@
 //!
 //! Most send them to a fixture server through `mcp::serve`, with the input and output a client
 //! would see, so the runtime's every answer is checked on tools made for the test. The last ones
-//! start the built binary as `agenticforge mcp doctrina`, as a client does, and talk to the
-//! `doctrina` server in each protocol version.
+//! start the built binary as a client does, as `agenticforge mcp doctrina` and
+//! `agenticforge mcp roadmap`, and talk to each server in each protocol version. `roadmap` reads
+//! the fixture projects `tests/fixtures/projects/roadmap/` and `roadmap-decisions/`, one for each
+//! layout of decision records, and this repository.
 
 use std::fmt::Write as _;
+use std::fs;
 use std::io::Write as _;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use agenticforge::catalog::{self, Kind};
 use agenticforge::formats::json::{self, Value};
-use agenticforge::mcp::{self, Args, Server, Tool, ToolError};
+use agenticforge::mcp::{self, Args, Context, Server, Tool, ToolError};
 
 /// Returns its `text` argument, or an error when there is none.
-fn echo(args: &Args) -> Result<String, ToolError> {
+fn echo(_: &Context, args: &Args) -> Result<String, ToolError> {
     match args.get("text") {
         Some(Value::String(text)) => Ok(text.clone()),
         _ => Err(ToolError::new("\"text\" must be a string")),
@@ -56,10 +60,19 @@ const FIXTURE: Server = Server {
             name: "names",
             description: "Lists the names of its arguments",
             input_schema: r#"{"type": "object"}"#,
-            call: |args| Ok(names(args)),
+            call: |_, args| Ok(names(args)),
+        },
+        Tool {
+            name: "root",
+            description: "Gives the project root it was served with",
+            input_schema: r#"{"type": "object"}"#,
+            call: |context, _| Ok(context.root().display().to_string()),
         },
     ],
 };
+
+/// The project root that `converse` serves `FIXTURE` with.
+const ROOT: &str = "fixture-root";
 
 /// How `FIXTURE`'s tools are listed.
 const TOOLS: &str = concat!(
@@ -67,6 +80,8 @@ const TOOLS: &str = concat!(
     r#""inputSchema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]},"#,
     r#""annotations":{"readOnlyHint":true}},"#,
     r#"{"name":"names","description":"Lists the names of its arguments","#,
+    r#""inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}},"#,
+    r#"{"name":"root","description":"Gives the project root it was served with","#,
     r#""inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}}]"#,
 );
 
@@ -83,11 +98,12 @@ const INITIALIZE: &str = r#"{"jsonrpc":"2.0","id":0,"method":"initialize","param
 /// The answer to `INITIALIZE`.
 const INITIALIZED: &str = r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1.2.3"}}}"#;
 
-/// Sends `input` to `FIXTURE` and returns each line it wrote. Checks that `serve` returned when
-/// the input ended, and that every line is a whole JSON-RPC message.
+/// Sends `input` to `FIXTURE`, served with the root `ROOT`, and returns each line it wrote.
+/// Checks that `serve` returned when the input ended, and that every line is a whole JSON-RPC
+/// message.
 fn converse(input: &str) -> Vec<String> {
     let mut output = Vec::new();
-    mcp::serve(&FIXTURE, input.as_bytes(), &mut output).unwrap();
+    mcp::serve(&FIXTURE, &Context::new(ROOT), input.as_bytes(), &mut output).unwrap();
     lines_of(output)
 }
 
@@ -174,6 +190,23 @@ fn a_2025_11_25_conversation_gets_exactly_the_expected_responses() {
             result(3, &called("\"text\" must be a string", true)),
             result(4, &called("", false)),
             result(5, "{}"),
+        ]
+    );
+}
+
+#[test]
+fn each_tool_gets_the_context_the_server_was_served_with_in_both_versions() {
+    let input = messages(&[
+        INITIALIZE,
+        &request(1, "tools/call", r#""name":"root""#),
+        &request(2, "tools/call", &format!(r#""name":"root",{META}"#)),
+    ]);
+    assert_eq!(
+        converse(&input),
+        [
+            INITIALIZED.to_owned(),
+            result(1, &called(ROOT, false)),
+            result(2, &called_stateless(ROOT, false)),
         ]
     );
 }
@@ -600,7 +633,7 @@ fn text_that_is_not_utf_8_gets_a_parse_error() {
     let mut input = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"pi\xffng\"}\n".to_vec();
     input.extend_from_slice(messages(&[&request(2, "ping", "")]).as_bytes());
     let mut output = Vec::new();
-    mcp::serve(&FIXTURE, &input[..], &mut output).unwrap();
+    mcp::serve(&FIXTURE, &Context::new(ROOT), &input[..], &mut output).unwrap();
     assert_eq!(
         String::from_utf8(output).unwrap(),
         messages(&[
@@ -659,7 +692,7 @@ fn a_server_with_no_tools_lists_none() {
     };
     let input = messages(&[INITIALIZE, &request(1, "tools/list", "")]);
     let mut output = Vec::new();
-    mcp::serve(&EMPTY, input.as_bytes(), &mut output).unwrap();
+    mcp::serve(&EMPTY, &Context::new(ROOT), input.as_bytes(), &mut output).unwrap();
     assert_eq!(
         String::from_utf8(output).unwrap(),
         messages(&[
@@ -684,7 +717,7 @@ fn a_server_whose_definition_is_wrong_reads_nothing() {
     let input = messages(&[&request(1, "ping", "")]);
     let mut reader = input.as_bytes();
     let mut output = Vec::new();
-    let error = mcp::serve(&BROKEN, &mut reader, &mut output).unwrap_err();
+    let error = mcp::serve(&BROKEN, &Context::new(ROOT), &mut reader, &mut output).unwrap_err();
     assert!(
         matches!(
             error,
@@ -723,14 +756,22 @@ const DOCTRINA_TOOLS: &str = concat!(
 
 /// The `_meta` of a 2026-07-28 result from `doctrina`.
 const DOCTRINA_META: &str =
-    r#""_meta":{"io.modelcontextprotocol/serverInfo":{"name":"doctrina","version":"0.1.0"}}"#;
+    r#""_meta":{"io.modelcontextprotocol/serverInfo":{"name":"doctrina","version":"0.1.1"}}"#;
 
 /// Starts the built binary as `agenticforge mcp <server>`, as a client does, sends it `input`,
 /// closes its standard input, and returns each line it wrote. Checks that it exits with 0 and
 /// writes nothing to standard error, and that every line is a whole JSON-RPC message.
 fn converse_with_binary(server: &str, input: &str) -> Vec<String> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_agenticforge"))
-        .args(["mcp", server])
+    converse_with(
+        Command::new(env!("CARGO_BIN_EXE_agenticforge")).args(["mcp", server]),
+        input,
+    )
+}
+
+/// Starts `command`, a run of the built binary, sends it `input`, closes its standard input, and
+/// returns each line it wrote, with the checks of [`converse_with_binary`].
+fn converse_with(command: &mut Command, input: &str) -> Vec<String> {
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -781,7 +822,7 @@ fn doctrina_answers_a_2025_11_25_conversation_through_the_binary() {
     assert_eq!(
         converse_with_binary("doctrina", &input),
         [
-            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"doctrina","version":"0.1.0"}}}"#.to_owned(),
+            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"doctrina","version":"0.1.1"}}}"#.to_owned(),
             result(1, &format!(r#"{{"tools":{DOCTRINA_TOOLS}}}"#)),
             result(2, &called(rust, false)),
             result(
@@ -866,5 +907,317 @@ fn doctrina_answers_a_2026_07_28_conversation_through_the_binary() {
                 )
             ),
         ]
+    );
+}
+
+/// How `roadmap` lists its tools: their names, descriptions, and input schemas are its public API
+/// (`docs/05-release.md`, "The public API").
+const ROADMAP_TOOLS: &str = concat!(
+    r#"[{"name":"next_task","description":"Gives the first task of the project's "#,
+    r#"docs/roadmap.md that isn't ticked and whose Depends tasks are all ticked: its ID, its "#,
+    r#"line, and its whole text. When no task is unblocked, says which tasks the first "#,
+    r#"unticked one waits on.","#,
+    r#""inputSchema":{"type":"object","additionalProperties":false},"#,
+    r#""annotations":{"readOnlyHint":true}},"#,
+    r#"{"name":"get_task","description":"Gives one task of the project's docs/roadmap.md by "#,
+    r#"its \"id\": whether it is ticked, unblocked, or blocked and by which tasks, its line, "#,
+    r#"and its whole text.","#,
+    r#""inputSchema":{"type":"object","properties":{"id":{"type":"string","#,
+    r#""description":"The task's ID, such as \"M1.2\""}},"required":["id"]},"#,
+    r#""annotations":{"readOnlyHint":true}},"#,
+    r#"{"name":"list_tasks","description":"Lists the tasks of the project's docs/roadmap.md, "#,
+    r#"one to a line: each one's ID and title, then whether it is ticked, unblocked, or "#,
+    r#"blocked and by which tasks. Give \"milestone\" or \"state\" to list only some.","#,
+    r#""inputSchema":{"type":"object","properties":{"milestone":{"type":"string","#,
+    r#""description":"List only the tasks under this milestone's heading, such as \"M2\""},"#,
+    r#""state":{"type":"string","enum":["ticked","unblocked","blocked"],"#,
+    r#""description":"List only the tasks in this state"}}},"#,
+    r#""annotations":{"readOnlyHint":true}},"#,
+    r#"{"name":"get_decision","description":"Gives the whole text of one decision record of "#,
+    r#"the project by its \"id\": the file docs/adr/<number>-<title>.md, or, when docs/adr/ "#,
+    r#"is missing, the section of docs/decisions.md whose heading starts with the ID.","#,
+    r#""inputSchema":{"type":"object","properties":{"id":{"type":"string","#,
+    r#""description":"The record's ID, such as \"ADR-0008\""}},"required":["id"]},"#,
+    r#""annotations":{"readOnlyHint":true}}]"#,
+);
+
+/// The `_meta` of a 2026-07-28 result from `roadmap`.
+const ROADMAP_META: &str =
+    r#""_meta":{"io.modelcontextprotocol/serverInfo":{"name":"roadmap","version":"0.1.0"}}"#;
+
+/// The folder of the fixture project `name`, in `tests/fixtures/projects/`.
+fn fixture_project(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/projects")
+        .join(name)
+}
+
+/// The built binary, run as `agenticforge mcp roadmap --root <root>`.
+fn roadmap_at(root: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agenticforge"));
+    command.args(["mcp", "roadmap", "--root"]).arg(root);
+    command
+}
+
+/// A 2026-07-28 request to call `name` with `arguments`, a JSON object.
+fn call_stateless(id: u32, name: &str, arguments: &str) -> String {
+    request(
+        id,
+        "tools/call",
+        &format!(r#""name":"{name}","arguments":{arguments},{META}"#),
+    )
+}
+
+#[test]
+fn roadmap_answers_a_2025_11_25_conversation_on_the_project_that_root_names() {
+    let call = |id, name: &str, arguments: &str| {
+        request(
+            id,
+            "tools/call",
+            &format!(r#""name":"{name}","arguments":{arguments}"#),
+        )
+    };
+    let input = messages(&[
+        INITIALIZE,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        &request(1, "tools/list", ""),
+        &call(2, "next_task", "{}"),
+        &call(3, "get_task", r#"{"id":"M2.1"}"#),
+        &call(4, "list_tasks", "{}"),
+        &call(5, "list_tasks", r#"{"milestone":"M3"}"#),
+        &call(6, "get_decision", r#"{"id":"ADR-0002"}"#),
+        &call(7, "get_task", r#"{"id":"M8.1"}"#),
+        &call(8, "next_task", r#"{"all":true}"#),
+    ]);
+    assert_eq!(
+        converse_with(&mut roadmap_at(&fixture_project("roadmap")), &input),
+        [
+            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"roadmap","version":"0.1.0"}}}"#.to_owned(),
+            result(1, &format!(r#"{{"tools":{ROADMAP_TOOLS}}}"#)),
+            result(
+                2,
+                &called(
+                    "M1.2 is unblocked; it starts on line 11 of docs/roadmap.md.\n\n\
+                     - [ ] **M1.2 — cli: the prompt**\n  \
+                     - Depends: M1.1\n  \
+                     - Do: ask for the numbers.\n\n    \
+                     ```text\n    \
+                     - [ ] **M8.1 — inside a fence, not a task**\n    \
+                     ```\n\n  \
+                     - Accept: the prompt reads `1, 2`.\n",
+                    false
+                )
+            ),
+            result(
+                3,
+                &called(
+                    "M2.1 is blocked by M1.3, M9.9 (no such task); it starts on line 26 of \
+                     docs/roadmap.md.\n\n\
+                     - [ ] **M2.1 — docs: the guide**\n  \
+                     - Depends: M1.3,\n    \
+                     M9.9\n",
+                    false
+                )
+            ),
+            result(
+                4,
+                &called(
+                    "M1.1 — repo: the workspace — ticked\n\
+                     M1.2 — cli: the prompt — unblocked\n\
+                     M1.3 — cli: the list — blocked by M1.2\n\
+                     M2.1 — docs: the guide — blocked by M1.3, M9.9 (no such task)\n",
+                    false
+                )
+            ),
+            result(
+                5,
+                &called(
+                    "docs/roadmap.md has no milestone \"M3\" with tasks; its milestones are M1, \
+                     M2",
+                    true
+                )
+            ),
+            result(
+                6,
+                &called(
+                    "ADR-0002 is docs/adr/0002-number-the-records.md.\n\n\
+                     # ADR-0002: Number the records\n\n\
+                     - Status: Proposed\n\
+                     - Date: 2026-12-10\n\n\
+                     Each record keeps its number for life.\n",
+                    false
+                )
+            ),
+            result(
+                7,
+                &called(
+                    "docs/roadmap.md has no task \"M8.1\"; list_tasks gives each task's ID",
+                    true
+                )
+            ),
+            result(
+                8,
+                &called(
+                    "next_task has no argument \"all\"; it takes no arguments",
+                    true
+                )
+            ),
+        ]
+    );
+}
+
+#[test]
+fn roadmap_answers_a_2026_07_28_conversation_on_the_project_in_the_current_folder() {
+    let input = messages(&[
+        &request(1, "server/discover", META),
+        &request(2, "tools/list", META),
+        &call_stateless(3, "next_task", "{}"),
+        &call_stateless(4, "list_tasks", r#"{"state":"unblocked"}"#),
+        &call_stateless(5, "get_decision", r#"{"id":"ADR-0002"}"#),
+        &call_stateless(6, "get_decision", r#"{"id":"ADR-0004"}"#),
+        &call_stateless(7, "get_decision", r#"{"id":"ADR-8"}"#),
+    ]);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agenticforge"));
+    command
+        .args(["mcp", "roadmap"])
+        .current_dir(fixture_project("roadmap-decisions"));
+    let answered =
+        |id, text: &str, is_error| result(id, &called_stateless_by(ROADMAP_META, text, is_error));
+    assert_eq!(
+        converse_with(&mut command, &input),
+        [
+            result(
+                1,
+                &format!(
+                    r#"{{"resultType":"complete","supportedVersions":["2026-07-28","2025-11-25"],"capabilities":{{"tools":{{}}}},"ttlMs":3600000,"cacheScope":"public",{ROADMAP_META}}}"#
+                )
+            ),
+            result(
+                2,
+                &format!(
+                    r#"{{"resultType":"complete","tools":{ROADMAP_TOOLS},"ttlMs":3600000,"cacheScope":"public",{ROADMAP_META}}}"#
+                )
+            ),
+            answered(3, "Every task of docs/roadmap.md is ticked.\n", false),
+            answered(4, "No task is unblocked.\n", false),
+            answered(
+                5,
+                "ADR-0002 starts on line 13 of docs/decisions.md.\n\n\
+                 ## ADR-0002 — Number the records\n\n\
+                 - Status: Proposed\n\n\
+                 ### Why\n\n\
+                 A record keeps its number for life.\n",
+                false
+            ),
+            answered(
+                6,
+                "docs/decisions.md has no record ADR-0004: no heading starts with it",
+                true
+            ),
+            answered(
+                7,
+                "\"ADR-8\" isn't a decision record's ID: \"ADR-\" and its number, 4 to 9 digits, \
+                 such as \"ADR-0008\"",
+                true
+            ),
+        ]
+    );
+}
+
+/// The first task of `roadmap` that isn't ticked and whose `Depends` tasks are all ticked, found
+/// without the server's reader: the number of its line, counted from 1, and its text. It reads a
+/// roadmap whose `Depends` lines each fit on one line and that has no task lines in code fences,
+/// as this repository's.
+fn first_unblocked(roadmap: &str) -> (usize, String) {
+    let lines: Vec<&str> = roadmap.lines().collect();
+    // Each task: its ID, whether it is ticked, the index of its line, and its text.
+    let mut tasks = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        let (ticked, rest) = if let Some(rest) = line.strip_prefix("- [x] **") {
+            (true, rest)
+        } else if let Some(rest) = line.strip_prefix("- [ ] **") {
+            (false, rest)
+        } else {
+            continue;
+        };
+        let id = rest.split(" — ").next().unwrap();
+        let mut end = index + 1;
+        while lines
+            .get(end)
+            .is_some_and(|line| line.is_empty() || line.starts_with(' '))
+        {
+            end += 1;
+        }
+        while lines[end - 1].is_empty() {
+            end -= 1;
+        }
+        tasks.push((id, ticked, index, lines[index..end].join("\n")));
+    }
+    let ticked = |id: &str| tasks.iter().any(|task| task.0 == id && task.1);
+    let (_, _, index, text) = tasks
+        .iter()
+        .find(|(_, is_ticked, _, text)| {
+            let depends = text
+                .lines()
+                .find_map(|line| line.trim_start().strip_prefix("- Depends:"))
+                .unwrap();
+            !is_ticked
+                && depends
+                    .split(',')
+                    .map(|item| item.split_whitespace().next().unwrap())
+                    .all(|id| id == "none" || ticked(id))
+        })
+        .unwrap();
+    (index + 1, text.clone())
+}
+
+#[test]
+fn roadmap_gives_the_first_unblocked_task_of_this_repository() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let (line, text) = first_unblocked(&fs::read_to_string(root.join("docs/roadmap.md")).unwrap());
+    let id = text
+        .split(" — ")
+        .next()
+        .unwrap()
+        .trim_start_matches("- [ ] **");
+    assert_eq!(
+        converse_with(
+            &mut roadmap_at(root),
+            &messages(&[&call_stateless(1, "next_task", "{}")])
+        ),
+        [result(
+            1,
+            &called_stateless_by(
+                ROADMAP_META,
+                &format!(
+                    "{id} is unblocked; it starts on line {line} of docs/roadmap.md.\n\n{text}\n"
+                ),
+                false
+            )
+        )]
+    );
+}
+
+#[test]
+fn roadmap_gives_a_decision_record_of_this_repository() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let record =
+        fs::read_to_string(root.join("docs/adr/0008-mcp-over-stdio-in-the-binary.md")).unwrap();
+    assert_eq!(
+        converse_with(
+            &mut roadmap_at(root),
+            &messages(&[&call_stateless(1, "get_decision", r#"{"id":"ADR-0008"}"#)])
+        ),
+        [result(
+            1,
+            &called_stateless_by(
+                ROADMAP_META,
+                &format!(
+                    "ADR-0008 is docs/adr/0008-mcp-over-stdio-in-the-binary.md.\n\n{}\n",
+                    record.trim_end()
+                ),
+                false
+            )
+        )]
     );
 }

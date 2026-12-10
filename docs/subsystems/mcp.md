@@ -5,7 +5,7 @@ JSON-RPC 2.0 messages on standard input and output, one per line, answered one a
 ([ADR-0008](../adr/0008-mcp-over-stdio-in-the-binary.md), MCP over stdio in the binary). JSON-RPC
 is a small protocol in which each request names a method and gets one response with the same
 `id`. A client starts a server with `agenticforge mcp <name>`. Task M4.2 built the runtime, in
-`src/mcp/`. Task M4.4 built the first server, `doctrina`, and task M4.5 builds `roadmap`.
+`src/mcp/`. Task M4.4 built the first server, `doctrina`, and task M4.5 built `roadmap`.
 
 ## Why a small synchronous runtime over stdio
 
@@ -117,7 +117,11 @@ pub struct Tool {
     pub name: &'static str,         // 1 to 128 of [A-Za-z0-9_.-], unique within the server
     pub description: &'static str,
     pub input_schema: &'static str, // a JSON Schema object, as JSON text
-    pub call: fn(&Args) -> Result<String, ToolError>,
+    pub call: fn(&Context, &Args) -> Result<String, ToolError>,
+}
+
+pub struct Context {
+    root: PathBuf, // the folder `--root <dir>` names, or the current folder; `root()` gives it
 }
 ```
 
@@ -128,9 +132,9 @@ pub struct Tool {
   looks up by name: the server of each module in `catalog::MODULES` that has tools, and of each
   MCP server module, even one without tools ([`modules.md`](modules.md)). Task M4.3 replaced
   M4.2's empty `mcp::SERVERS` with it, so the list comes from the modules and can't be edited by
-  hand. Today it gives one server, `doctrina` (M4.4).
-- A tool gets its arguments as `Args`, the members of the `arguments` object, and returns its
-  text, which goes out as one `{"type": "text"}` block with `isError: false`.
+  hand. Today it gives two servers, `doctrina` (M4.4) and `roadmap` (M4.5).
+- A tool gets the `Context` that `serve` was given, and its arguments as `Args`, the members of
+  the `arguments` object, and returns its text, which goes out as one `{"type": "text"}` block with `isError: false`.
 - A `ToolError` goes out as a result with `isError: true` and its message as the text, so the
   agent sees it. A protocol error is a JSON-RPC error: a `name` that isn't a string or
   `arguments` that isn't an object get -32602, and an unknown tool gets -32602,
@@ -142,8 +146,10 @@ M4.2 changed the plan's sketch in three places:
 
 - It has no `read_only` field: every tool is read-only, so a field could only be wrong. A tool
   that writes needs a new decision first.
-- It has no `Context` yet. M4.5's `roadmap` server needs the root it reads under, from
-  `--root`, and adds it then.
+- It had no `Context`. M4.5 added it, because the `roadmap` server needs the root it reads
+  under. `agenticforge mcp <name> --root <dir>` gives `serve` a `Context` with that folder, or
+  with the current folder when `--root` is missing. The context holds only the root, because no
+  tool needs more, and the runtime never reads the folder itself.
 - A result is text, without `structuredContent`, which no planned tool needs.
 
 ## The `doctrina` server
@@ -184,21 +190,59 @@ The code settled what the design left open:
 
 ## The `roadmap` server
 
-Planned in M4.5. Read-only tools over a project that follows Doctrina's `roadmap-and-docs.md`
-rule: a roadmap of tasks such as `- [ ] **M1.2 — area: title**` with `Depends:` lines, and
-decision records cited as `ADR-NNNN`:
+Built in M4.5, in `catalog/mcp-servers/roadmap/`, entry number 40. Read-only tools over a project
+that keeps its roadmap and decision records as Doctrina's `roadmap-and-docs.md` rule describes,
+so an agent can find the next task, or read one task or record, without reading the whole
+roadmap:
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `next_task` | none | the first unticked task whose `Depends` are all ticked, with its text |
-| `get_task` | `id` | the task's text and whether it is ticked |
-| `list_tasks` | optional `milestone`, optional `state` | each task's ID, title, and state |
-| `get_decision` | `id` | the decision record's text |
+| `next_task` | none | the first unticked task whose `Depends` tasks are all ticked: its state, its line, and its text; or, when there is none, the first unticked task and what it waits on |
+| `get_task` | `id` | the task's state, which is ticked, unblocked, or blocked and by which tasks, its line, and its text |
+| `list_tasks` | optional `milestone`, optional `state` | each task's ID, title, and state, one to a line, as `<ID> — <title> — <state>` |
+| `get_decision` | `id`, such as `ADR-0008` | the decision record's text, after a line that names its file or the line its section starts on |
 
-The server reads `docs/roadmap.md` and the records in `docs/adr/`, under the root that `--root`
-names, or the current folder. It reads only files under that root, refuses symbolic links, and
-reads at most 4 MiB from any file. Other layouts, read from the project's own copy of
-`roadmap-and-docs.md`, are to decide in M4.5.
+It reads two fixed layouts and no other, the maintainer's choice on 2026-12-10, recorded on M4.5:
+
+- **The roadmap** is `docs/roadmap.md`. A task is a line that starts, at its first column, with
+  `- [ ] **` or `- [x] **`, then its ID, ` — `, its title, and `**`. Its text is that line and
+  every blank or indented line after it, without the blank lines at its end. Its `Depends` line
+  is the first line of its text that starts, after its indentation, with `- Depends:`, with the
+  deeper-indented lines after it, and names tasks by the first word of each item between commas;
+  `none` names none. Its milestone is the ID at the start of the `##` heading above it, such as
+  `M1` for `## M1 — A clean workspace`. Nothing inside a code fence counts, read as
+  `formats::markdown` reads fences.
+- **The decision records** are the files of `docs/adr/`, one record each, whose name is the
+  record's number, `-`, a title, and `.md` in any case. When `docs/adr/` is missing, they are the
+  sections of `docs/decisions.md` whose heading, of any level, starts with the record's ID, such
+  as `## ADR-0008 — MCP over stdio`, the example that Doctrina's rule gives; a section runs to the
+  next heading of its level or higher. An ID is `ADR-` and 4 to 9 digits.
+
+Reading the project's own copy of `roadmap-and-docs.md` to find other layouts was left out: the
+copy says where the documents are in prose, which a tool can't read reliably. The two layouts
+cover the examples that the rule's **Project details** give, `docs/` and `docs/decisions.md`,
+and the folder of one file per record that this repository uses.
+
+The code settled what the design left open:
+
+- **The server reads the project through `install::Project`**, the only reader confined to the
+  project root ([`install.md`](install.md)), the maintainer's choice on 2026-12-10. So it refuses
+  a symbolic link, which it never follows, and a path whose case differs from the name on disk,
+  and reads at most 1 MiB of a file, `install`'s limit, instead of the 4 MiB the plan named. This
+  repository's `docs/roadmap.md` was 117,348 bytes on 2026-12-10. `Project::list`, added for it,
+  lists the names in `docs/adr/` without following a link.
+- **Each call reads the files again**, so an agent that ticks a task sees the change at its next
+  call, and the server keeps nothing between requests.
+- **The state of a task** is `ticked`, `unblocked`, or `blocked by` each `Depends` task that isn't
+  ticked, in its order, with `(no such task)` after an ID the roadmap doesn't have, so a typo in a
+  `Depends` line shows instead of blocking the task in silence.
+- **A roadmap the server can't read whole is refused**, not read in part: a code fence that never
+  closes, which would hide every task after it, two tasks with one ID, a roadmap with no tasks,
+  and, in `docs/decisions.md`, two sections for one record or a fence that never closes. Each
+  error names the lines.
+- **Each tool checks its own arguments**, as `doctrina`'s do: it refuses an argument it doesn't
+  know, a value of the wrong type, and an `id` or `milestone` that is empty or longer than 100
+  characters (`MAX_ID_CHARS`), so an error that quotes one stays short.
 
 ## Invariants
 
@@ -213,11 +257,11 @@ reads at most 4 MiB from any file. Other layouts, read from the project's own co
 | Invariant | Test |
 | --- | --- |
 | 1 to 4 | conversation tests in `tests/mcp.rs` (M4.2), which script each protocol version, and both on one connection, through `mcp::serve` with a fixture server, and compare each response byte for byte; `converse` checks that every line is one JSON-RPC message |
-| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; and `doctrina_answers_a_2025_11_25_conversation_through_the_binary` and `doctrina_answers_a_2026_07_28_conversation_through_the_binary` in `tests/mcp.rs` (M4.4), which run `agenticforge mcp doctrina` and compare each response byte for byte, one request ending in `\r\n` |
+| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; `doctrina_answers_a_2025_11_25_conversation_through_the_binary` and `doctrina_answers_a_2026_07_28_conversation_through_the_binary` in `tests/mcp.rs` (M4.4), which run `agenticforge mcp doctrina` and compare each response byte for byte, one request ending in `\r\n`; and the `roadmap_` tests there (M4.5), which run `agenticforge mcp roadmap` in each version, on the fixture projects `tests/fixtures/projects/roadmap/`, through `--root`, and `roadmap-decisions/`, as the current folder, and on this repository |
 | 3 | hostile-input tests in `tests/mcp.rs` (M4.2): a 2 MiB line, a line of exactly 1 MiB and one a byte longer, truncated JSON, text that isn't JSON or UTF-8, a batch, a repeated key, ids that are null or fractional, a wrong `jsonrpc`, `params`, `_meta`, `name`, or `arguments`, and unknown methods and tools, each followed by a request that is answered; and unit tests of the line reader in `src/mcp/line.rs` for every size of the reader's chunks |
 | 4 | `the_server_returns_when_input_ends_mid_message` in `tests/mcp.rs`, and `mcp_serves_the_named_server_until_standard_input_ends` in `src/cli/mod.rs` (M4.2) |
-| 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read: `doctrina`'s unit tests give it a fixture catalog and check every result against it (M4.4); `roadmap`'s, M4.5 |
-| each tool | unit tests for every argument and every error, in `catalog/mcp-servers/doctrina/mod.rs` on a fixture catalog and on the real one (M4.4), and on fixture roadmaps for `roadmap` (M4.5) |
+| 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read: `doctrina`'s unit tests give it a fixture catalog and check every result against it (M4.4); `roadmap`'s give it temporary projects and check every result against their files, including a symbolic link it refuses, a file over 1 MiB, and a folder it can't list (M4.5) |
+| each tool | unit tests for every argument and every error, in `catalog/mcp-servers/doctrina/mod.rs` on a fixture catalog and on the real one (M4.4), and in `catalog/mcp-servers/roadmap/` on fixture roadmaps and decision records (M4.5); `roadmap_gives_the_first_unblocked_task_of_this_repository` in `tests/mcp.rs` checks `next_task` on this repository against a separate scan of `docs/roadmap.md` |
 
 M4.2 drove the runtime through the library because the binary had no server to run until M4.4.
 A server only for tests would ship in the binary, or need code that behaves differently under

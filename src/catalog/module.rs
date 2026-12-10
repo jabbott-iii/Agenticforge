@@ -178,11 +178,11 @@ mod mcp_server_template;
 mod tests {
     use super::super::{ENTRIES, File, MODULES, servers};
     use super::*;
-    use crate::mcp::{Args, ToolError};
+    use crate::mcp::{Args, Context, ToolError};
 
     /// The fixture's one tool, which always fails with its own message, so a test can tell that
     /// a server calls the module's tool and not another.
-    fn lookup(_: &Args) -> Result<String, ToolError> {
+    fn lookup(_: &Context, _: &Args) -> Result<String, ToolError> {
         Err(ToolError::new("the fixture's lookup"))
     }
 
@@ -230,7 +230,7 @@ mod tests {
     fn a_module_s_server_calls_the_module_s_own_tools() {
         let server = module(ModuleKind::McpServer, TOOLS).server().unwrap();
         assert_eq!(
-            (server.tools[0].call)(&Args::default()),
+            (server.tools[0].call)(&Context::new("."), &Args::default()),
             Err(ToolError::new("the fixture's lookup"))
         );
     }

@@ -161,11 +161,18 @@ fn try_run<I: BufRead, O: Write, E: Write>(
         Request::Version => version().into(),
         Request::List(kind) => list(catalog::ENTRIES, kind).into(),
         Request::Show(number) => main_text(catalog::find(number).map_err(Error::Catalog)?)?.into(),
-        Request::Mcp(name) => {
+        Request::Mcp(args::Mcp { name, root }) => {
             let Some(server) = servers.iter().find(|server| name == server.name) else {
                 return Err(Error::Usage(UsageError::UnknownServer(name)));
             };
-            return mcp::serve(server, context.input, output.stdout()).map_err(Error::from);
+            let root = root.unwrap_or_else(|| context.project.root().to_path_buf());
+            return mcp::serve(
+                server,
+                &mcp::Context::new(root),
+                context.input,
+                output.stdout(),
+            )
+            .map_err(Error::from);
         }
     };
     output.result(&text).map_err(Error::Output)
@@ -664,7 +671,7 @@ Commands:
   agenticforge add <numbers> [--client <name>]... [--yes] [--force]  Copy the entries with <numbers> into the project in this folder
   agenticforge update [<numbers>] [--yes] [--force]                  Update the installed entries, or those with <numbers>, keeping their Project details
   agenticforge remove <numbers> [--yes] [--force]                    Remove the installed entries with <numbers> from the project in this folder
-  agenticforge mcp <name>                                            Run the MCP server <name> on standard input and output
+  agenticforge mcp <name> [--root <dir>]                             Run the MCP server <name> on standard input and output
 
 Flags:
   --help     Print this help and exit
@@ -1359,8 +1366,8 @@ MCP servers:
         );
     }
 
-    /// The tool of the fixture server, which returns its `text` argument.
-    fn echo(args: &mcp::Args) -> Result<String, mcp::ToolError> {
+    /// A tool of the fixture server, which returns its `text` argument.
+    fn echo(_: &mcp::Context, args: &mcp::Args) -> Result<String, mcp::ToolError> {
         args.get("text")
             .and_then(|text| text.as_str())
             .map(str::to_owned)
@@ -1373,12 +1380,20 @@ MCP servers:
         mcp::Server {
             name: "fixture",
             version: "1.2.3",
-            tools: &[mcp::Tool {
-                name: "echo",
-                description: "Returns its text",
-                input_schema: r#"{"type": "object"}"#,
-                call: echo,
-            }],
+            tools: &[
+                mcp::Tool {
+                    name: "echo",
+                    description: "Returns its text",
+                    input_schema: r#"{"type": "object"}"#,
+                    call: echo,
+                },
+                mcp::Tool {
+                    name: "root",
+                    description: "Gives the project root it was served with",
+                    input_schema: r#"{"type": "object"}"#,
+                    call: |context, _| Ok(context.root().display().to_string()),
+                },
+            ],
         },
         mcp::Server {
             name: "broken",
@@ -1430,6 +1445,56 @@ MCP servers:
                 )
                 .to_owned(),
                 String::new()
+            )
+        );
+    }
+
+    /// A 2026-07-28 call to the fixture's tool `root`.
+    const CALL_ROOT: &str = concat!(
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"root","#,
+        r#""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","#,
+        r#""io.modelcontextprotocol/clientCapabilities":{}}}}"#,
+        "\n",
+    );
+
+    /// The answer to `CALL_ROOT` from a server that serves the project at `root`.
+    fn root_called(root: &str) -> String {
+        format!(
+            concat!(
+                r#"{{"jsonrpc":"2.0","id":1,"result":{{"resultType":"complete","#,
+                r#""content":[{{"type":"text","text":"{}"}}],"isError":false,"#,
+                r#""_meta":{{"io.modelcontextprotocol/serverInfo":"#,
+                r#"{{"name":"fixture","version":"1.2.3"}}}}}}}}"#,
+                "\n",
+            ),
+            root
+        )
+    }
+
+    #[test]
+    fn mcp_serves_the_project_in_the_current_folder_without_root() {
+        assert_eq!(
+            run_mcp(&["mcp", "fixture"], CALL_ROOT),
+            (Exit::Success, root_called("no-project"), String::new())
+        );
+    }
+
+    #[test]
+    fn mcp_serves_the_project_that_root_names() {
+        assert_eq!(
+            run_mcp(&["mcp", "fixture", "--root", "elsewhere"], CALL_ROOT),
+            (Exit::Success, root_called("elsewhere"), String::new())
+        );
+    }
+
+    #[test]
+    fn mcp_with_root_and_no_folder_exits_with_2() {
+        assert_eq!(
+            run_mcp(&["mcp", "fixture", "--root"], CALL_ROOT),
+            (
+                Exit::Usage,
+                String::new(),
+                format!("error: \"--root\" needs a folder\n{USAGE_ADVICE}")
             )
         );
     }

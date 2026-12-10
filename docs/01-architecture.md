@@ -36,7 +36,7 @@ package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 | `src/formats/` | JSON and TOML readers and writers, and the sections of a Markdown rule | no module; it wraps the `cargobay-codec` crate ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | M1.9, M4.1 |
 | `src/catalog/` | Entry types, numbers, the generated index of embedded content, and the description each module exports | `formats`, `mcp` | M2.2, M4.3 |
 | `src/mcp/` | The MCP runtime: JSON-RPC over stdio, protocol versions, and the tool registry | `formats` | M4.2 |
-| `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated `src/modules.rs` | `catalog`, `mcp`, `formats` | M4.3 |
+| `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated `src/modules.rs` | `catalog`, `mcp`, `formats`, and `install`, only to read the project a server serves (the maintainer's choice on 2026-12-10) | M4.3, M4.5 |
 | `src/install/` | Root-confined reads and writes, plans, managed blocks, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1 |
 | `src/clients/` | Where each kind of entry goes for each client, as a plan of writes | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
 | `src/cli/` | Arguments, prompts, commands, output, and exit codes | everything above | M2.3, M2.7 |
@@ -89,7 +89,10 @@ then follows steps 4 to 6.
 
 `agenticforge mcp <name>` finds the server among `catalog::servers()`, the servers of the modules
 compiled in (M4.3), and runs the MCP loop on standard input and output until standard input
-closes (M4.2). The list holds one server today, `doctrina` (M4.4).
+closes (M4.2). The loop gives each tool an `mcp::Context` with the project root: the folder that
+`--root` names, or the current folder (M4.5). The list holds two servers today, `doctrina`
+(M4.4), which reads only the catalog in the binary, and `roadmap` (M4.5), which reads the
+project's roadmap and decision records through `install::Project`.
 
 ## Threading model
 
@@ -99,7 +102,8 @@ an MCP server answers one message at a time, so threads would add risk and no sp
 
 ## Configuration
 
-None in v0.1.0. The project root is the current folder. The command line is the only input:
+None in v0.1.0. The project root is the current folder, or, for `agenticforge mcp`, the folder
+that `--root` names. The command line is the only input:
 `docs/cli.md` (task M2.3) lists every flag. Agenticforge reads no configuration file and no
 environment variable. The record of installed entries is data, not configuration.
 
@@ -110,6 +114,7 @@ environment variable. The record of installed entries is data, not configuration
 | A symbolic link in the project redirects a write outside it | `install`, [ADR-0010](adr/0010-writes-confined-to-the-project-root.md) |
 | A huge or deeply nested client configuration file exhausts memory or the stack | `formats`, with limits on size and depth (M4.1) |
 | A huge or malformed MCP message on standard input | `mcp`, with a limit on message size (M4.2) |
+| A roadmap or decision record that is a symbolic link, huge, or not UTF-8, read by the `roadmap` MCP server | `install::Project`, which the server reads through: it never follows a link and reads at most 1 MiB of a file (M4.5) |
 | A Doctrina checkout with symbolic links, huge files, or text that isn't UTF-8 | `cargo xtask sync-doctrina` refuses it (M2.1) |
 | Agenticforge overwrites a user's own file | `install` refuses to replace a file it didn't write, unless the user agrees (M2.5) |
 | A third-party package, action, or image enters the build | `cargo xtask deps` fails (M1.5) |

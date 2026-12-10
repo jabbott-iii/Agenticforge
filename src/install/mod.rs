@@ -64,6 +64,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub(crate) use check::MAX_SHARED_FILE;
 pub use hash::fnv1a;
 pub use merge::{Dropped, MergeError, Merged, RuleText, general_hash, merge_rule};
 pub use path::{PathError, PathProblem, RelPath};
@@ -155,6 +156,25 @@ impl Project {
     pub fn read(&self, path: &RelPath) -> Result<Option<String>, Error> {
         check::read(&self.root, path)
     }
+
+    /// The paths of the entries in the folder at `folder` whose names `keep` accepts, sorted, or
+    /// `None` when nothing is there. Each part of `folder` is checked first, as
+    /// [`Project::read`] checks the folders of a file, and the last part must be a folder too.
+    /// An entry may be anything, a symbolic link included, which [`Project::read`] then refuses.
+    /// A name that a [`RelPath`] can't hold, such as one with a space or one that isn't valid
+    /// Unicode, is left out without being given to `keep`. Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::CaseClash`], [`Error::SymbolicLink`], or [`Error::NotAFolder`] for a part
+    /// of `folder`, and [`Error::Io`] when a folder can't be listed or an entry looked at.
+    pub fn list(
+        &self,
+        folder: &RelPath,
+        keep: impl FnMut(&str) -> bool,
+    ) -> Result<Option<Vec<RelPath>>, Error> {
+        check::list(&self.root, folder, keep)
+    }
 }
 
 /// Why a plan was refused, or why applying it failed.
@@ -240,8 +260,8 @@ impl fmt::Display for Error {
             Self::Changed(path) => write!(f, "\"{path}\" changed since Agenticforge wrote it"),
             Self::TooLarge(path) => write!(
                 f,
-                "\"{path}\" is larger than {} bytes, the most Agenticforge reads of a file it edits",
-                check::MAX_SHARED_FILE
+                "\"{path}\" is larger than {MAX_SHARED_FILE} bytes, the most Agenticforge reads of a \
+                 file it edits"
             ),
             Self::NotUtf8(path) => write!(
                 f,
@@ -928,7 +948,7 @@ mod tests {
 
     #[test]
     fn install_edits_a_shared_file_at_the_size_limit_and_refuses_one_byte_more() {
-        let limit = usize::try_from(check::MAX_SHARED_FILE).unwrap();
+        let limit = usize::try_from(MAX_SHARED_FILE).unwrap();
         let plan = Plan {
             changes: vec![update_block("AGENTS.md", "rules\n")],
         };
@@ -1191,7 +1211,7 @@ mod tests {
 
     #[test]
     fn install_reads_a_file_at_the_size_limit_and_refuses_one_byte_more() {
-        let limit = usize::try_from(check::MAX_SHARED_FILE).unwrap();
+        let limit = usize::try_from(MAX_SHARED_FILE).unwrap();
         let project = TempProject::new();
         project.write("at-limit", &"a".repeat(limit));
         project.write("over-limit", &"a".repeat(limit + 1));
@@ -1266,6 +1286,146 @@ mod tests {
         let error = read("file/installed");
         assert!(
             matches!(&error, Error::NotAFolder(path) if path.as_str() == "file"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_lists_the_entries_a_folder_holds_that_keep_accepts_sorted() {
+        let project = TempProject::new();
+        project.write("docs/adr/0002-b.md", "");
+        project.write("docs/adr/0001-a.md", "");
+        project.write("docs/adr/README.md", "");
+        project.folder("docs/adr/0003-folder.md");
+        project.write("docs/adr/with space.md", "");
+        let mut offered = Vec::new();
+        let listed = Project::new(project.root())
+            .list(&path("docs/adr"), |name| {
+                offered.push(name.to_owned());
+                name.starts_with('0')
+            })
+            .unwrap();
+        assert_eq!(
+            listed,
+            Some(vec![
+                path("docs/adr/0001-a.md"),
+                path("docs/adr/0002-b.md"),
+                path("docs/adr/0003-folder.md"),
+            ])
+        );
+        offered.sort();
+        assert_eq!(
+            offered,
+            ["0001-a.md", "0002-b.md", "0003-folder.md", "README.md"],
+            "a name a path can't hold isn't offered"
+        );
+    }
+
+    #[test]
+    fn install_lists_nothing_where_no_folder_is_and_an_empty_folder_as_empty() {
+        let project = TempProject::new();
+        project.folder("docs/adr");
+        let list = |text| {
+            Project::new(project.root())
+                .list(&path(text), |_| true)
+                .unwrap()
+        };
+        assert_eq!(list("docs/adr"), Some(Vec::new()));
+        assert_eq!(list("docs/decisions"), None);
+        assert_eq!(list("missing/adr"), None, "a missing folder on the way");
+    }
+
+    #[test]
+    fn install_lists_a_symbolic_link_in_a_folder_without_following_it() {
+        let outside = TempProject::new();
+        outside.write("secret.md", "");
+        let project = TempProject::new();
+        project.folder("docs/adr");
+        project.link_file("docs/adr/0001-link.md", &outside.path("secret.md"));
+        let paths = Project::new(project.root())
+            .list(&path("docs/adr"), |_| true)
+            .unwrap();
+        assert_eq!(paths, Some(vec![path("docs/adr/0001-link.md")]));
+        let error = Project::new(project.root())
+            .read(&path("docs/adr/0001-link.md"))
+            .unwrap_err();
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "docs/adr/0001-link.md"),
+            "{error:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_reports_a_folder_it_can_not_inspect_on_the_way_to_a_listing() {
+        let project = TempProject::new();
+        project.folder("docs/adr");
+        // Reading the names in `docs` needs only its read permission, and looking at
+        // `docs/adr` needs its search permission, so the names are read and the look fails.
+        project.set_mode("docs", 0o444);
+        let error = Project::new(project.root())
+            .list(&path("docs/adr"), |_| true)
+            .unwrap_err();
+        project.set_mode("docs", 0o755);
+        assert!(
+            matches!(
+                &error,
+                Error::Io { action: Action::Inspect, path, source }
+                    if path == "docs/adr" && source.kind() == io::ErrorKind::PermissionDenied
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_to_list_through_a_symbolic_link_a_file_or_a_case_clash() {
+        let outside = TempProject::new();
+        outside.write("adr/0001-a.md", "");
+        let adr = path("docs/adr");
+        let list = |project: &TempProject| {
+            Project::new(project.root())
+                .list(&adr, |_| true)
+                .unwrap_err()
+        };
+
+        let project = TempProject::new();
+        project.folder("docs");
+        project.link_folder("docs/adr", &outside.path("adr"));
+        let error = list(&project);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if *path == adr),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.link_folder("docs", outside.root());
+        let error = list(&project);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == "docs"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.write("docs/adr", "");
+        let error = list(&project);
+        assert!(
+            matches!(&error, Error::NotAFolder(path) if *path == adr),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.write("docs", "");
+        let error = list(&project);
+        assert!(
+            matches!(&error, Error::NotAFolder(path) if path.as_str() == "docs"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.folder("Docs/adr");
+        let error = list(&project);
+        assert!(
+            matches!(&error, Error::CaseClash { existing, .. } if existing == "Docs"),
             "{error:?}"
         );
     }

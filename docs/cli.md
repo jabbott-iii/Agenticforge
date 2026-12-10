@@ -15,14 +15,15 @@ agenticforge show <number>
 agenticforge add <numbers> [--client <name>]... [--yes] [--force]
 agenticforge update [<numbers>] [--yes] [--force]
 agenticforge remove <numbers> [--yes] [--force]
-agenticforge mcp <name>
+agenticforge mcp <name> [--root <dir>]
 ```
 
 Every flag starts with `--`; there are no short forms such as `-h`. Agenticforge reads no
 configuration file and no environment variable. Besides the command line, it reads standard
-input, for what you type at the prompt and `agenticforge mcp`'s messages, and `add`, `update`, and
-`remove` read the project in the current folder, the only place Agenticforge writes. Every entry is
-compiled into the binary, so no command uses the network, and `list` and `show` read no files.
+input, for what you type at the prompt and `agenticforge mcp`'s messages. `add`, `update`, and
+`remove` read the project in the current folder, the only place Agenticforge writes, and the
+`roadmap` MCP server reads that project, or the one in the folder that `--root` names. Every entry
+is compiled into the binary, so no command uses the network, and `list` and `show` read no files.
 
 ## `agenticforge`
 
@@ -379,8 +380,12 @@ removed already, and the record isn't written, because it comes last.
 `agenticforge mcp <name>` runs the Model Context Protocol (MCP) server `<name>` on standard input
 and output. MCP is the protocol that AI coding agents use to call tools that another program
 provides. You don't run this command yourself: an agent's client, such as Claude Code or Codex,
-starts it as a child process from its MCP configuration. It takes exactly one argument, the
-server's name, and no flags.
+starts it as a child process from its MCP configuration. It takes one argument, the server's
+name, and one flag:
+
+| Flag | What it does |
+| --- | --- |
+| `--root` | Serves the project in the folder named after it, instead of the one in the current folder. A relative folder is read from the current folder. The flag can come before or after the name |
 
 - It reads one message per line from standard input, in JSON-RPC 2.0, the request-and-response
   format of JSON objects that MCP uses, and writes each response as one line of JSON on standard
@@ -391,9 +396,9 @@ server's name, and no flags.
   (1,048,576 bytes), with a JSON-RPC error, and goes on reading.
 - It exits with code 0 when standard input closes.
 
-This version has one server built in, `doctrina`. Its tools read only the copy of Doctrina in
-the binary, at the commit that `--version` names, so an agent can look up a rule or a skill that
-the project hasn't installed:
+This version has two servers built in, `doctrina` and `roadmap`. The tools of `doctrina` read
+only the copy of Doctrina in the binary, at the commit that `--version` names, so an agent can
+look up a rule or a skill that the project hasn't installed:
 
 | Tool | Arguments | What it gives |
 | --- | --- | --- |
@@ -401,9 +406,24 @@ the project hasn't installed:
 | `get_entry` | `number` or `name`, not both | the rule's or skill's text, as `show` prints it, followed by each other file of a skill that has more than one |
 | `search` | `query`, 1 to 1,000 characters | each rule and skill whose name or text contains the query within one line, ignoring case, then up to 5 of its matching lines, each with its file and line number |
 
+The tools of `roadmap` read the roadmap and the decision records of the project, kept as
+Doctrina's `roadmap-and-docs.md` rule describes, so an agent can find the next task without
+reading the whole roadmap. They read `docs/roadmap.md`, and the decision records in `docs/adr/`,
+one file each, or, when that folder is missing, the sections of `docs/decisions.md`. They read
+the files again at each call, never follow a symbolic link, read at most 1 MiB (1,048,576 bytes)
+of a file, and write nothing:
+
+| Tool | Arguments | What it gives |
+| --- | --- | --- |
+| `next_task` | none | the first task that isn't ticked and whose `Depends` tasks are all ticked, with its line number and its whole text, or, when there is none, the tasks that the first unticked one waits on |
+| `get_task` | `id`, such as `"M1.2"` | the task's state, which is ticked, unblocked, or blocked and by which tasks, its line number, and its whole text |
+| `list_tasks` | optional `milestone`, such as `"M2"`, and optional `state`: `"ticked"`, `"unblocked"`, or `"blocked"` | each task, or each one of that milestone or in that state, on a line of its own, as `<ID> — <title> — <state>` |
+| `get_decision` | `id`, such as `"ADR-0008"` | the record's whole text: the file in `docs/adr/` whose name starts with its number, or its section of `docs/decisions.md` |
+
 A tool that can't do what it was asked, for example because `get_entry` got a number that no rule
-or skill has, answers with an error result that says what to send instead, and the server goes
-on. Any other name is unknown, and the command exits with code 2.
+or skill has, or the project has no `docs/roadmap.md`, answers with an error result that says
+what went wrong, and the server goes on. Any other name is unknown, and the command exits with
+code 2.
 
 For example, `agenticforge mcp no-such-server` prints this to standard error and exits with code
 2, without reading standard input:
@@ -437,6 +457,6 @@ Run `agenticforge --help` to see how to use it.
 | --- | --- |
 | 0 | Success, including a prompt left empty, an `add` with nothing to add, an `update` with nothing to update, and a `remove` with nothing to remove |
 | 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add`, `update`, or `remove` couldn't read the project or write or remove a file |
-| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `add` with the number of an agent or an MCP server, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, or an unknown MCP server |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `add` with the number of an agent or an MCP server, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, `--root` without a folder, or an unknown MCP server |
 | 3 | `add`, `update`, or `remove` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, a file you changed, a value the update would drop, an `AGENTS.md` it can't edit, a rule whose **Project details** it can't read, or a record it can't read or that names an entry or a client this `agenticforge` doesn't have |
 | 4 | `add`, `update`, or `remove` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |

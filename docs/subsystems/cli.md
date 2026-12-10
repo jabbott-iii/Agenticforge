@@ -78,14 +78,24 @@ M4.2 added the first command after the root, `agenticforge mcp <name>`:
 
 - `--help` lists each command after the root under "Commands:", with its usage line and summary
   aligned after the longest usage line, between the usage and the flags.
-- `mcp` must be the first argument, spelled in lowercase. It takes exactly one more argument, the
+- `mcp` must be the first argument, spelled in lowercase. It takes one more argument, the
   server's name, which the parser keeps as it was typed for the command to look up in
   `catalog::servers()`, the servers of the modules compiled in (M4.3; until then
-  `mcp::SERVERS`). A missing name, a name that starts with `-`, and a third argument are usage
-  errors, and so is a name that isn't a server, reported before standard input is read.
+  `mcp::SERVERS`), and, from M4.5, the flag `--root`. A missing name, a name that starts with
+  `-`, and a second name are usage errors, and so is a name that isn't a server, reported before
+  standard input is read.
 - `run` takes standard input as well as the output, and only `mcp` reads it: it hands standard
-  input and standard output to `mcp::serve` ([`mcp.md`](mcp.md)). `--root` comes with the
-  `roadmap` server in M4.5.
+  input and standard output to `mcp::serve` ([`mcp.md`](mcp.md)).
+
+M4.5 added `--root <dir>` to `mcp`, for the `roadmap` server, which reads the project it serves:
+
+- The name and `--root` come in either order. The argument after `--root` is the folder, even one
+  that starts with `-`, so a folder named `--help` can be served. `--root` without a folder, with
+  an empty one, or given twice is a usage error.
+- `mcp` gives `mcp::serve` an `mcp::Context` with that folder, or, without `--root`, with the root
+  of `Context::project`, the current folder. The folder isn't checked here: a server that reads
+  the project reads it through `install::Project`, and `roadmap` reports a missing roadmap with
+  the root it looked in.
 
 M2.4 added `agenticforge list` and `agenticforge show <number>`, which read the catalog compiled
 into the binary ([`catalog.md`](catalog.md)):
@@ -329,5 +339,5 @@ same codes.
 | `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7); in `src/cli/add.rs`, `refuses_the_first_agent_or_mcp_server_among_the_entries`, and in `src/cli/mod.rs`, the error and the exit code of a module's number (M4.3) |
 | `update` | unit tests in `src/cli/args.rs` for the arguments of `update`, each with every error; in `src/cli/planned.rs` for the plan's actions, marks, and dropped values, the escaping of a value, the plan applied with and without consent, each question, the hashes the record keeps of a rule and a skill, and a new rule whose **Project details** can't be read, with exit code 1; in `src/cli/update.rs` on temporary projects: an older rule updated with its values kept, a rule edited outside its values, a rule recorded without its general hash, Windows line endings, a dropped value with and without consent, a rule whose **Project details** can't be read and one too large to read, a skill replaced, changed, and not text, a file that already holds the new text, the bridges an older entry lacks, a file Agenticforge didn't write, entries named and not installed, nothing to update, and an unknown number; end-to-end tests in `tests/cli.rs` whose names start with `update_`: the older `rust` rule as Doctrina first added it, with its 14 values filled in, updated with each value kept and the new text around them, a changed skill refused with exit code 3 and replaced with `--force`, exit code 4 without `--yes`, nothing to update after `add`, and the plan and the error in `docs/cli.md` checked against the binary (M3.2) |
 | `remove` | unit tests in `src/cli/args.rs` for the arguments of `remove`, each with every error; in `src/cli/planned.rs` for the `remove` action and its mark, a changed file removed with and without consent, and each question, alone and with the others; in `src/cli/remove.rs` on temporary projects: a skill removed, leaving what adding the rest alone writes and the skill's folders, every entry removed, a rule with its values filled in refused, removed with `--force`, and asked about with each answer, one changed copy of a skill, Windows line endings, a file that isn't text, a missing file, an entry the catalog doesn't have removed and one left refused, entries named and not installed, nothing to remove, an unknown number, no one to ask, a recorded file through a symbolic link, and a record that lists `AGENTS.md` as an entry's file; end-to-end tests in `tests/cli.rs` whose names start with `remove_`: a skill removed with the block and the record left as adding the rule alone leaves them, a rule with its values filled in refused with exit code 3 and removed with `--force`, exit code 4 without `--yes`, exit code 2 for an unknown number, and the plan and the error in `docs/cli.md` checked against the binary (M3.3) |
-| 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2) |
+| 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2); and, for `--root`, unit tests in `src/cli/args.rs` for each order, a folder that looks like a flag, a missing or empty folder, and a second `--root`, and in `src/cli/mod.rs` for the root a server is given with and without it (M4.5) |
 | 5 | the MCP conversation tests in `tests/mcp.rs`, through the library, and `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs`, through the built binary (M4.2) |

@@ -753,6 +753,23 @@ pub static ENTRIES: &[Entry] = &[
             },
         ],
     },
+    Entry {
+        number: 40,
+        kind: Kind::McpServer,
+        name: "roadmap",
+        summary: crate::modules::m40::MODULE.summary,
+        paths: &[],
+        files: &[
+            File {
+                path: "CHANGELOG.md",
+                text: include_str!("../../catalog/mcp-servers/roadmap/CHANGELOG.md"),
+            },
+            File {
+                path: "README.md",
+                text: include_str!("../../catalog/mcp-servers/roadmap/README.md"),
+            },
+        ],
+    },
 ];
 
 /// Every retired number, in order, with the entry it belonged to. A retired number is

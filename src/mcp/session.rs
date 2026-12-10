@@ -24,7 +24,7 @@
 use crate::formats::json::Value;
 
 use super::message::{self, Request, RpcError};
-use super::registry::{Args, Server, ServerError, Tool};
+use super::registry::{Args, Context, Server, ServerError, Tool};
 use super::{HANDSHAKE_VERSION, PROTOCOL_VERSIONS, STATELESS_VERSION};
 
 /// The `_meta` key that names a request's protocol version, from MCP 2026-07-28.
@@ -54,14 +54,16 @@ enum Handshake {
 /// The state of one connection.
 pub(super) struct Session<'a> {
     server: &'a Server,
+    /// What each tool gets besides its arguments.
+    context: &'a Context,
     /// Each tool as `tools/list` describes it, built once.
     tools: Vec<Value>,
     handshake: Handshake,
 }
 
 impl<'a> Session<'a> {
-    /// A session for `server`, which must pass [`Server::check`].
-    pub(super) fn new(server: &'a Server) -> Result<Self, ServerError> {
+    /// A session for `server`, which must pass [`Server::check`], whose tools get `context`.
+    pub(super) fn new(server: &'a Server, context: &'a Context) -> Result<Self, ServerError> {
         let schemas = server.input_schemas()?;
         let tools = server
             .tools
@@ -71,6 +73,7 @@ impl<'a> Session<'a> {
             .collect();
         Ok(Self {
             server,
+            context,
             tools,
             handshake: Handshake::Waiting,
         })
@@ -187,7 +190,7 @@ impl<'a> Session<'a> {
             Some(Value::Object(members)) => Args::from(members),
             Some(_) => return Err(RpcError::invalid_params("\"arguments\" must be an object")),
         };
-        let (text, is_error) = match (tool.call)(&args) {
+        let (text, is_error) = match (tool.call)(self.context, &args) {
             Ok(text) => (text, false),
             Err(error) => (error.to_string(), true),
         };

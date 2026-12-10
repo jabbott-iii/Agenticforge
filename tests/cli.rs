@@ -774,7 +774,7 @@ fn remove_examples_in_the_reference_are_what_the_binary_prints() {
 
 /// Each server built into the binary, one for each module that has one, answers
 /// `server/discover` on standard output, with nothing else there, and exits with 0 when standard
-/// input closes. `tests/mcp.rs` holds whole conversations with `doctrina`.
+/// input closes. `tests/mcp.rs` holds whole conversations with `doctrina` and `roadmap`.
 #[test]
 fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes() {
     let discover = concat!(

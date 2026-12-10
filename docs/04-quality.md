@@ -37,8 +37,12 @@ Every test tool is written here or comes with the toolchain
 - **Fixture projects:** `tests/fixtures/projects/<name>/`, which `TempProject::from_fixture` in
   `tests/common/mod.rs` copies into a fresh temporary folder, so the binary runs in its own copy
   and the fixture never changes. `claude-code/` holds a `CLAUDE.md`, Claude Code's marker, and
-  an `AGENTS.md` of the project's own (M2.7). A fixture holds only files and folders. A test
-  that needs a variation, such as a file of the user's in the way, writes it into its copy.
+  an `AGENTS.md` of the project's own (M2.7). `roadmap/` and `roadmap-decisions/` hold a
+  `docs/roadmap.md` and decision records in each layout that the `roadmap` MCP server reads, one
+  file each in `docs/adr/` or sections of `docs/decisions.md`; the conversation tests in
+  `tests/mcp.rs` run the server on them in place, since it never writes (M4.5). A fixture holds
+  only files and folders. A test that needs a variation, such as a file of the user's in the way,
+  writes it into its copy.
 - **Temporary projects:** `TempProject` in `src/temp_project.rs`, compiled only for the
   library's tests, creates a fresh folder under the system's temporary folder for each test and
   removes it afterward, without following the symbolic links in it (M2.5). The hostile-input tests

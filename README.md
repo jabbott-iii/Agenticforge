@@ -48,23 +48,25 @@ file you changed, including a rule whose values you filled in. Task M4.3 built t
 agent and MCP server modules that Agenticforge carries, each with a version of its own, and the
 command that starts a new one. Task M4.4 added the first module, the MCP server `doctrina`:
 `agenticforge mcp doctrina` lets a coding agent list, read, and search the rules and skills in
-the binary, even ones the project hasn't installed. `agenticforge add` can't install a module
-until tasks M4.6 and M4.7.
+the binary, even ones the project hasn't installed. Task M4.5 added the second, the MCP server
+`roadmap`: `agenticforge mcp roadmap` lets a coding agent read the project's roadmap tasks and
+decision records, such as the next task it can start, without reading the whole roadmap.
+`agenticforge add` can't install a module until tasks M4.6 and M4.7.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 
 ## What Agenticforge does
 
 Each item names the roadmap task that builds it. For rules and skills, the first three items and
-the last two are built, and so are `agenticforge update` in the fourth and the `doctrina` server
-in the fifth. The rest is planned: installing agents and MCP servers, the weekly pull request from
-Doctrina, and the other servers built into the binary.
+the last two are built, and so are `agenticforge update` in the fourth and the `doctrina` and
+`roadmap` servers in the fifth. The rest is planned: installing agents and MCP servers, the weekly
+pull request from Doctrina, and the `security-reviewer` agent's tool.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
   its text (M2.4). Agents and MCP servers are listed with their modules too: the module format
-  is built (M4.3), the first module, `doctrina`, is listed as number 39 (M4.4), and the next
-  come with tasks M4.5 and M4.8.
+  is built (M4.3), the first modules, `doctrina` and `roadmap`, are listed as numbers 39 and 40
+  (M4.4, M4.5), and the next comes with task M4.8.
 - **It copies what you type.** Run `agenticforge`, type numbers such as `1 4 7-9` at its prompt,
   or run `agenticforge add 1 4 7-9`. It shows every file it will write, asks, and then writes
   them (M2.7). `agenticforge remove 4` deletes the files it wrote for an entry, and asks first
@@ -81,9 +83,10 @@ Doctrina, and the other servers built into the binary.
   catalog (M3.4), each release carries them, and `agenticforge update` brings a rule's new text
   into your project while keeping the values you filled into its **Project details** section
   (M3.1, M3.2).
-- **It runs its own MCP servers.** `agenticforge mcp <name>` runs a server built into the binary,
-  such as `doctrina`, which lets an agent list, read, and search Doctrina's rules and skills
-  (M4.2, M4.4).
+- **It runs its own MCP servers.** `agenticforge mcp <name>` runs a server built into the binary:
+  `doctrina`, which lets an agent list, read, and search Doctrina's rules and skills, and
+  `roadmap`, which lets it read the project's roadmap tasks and decision records (M4.2, M4.4,
+  M4.5).
 - **It writes only inside your project.** It refuses any path that leads outside the folder you
   run it in, and any symbolic link on the way, and it never replaces a file it didn't write
   unless you agree

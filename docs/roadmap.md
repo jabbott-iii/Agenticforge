@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
 exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, and M4.1 to
-M4.4 are ticked:
+M4.5 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -37,7 +37,10 @@ a file the user changed, and agents and MCP servers have a module format, which
 `cargo xtask catalog` reads, numbers after the skills, compiles in through `src/modules.rs`, and,
 with `--check`, holds to a new version for each change, and `cargo xtask new` writes a module from
 its template, and the first module, the MCP server `doctrina`, number 39, lists, reads, and
-searches Doctrina's rules and skills for an agent through `agenticforge mcp doctrina`. (2026-12-09)
+searches Doctrina's rules and skills for an agent through `agenticforge mcp doctrina`, and the
+second, the MCP server `roadmap`, number 40, reads a project's roadmap tasks and decision records
+for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project.
+(2026-12-10)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1219,7 +1222,30 @@ with each client a project uses, and runs the servers from its own binary.
   - Accept: each tool answers every valid argument and reports every error.
   - Verify: `cargo test --workspace --locked doctrina` (expect pass)
 
-- [ ] **M4.5 — mcp: the `roadmap` server**
+- [x] **M4.5 — mcp: the `roadmap` server**
+  - Note: built on 2026-12-10 as `catalog/mcp-servers/roadmap/`, entry number 40, version 0.1.0,
+    with the tools `next_task`, `get_task`, `list_tasks`, and `get_decision`
+    (`docs/subsystems/mcp.md`, "The `roadmap` server"). The runtime gives each tool an
+    `mcp::Context` with the project root, which `agenticforge mcp <name> --root <dir>` names, or
+    the current folder; `install::Project::list` lists `docs/adr/` without following a link; and
+    `formats::markdown`'s fences are shared with the roadmap reader. `doctrina` went to 0.1.1,
+    since its `mod.rs` changed to take the context, with its answers unchanged. On this
+    repository, `next_task` gives M3.4, which
+    `roadmap_gives_the_first_unblocked_task_of_this_repository` in `tests/mcp.rs` checks against
+    a separate scan of this file.
+  - Note: `cargo xtask coverage` passed on 2026-12-10. The totals went from lines 99.33%, branches
+    88.87%, regions 98.72%, and functions 98.83%, as recorded for commit `4c7bf4c`, to 99.36%,
+    89.45%, 98.78%, and 98.95%. The one part of the module no test runs is the error for a record
+    file removed between the listing of `docs/adr/` and its read, which only a race reaches.
+    `cargo xtask bench` passed with a median of 1.731 ms, measured while another project's build
+    kept the load average near 90.
+  - Note: the maintainer's choices on 2026-12-10. The server reads two fixed layouts and no
+    other: the roadmap in `docs/roadmap.md`, and the decision records in `docs/adr/`, one file
+    each, or, when that folder is missing, in `docs/decisions.md`, one `## ADR-NNNN — <title>`
+    section each, the example that Doctrina's `roadmap-and-docs.md` gives. Modules may use
+    `install` to read the project, so `install` stays the only root-confined reader, and the
+    server reads at most 1 MiB of a file, the limit `install::Project::read` already has, instead
+    of the 4 MiB the spec planned.
   - Note (from M4.4): a module's unit tests are named `modules::m<number>::tests::…`, so a filter
     on the module's name, as in `Verify`, matches only the tests whose own names contain it. Run
     `cargo test --workspace --locked` too, or name the tests for the server. `doctrina`, in
@@ -1239,6 +1265,10 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked roadmap` (expect pass)
 
 - [ ] **M4.6 — clients: register MCP servers with each client**
+  - Note (from M4.5): `roadmap` reads the project in the folder that `--root <dir>` names, or the
+    folder the client starts it in. Give its entry `--root` with the client's own way to name
+    the project root, as `docs/subsystems/clients.md` says, and check that `next_task` answers
+    from the project, not from the client's own folder.
   - Note (from M4.4): `add_with_the_number_of_an_mcp_server_exits_with_2_and_writes_nothing` in
     `tests/cli.rs` checks that `add 19 39 --yes` refuses `doctrina`, as does the example under
     "Numbers" in `docs/cli.md`; once `add` installs MCP servers, change both.

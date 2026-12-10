@@ -38,3 +38,4 @@
 37 skill simplify-code
 38 skill sweep-code
 39 mcp-server doctrina
+40 mcp-server roadmap
