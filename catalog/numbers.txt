@@ -37,3 +37,4 @@
 36 skill set-up-github
 37 skill simplify-code
 38 skill sweep-code
+39 mcp-server doctrina

@@ -13,13 +13,19 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! MCP conversation tests: scripted messages for each protocol version, sent to a fixture server
-//! through `mcp::serve`, with exactly the responses expected back.
+//! MCP conversation tests: scripted messages for each protocol version, with exactly the responses
+//! expected back.
 //!
-//! The binary has no MCP server built in yet, so these drive the runtime through the library,
-//! with the input and output a client would see. Task M4.4 adds the first server, `doctrina`,
-//! and with it conversations through the built binary.
+//! Most send them to a fixture server through `mcp::serve`, with the input and output a client
+//! would see, so the runtime's every answer is checked on tools made for the test. The last ones
+//! start the built binary as `agenticforge mcp doctrina`, as a client does, and talk to the
+//! `doctrina` server in each protocol version.
 
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::process::{Command, Stdio};
+
+use agenticforge::catalog::{self, Kind};
 use agenticforge::formats::json::{self, Value};
 use agenticforge::mcp::{self, Args, Server, Tool, ToolError};
 
@@ -82,6 +88,11 @@ const INITIALIZED: &str = r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion"
 fn converse(input: &str) -> Vec<String> {
     let mut output = Vec::new();
     mcp::serve(&FIXTURE, input.as_bytes(), &mut output).unwrap();
+    lines_of(output)
+}
+
+/// Each line of `output`, checking that every line is a whole JSON-RPC message.
+fn lines_of(output: Vec<u8>) -> Vec<String> {
     let text = String::from_utf8(output).unwrap();
     assert!(text.is_empty() || text.ends_with('\n'), "{text:?}");
     let lines: Vec<String> = text.split_terminator('\n').map(str::to_owned).collect();
@@ -124,11 +135,17 @@ fn called(text: &str, is_error: bool) -> String {
     format!(r#"{{"content":[{{"type":"text","text":{text}}}],"isError":{is_error}}}"#)
 }
 
-/// The 2026-07-28 result of a call whose text is `text`.
+/// The 2026-07-28 result of a call to `FIXTURE` whose text is `text`.
 fn called_stateless(text: &str, is_error: bool) -> String {
+    called_stateless_by(SERVER_META, text, is_error)
+}
+
+/// The 2026-07-28 result of a call whose text is `text`, from the server whose `_meta` is
+/// `server_meta`.
+fn called_stateless_by(server_meta: &str, text: &str, is_error: bool) -> String {
     let text = json::to_string_compact(&Value::from(text));
     format!(
-        r#"{{"resultType":"complete","content":[{{"type":"text","text":{text}}}],"isError":{is_error},{SERVER_META}}}"#
+        r#"{{"resultType":"complete","content":[{{"type":"text","text":{text}}}],"isError":{is_error},{server_meta}}}"#
     )
 }
 
@@ -677,4 +694,177 @@ fn a_server_whose_definition_is_wrong_reads_nothing() {
     );
     assert_eq!(reader.len(), input.len());
     assert_eq!(output, Vec::<u8>::new());
+}
+
+/// How `doctrina` lists its tools: their names, descriptions, and input schemas are its public
+/// API (`docs/05-release.md`, "The public API").
+const DOCTRINA_TOOLS: &str = concat!(
+    r#"[{"name":"list_entries","description":"Lists the rules and skills of Doctrina that this "#,
+    r#"Agenticforge carries, one to a line: each one's number, kind, name, and summary. Give "#,
+    r#"\"kind\" to list only the rules or only the skills.","#,
+    r#""inputSchema":{"type":"object","properties":{"kind":{"type":"string","#,
+    r#""enum":["rule","skill"],"description":"List only the entries of this kind"}}},"#,
+    r#""annotations":{"readOnlyHint":true}},"#,
+    r#"{"name":"get_entry","description":"Gives the whole text of one of Doctrina's rules or "#,
+    r#"skills: a rule's Markdown file, or a skill's SKILL.md, front matter included. A skill "#,
+    r#"with more files gives each one after a line \"==> <path> <==\". Name the entry by its "#,
+    r#"\"number\" or its \"name\", as list_entries gives them, not both.","#,
+    r#""inputSchema":{"type":"object","properties":{"number":{"type":"integer","#,
+    r#""description":"The entry's number, such as 19"},"name":{"type":"string","#,
+    r#""description":"The entry's name, such as \"rust\""}}},"#,
+    r#""annotations":{"readOnlyHint":true}},"#,
+    r#"{"name":"search","description":"Finds the rules and skills of Doctrina whose name or "#,
+    r#"text contains \"query\", ignoring case. Gives each one as list_entries does, then up to "#,
+    r#"5 of its matching lines, each with its file and line number.","#,
+    r#""inputSchema":{"type":"object","properties":{"query":{"type":"string","#,
+    r#""description":"The text to find within one line, 1 to 1000 characters"}},"#,
+    r#""required":["query"]},"annotations":{"readOnlyHint":true}}]"#,
+);
+
+/// The `_meta` of a 2026-07-28 result from `doctrina`.
+const DOCTRINA_META: &str =
+    r#""_meta":{"io.modelcontextprotocol/serverInfo":{"name":"doctrina","version":"0.1.0"}}"#;
+
+/// Starts the built binary as `agenticforge mcp <server>`, as a client does, sends it `input`,
+/// closes its standard input, and returns each line it wrote. Checks that it exits with 0 and
+/// writes nothing to standard error, and that every line is a whole JSON-RPC message.
+fn converse_with_binary(server: &str, input: &str) -> Vec<String> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_agenticforge"))
+        .args(["mcp", server])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The input is far smaller than a pipe's buffer, so writing all of it before reading any
+    // output can't block. Dropping standard input after the write closes it, which ends the
+    // server.
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    lines_of(output.stdout)
+}
+
+#[test]
+fn doctrina_answers_a_2025_11_25_conversation_through_the_binary() {
+    let rust = catalog::find(19).unwrap().main_file().unwrap().text;
+    // The last request ends in `\r\n`, as on Windows; the answers end in `\n` alone.
+    let mut input = messages(&[
+        INITIALIZE,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        &request(1, "tools/list", ""),
+        &request(
+            2,
+            "tools/call",
+            r#""name":"get_entry","arguments":{"number":19}"#,
+        ),
+        &request(
+            3,
+            "tools/call",
+            r#""name":"get_entry","arguments":{"name":"no-such-rule"}"#,
+        ),
+        &request(
+            4,
+            "tools/call",
+            r#""name":"search","arguments":{"query":""}"#,
+        ),
+        &request(5, "tools/call", r#""name":"search""#),
+    ]);
+    input.push_str(&request(6, "ping", ""));
+    input.push_str("\r\n");
+    assert_eq!(
+        converse_with_binary("doctrina", &input),
+        [
+            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"doctrina","version":"0.1.0"}}}"#.to_owned(),
+            result(1, &format!(r#"{{"tools":{DOCTRINA_TOOLS}}}"#)),
+            result(2, &called(rust, false)),
+            result(
+                3,
+                &called(
+                    "no rule or skill is named \"no-such-rule\"; call list_entries to see each \
+                     name",
+                    true
+                )
+            ),
+            result(4, &called("\"query\" is empty; give the text to find", true)),
+            result(5, &called("give the text to find as \"query\"", true)),
+            result(6, "{}"),
+        ]
+    );
+}
+
+#[test]
+fn doctrina_answers_a_2026_07_28_conversation_through_the_binary() {
+    let mut skills = String::new();
+    for entry in catalog::ENTRIES
+        .iter()
+        .filter(|entry| entry.kind == Kind::Skill)
+    {
+        writeln!(
+            skills,
+            "{} skill {}: {}",
+            entry.number, entry.name, entry.summary
+        )
+        .unwrap();
+    }
+    let input = messages(&[
+        &request(1, "server/discover", META),
+        &request(2, "tools/list", META),
+        &request(
+            3,
+            "tools/call",
+            &format!(r#""name":"list_entries","arguments":{{"kind":"skill"}},{META}"#),
+        ),
+        &request(
+            4,
+            "tools/call",
+            &format!(r#""name":"get_entry","arguments":{{"number":39}},{META}"#),
+        ),
+        &request(
+            5,
+            "tools/call",
+            &format!(r#""name":"list_entries","arguments":{{"kind":"agent"}},{META}"#),
+        ),
+    ]);
+    assert_eq!(
+        converse_with_binary("doctrina", &input),
+        [
+            result(
+                1,
+                &format!(
+                    r#"{{"resultType":"complete","supportedVersions":["2026-07-28","2025-11-25"],"capabilities":{{"tools":{{}}}},"ttlMs":3600000,"cacheScope":"public",{DOCTRINA_META}}}"#
+                )
+            ),
+            result(
+                2,
+                &format!(
+                    r#"{{"resultType":"complete","tools":{DOCTRINA_TOOLS},"ttlMs":3600000,"cacheScope":"public",{DOCTRINA_META}}}"#
+                )
+            ),
+            result(3, &called_stateless_by(DOCTRINA_META, &skills, false)),
+            result(
+                4,
+                &called_stateless_by(
+                    DOCTRINA_META,
+                    "number 39 is the mcp-server doctrina, not a rule or a skill; call \
+                     list_entries to see each number",
+                    true
+                )
+            ),
+            result(
+                5,
+                &called_stateless_by(
+                    DOCTRINA_META,
+                    "\"kind\" must be \"rule\" or \"skill\"",
+                    true
+                )
+            ),
+        ]
+    );
 }

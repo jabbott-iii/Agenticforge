@@ -736,6 +736,23 @@ pub static ENTRIES: &[Entry] = &[
             text: include_str!("../../catalog/doctrina/skills/sweep-code/SKILL.md"),
         }],
     },
+    Entry {
+        number: 39,
+        kind: Kind::McpServer,
+        name: "doctrina",
+        summary: crate::modules::m39::MODULE.summary,
+        paths: &[],
+        files: &[
+            File {
+                path: "CHANGELOG.md",
+                text: include_str!("../../catalog/mcp-servers/doctrina/CHANGELOG.md"),
+            },
+            File {
+                path: "README.md",
+                text: include_str!("../../catalog/mcp-servers/doctrina/README.md"),
+            },
+        ],
+    },
 ];
 
 /// Every retired number, in order, with the entry it belonged to. A retired number is

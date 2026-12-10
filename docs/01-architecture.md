@@ -89,7 +89,7 @@ then follows steps 4 to 6.
 
 `agenticforge mcp <name>` finds the server among `catalog::servers()`, the servers of the modules
 compiled in (M4.3), and runs the MCP loop on standard input and output until standard input
-closes (M4.2). The first server joins the list in M4.4.
+closes (M4.2). The list holds one server today, `doctrina` (M4.4).
 
 ## Threading model
 

@@ -50,7 +50,8 @@ Each flag must be the only argument.
 
 `agenticforge list` prints every entry in the catalog to standard output: Doctrina's rules, then
 its skills, then the agents and the MCP servers that Agenticforge carries as modules, each with its
-number. This version carries no module yet; the first ones come with tasks M4.4, M4.5, and M4.8. A number never changes and is never given to another entry, so
+number. This version carries one module, the MCP server `doctrina`, number 39; tasks M4.5 and
+M4.8 add the next ones. A number never changes and is never given to another entry, so
 a number means the same entry in every release
 ([ADR-0005](adr/0005-stable-entry-numbers.md)).
 
@@ -130,7 +131,12 @@ read. The numbers typed at the prompt follow the same rules.
 
 This version of `add` installs only rules and skills. The number of an agent or an MCP server
 exits with code 2 before the project is read, and the error names the entry; tasks M4.6 and M4.7
-install them.
+install them. For example, `agenticforge add 39` prints this to standard error:
+
+```text
+error: entry 39 is the mcp-server doctrina, which this version of agenticforge can't install yet
+Leave its number out: this version installs only rules and skills.
+```
 
 ### The plan
 
@@ -385,8 +391,19 @@ server's name, and no flags.
   (1,048,576 bytes), with a JSON-RPC error, and goes on reading.
 - It exits with code 0 when standard input closes.
 
-No server is built in yet, so every name is unknown and the command exits with code 2. Task M4.4
-adds the first, `doctrina`, and this section will list each server with its tools.
+This version has one server built in, `doctrina`. Its tools read only the copy of Doctrina in
+the binary, at the commit that `--version` names, so an agent can look up a rule or a skill that
+the project hasn't installed:
+
+| Tool | Arguments | What it gives |
+| --- | --- | --- |
+| `list_entries` | optional `kind`, `"rule"` or `"skill"` | each rule and skill on a line of its own, as `<number> <kind> <name>: <summary>` |
+| `get_entry` | `number` or `name`, not both | the rule's or skill's text, as `show` prints it, followed by each other file of a skill that has more than one |
+| `search` | `query`, 1 to 1,000 characters | each rule and skill whose name or text contains the query within one line, ignoring case, then up to 5 of its matching lines, each with its file and line number |
+
+A tool that can't do what it was asked, for example because `get_entry` got a number that no rule
+or skill has, answers with an error result that says what to send instead, and the server goes
+on. Any other name is unknown, and the command exits with code 2.
 
 For example, `agenticforge mcp no-such-server` prints this to standard error and exits with code
 2, without reading standard input:

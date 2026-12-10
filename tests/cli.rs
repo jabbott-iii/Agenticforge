@@ -435,6 +435,22 @@ fn add_with_an_unknown_number_exits_with_2_and_writes_nothing() {
     assert_eq!(project.contents(), before);
 }
 
+#[test]
+fn add_with_the_number_of_an_mcp_server_exits_with_2_and_writes_nothing() {
+    // Until tasks M4.6 and M4.7 install modules, `add` refuses their numbers.
+    let project = TempProject::from_fixture("claude-code");
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["add", "19", "39", "--yes"]),
+        Exit::Usage,
+        "",
+        "error: entry 39 is the mcp-server doctrina, which this version of agenticforge can't \
+         install yet\n\
+         Leave its number out: this version installs only rules and skills.\n",
+    );
+    assert_eq!(project.contents(), before);
+}
+
 /// The Doctrina commit that `tests/fixtures/rules/rust.md` comes from, which
 /// `tests/fixtures/rules/SOURCE` records.
 const OLD_COMMIT: &str = "859b86d535a2a5c540e7884c4a5455ab8b2e3401";
@@ -758,7 +774,7 @@ fn remove_examples_in_the_reference_are_what_the_binary_prints() {
 
 /// Each server built into the binary, one for each module that has one, answers
 /// `server/discover` on standard output, with nothing else there, and exits with 0 when standard
-/// input closes. The binary has no server until task M4.4 adds `doctrina`.
+/// input closes. `tests/mcp.rs` holds whole conversations with `doctrina`.
 #[test]
 fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes() {
     let discover = concat!(
@@ -767,6 +783,8 @@ fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes(
         r#""io.modelcontextprotocol/clientCapabilities":{}}}}"#,
         "\n",
     );
+    // So the loop below runs at least once.
+    assert!(catalog::servers().any(|server| server.name == "doctrina"));
     for server in catalog::servers() {
         let mut child = Command::new(env!("CARGO_BIN_EXE_agenticforge"))
             .args(["mcp", server.name])

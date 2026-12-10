@@ -200,8 +200,8 @@ pub fn servers() -> impl Iterator<Item = Server> {
 }
 
 /// Returns the entry with `number` from `entries` and `retired`, each in the order of their
-/// numbers.
-fn find_in(
+/// numbers, as [`find`] does from the index. The `doctrina` server's tests pass fixture entries.
+pub(crate) fn find_in(
     entries: &'static [Entry],
     retired: &'static [Retired],
     number: u32,

@@ -23,8 +23,7 @@ Task M2.5 built the code that writes files in your project for later commands; i
 path that leads outside the project and any symbolic link on the way. Task M4.1 built the JSON
 and TOML readers and writers, around that crate, that later commands use to edit each client's
 configuration. Task M4.2 built the runtime for Model Context Protocol (MCP)
-servers, which `agenticforge mcp <name>` runs over standard input and output; no server is built
-in yet. Task M1.7 set up CI, which runs the checks on Linux, macOS, and Windows, and the
+servers, which `agenticforge mcp <name>` runs over standard input and output. Task M1.7 set up CI, which runs the checks on Linux, macOS, and Windows, and the
 repository requires them to pass before a pull request merges. Task M1.8 rewrote the contributor
 guide, the security policy, and the code of conduct for Agenticforge. Task M1.10 added a
 coverage check that fails when the tests run less of the code than its floors allow. Task M2.1
@@ -46,8 +45,10 @@ to the binary's Doctrina commit with those values kept, and asks before it repla
 changed. Task M3.3 added `agenticforge remove`, which deletes the files that `add` wrote for the
 entries you name, updates the section in `AGENTS.md` and the record, and asks before it deletes a
 file you changed, including a rule whose values you filled in. Task M4.3 built the format of the
-agent and MCP server modules that Agenticforge will carry, each with a version of its own, and the
-command that starts a new one; no module exists yet, and `agenticforge add` can't install one
+agent and MCP server modules that Agenticforge carries, each with a version of its own, and the
+command that starts a new one. Task M4.4 added the first module, the MCP server `doctrina`:
+`agenticforge mcp doctrina` lets a coding agent list, read, and search the rules and skills in
+the binary, even ones the project hasn't installed. `agenticforge add` can't install a module
 until tasks M4.6 and M4.7.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
@@ -55,13 +56,15 @@ lists every task and what is done.
 ## What Agenticforge does
 
 Each item names the roadmap task that builds it. For rules and skills, the first three items and
-the last two are built, and so is `agenticforge update` in the fourth. The rest is planned: agents
-and MCP servers, the weekly pull request from Doctrina, and the servers built into the binary.
+the last two are built, and so are `agenticforge update` in the fourth and the `doctrina` server
+in the fifth. The rest is planned: installing agents and MCP servers, the weekly pull request from
+Doctrina, and the other servers built into the binary.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
-  its text (M2.4). Agents and MCP servers are listed with their modules too; the module format
-  is built (M4.3), and the first modules come with tasks M4.4, M4.5, and M4.8.
+  its text (M2.4). Agents and MCP servers are listed with their modules too: the module format
+  is built (M4.3), the first module, `doctrina`, is listed as number 39 (M4.4), and the next
+  come with tasks M4.5 and M4.8.
 - **It copies what you type.** Run `agenticforge`, type numbers such as `1 4 7-9` at its prompt,
   or run `agenticforge add 1 4 7-9`. It shows every file it will write, asks, and then writes
   them (M2.7). `agenticforge remove 4` deletes the files it wrote for an entry, and asks first
@@ -79,7 +82,8 @@ and MCP servers, the weekly pull request from Doctrina, and the servers built in
   into your project while keeping the values you filled into its **Project details** section
   (M3.1, M3.2).
 - **It runs its own MCP servers.** `agenticforge mcp <name>` runs a server built into the binary,
-  such as `doctrina`, which lets an agent list and read Doctrina's rules and skills (M4.2, M4.4).
+  such as `doctrina`, which lets an agent list, read, and search Doctrina's rules and skills
+  (M4.2, M4.4).
 - **It writes only inside your project.** It refuses any path that leads outside the folder you
   run it in, and any symbolic link on the way, and it never replaces a file it didn't write
   unless you agree

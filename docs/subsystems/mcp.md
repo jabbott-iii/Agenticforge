@@ -5,7 +5,7 @@ JSON-RPC 2.0 messages on standard input and output, one per line, answered one a
 ([ADR-0008](../adr/0008-mcp-over-stdio-in-the-binary.md), MCP over stdio in the binary). JSON-RPC
 is a small protocol in which each request names a method and gets one response with the same
 `id`. A client starts a server with `agenticforge mcp <name>`. Task M4.2 built the runtime, in
-`src/mcp/`; tasks M4.4 and M4.5 build the servers.
+`src/mcp/`. Task M4.4 built the first server, `doctrina`, and task M4.5 builds `roadmap`.
 
 ## Why a small synchronous runtime over stdio
 
@@ -128,7 +128,7 @@ pub struct Tool {
   looks up by name: the server of each module in `catalog::MODULES` that has tools, and of each
   MCP server module, even one without tools ([`modules.md`](modules.md)). Task M4.3 replaced
   M4.2's empty `mcp::SERVERS` with it, so the list comes from the modules and can't be edited by
-  hand. No module exists yet; M4.4 adds the first server, `doctrina`.
+  hand. Today it gives one server, `doctrina` (M4.4).
 - A tool gets its arguments as `Args`, the members of the `arguments` object, and returns its
   text, which goes out as one `{"type": "text"}` block with `isError: false`.
 - A `ToolError` goes out as a result with `isError: true` and its message as the text, so the
@@ -148,14 +148,39 @@ M4.2 changed the plan's sketch in three places:
 
 ## The `doctrina` server
 
-Planned in M4.4. Tools over the catalog embedded in the binary, so an agent can look up a rule
-or skill without it being installed:
+Built in M4.4, in `catalog/mcp-servers/doctrina/mod.rs`, entry number 39. Tools over the catalog
+embedded in the binary, so an agent can look up a rule or skill without it being installed:
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `list_entries` | optional `kind` | every entry's number, kind, name, and summary |
-| `get_entry` | `number` or `name` | the entry's full text |
-| `search` | `query` | entries whose name or text contains the query, ignoring case, with the matching lines |
+| `list_entries` | optional `kind`, `"rule"` or `"skill"` | every entry's number, kind, name, and summary, one to a line, as `<number> <kind> <name>: <summary>` |
+| `get_entry` | `number` or `name`, not both | the entry's full text |
+| `search` | `query`, 1 to 1,000 characters | entries whose name or text contains the query, ignoring case, with the matching lines |
+
+The code settled what the design left open:
+
+- **Doctrina's rules and skills only.** The tools leave out the modules, `doctrina` included,
+  because the server serves Doctrina; `get_entry` refuses a module's number, naming the module.
+- **A name a rule and a skill share is refused**, with both numbers, because each kind names its
+  own entries. No name is shared today.
+- **A skill with several files** gives each one after a line `==> <path> <==`, as `head` prints
+  several files, its `SKILL.md` first and the others in the order of their paths. Every entry
+  has one file today, so `get_entry` gives that file as it is.
+- **`search` matches within one line**, ignoring case as `str::to_lowercase` lowers both the
+  query and each line, so `RÉSUMÉ` matches `résumé`; it isn't full Unicode case folding, so `SS`
+  doesn't match `ß`. It gives each matching entry as `list_entries` does, then up to 5 of its
+  lines (`MAX_LINES_PER_ENTRY`), each as `  <file>:<line number>: <line>`, cut after 200
+  characters with `…` (`MAX_LINE_CHARS`), then `  … and <count> more` for the rest. The limits
+  keep the answer to a query that matches most lines short: on 2026-12-09, `the` matched 7,071
+  lines, 644,671 bytes, in Doctrina's 38 rules and skills, and its response was 34,136 bytes,
+  near the 26,861 of `get_entry` for the rule `rust`; `get_entry` gives the whole text. With no match, it says so in
+  a result, not an error.
+- **Each tool checks its own arguments.** The input schemas use only `type`, `properties`,
+  `description`, `enum`, and `required`, so a client that drops other keywords gets the same
+  answers, and each tool refuses an argument it doesn't know, a value of the wrong type, and a
+  `number` outside 0 to 4,294,967,295. Every refusal is a result with `isError: true`, as MCP
+  asks for invalid arguments (MCP-SPEC, read again on 2026-12-09), with a message that says what
+  to send instead.
 
 ## The `roadmap` server
 
@@ -188,12 +213,13 @@ reads at most 4 MiB from any file. Other layouts, read from the project's own co
 | Invariant | Test |
 | --- | --- |
 | 1 to 4 | conversation tests in `tests/mcp.rs` (M4.2), which script each protocol version, and both on one connection, through `mcp::serve` with a fixture server, and compare each response byte for byte; `converse` checks that every line is one JSON-RPC message |
-| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; conversations with the built binary are added with `doctrina` (M4.4) |
+| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; and `doctrina_answers_a_2025_11_25_conversation_through_the_binary` and `doctrina_answers_a_2026_07_28_conversation_through_the_binary` in `tests/mcp.rs` (M4.4), which run `agenticforge mcp doctrina` and compare each response byte for byte, one request ending in `\r\n` |
 | 3 | hostile-input tests in `tests/mcp.rs` (M4.2): a 2 MiB line, a line of exactly 1 MiB and one a byte longer, truncated JSON, text that isn't JSON or UTF-8, a batch, a repeated key, ids that are null or fractional, a wrong `jsonrpc`, `params`, `_meta`, `name`, or `arguments`, and unknown methods and tools, each followed by a request that is answered; and unit tests of the line reader in `src/mcp/line.rs` for every size of the reader's chunks |
 | 4 | `the_server_returns_when_input_ends_mid_message` in `tests/mcp.rs`, and `mcp_serves_the_named_server_until_standard_input_ends` in `src/cli/mod.rs` (M4.2) |
-| 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read (M4.4, M4.5) |
-| each tool | unit tests for every argument and every error, on fixture roadmaps for `roadmap` (M4.4, M4.5) |
+| 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read: `doctrina`'s unit tests give it a fixture catalog and check every result against it (M4.4); `roadmap`'s, M4.5 |
+| each tool | unit tests for every argument and every error, in `catalog/mcp-servers/doctrina/mod.rs` on a fixture catalog and on the real one (M4.4), and on fixture roadmaps for `roadmap` (M4.5) |
 
-M4.2 drives the runtime through the library because the binary has no server to run until M4.4.
+M4.2 drove the runtime through the library because the binary had no server to run until M4.4.
 A server only for tests would ship in the binary, or need code that behaves differently under
-test, which `.claude/rules/testing.md` forbids.
+test, which `.claude/rules/testing.md` forbids. The fixture server still checks every answer of
+the runtime, and the conversations with `doctrina` check the binary.

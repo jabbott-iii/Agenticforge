@@ -4,8 +4,8 @@ A module is an agent or an MCP server that Agenticforge ships: one folder of Mar
 first-party Rust under `catalog/agents/` or `catalog/mcp-servers/`, compiled into the binary
 ([ADR-0007](../adr/0007-agent-and-mcp-server-modules.md)). Modules are how Agenticforge grows:
 adding a capability is adding a folder. Task M4.3 built the format, its scaffold, and the version
-check. Tasks M4.4, M4.5, and M4.8 add the first modules, and tasks M4.6 and M4.7 install them in a
-project. Until then, `agenticforge list` and `show` show modules, and `agenticforge add` refuses
+check. Task M4.4 added the first module, the MCP server `doctrina`; tasks M4.5 and M4.8 add the
+next two, and tasks M4.6 and M4.7 install them in a project. Until then, `agenticforge list` and `show` show modules, and `agenticforge add` refuses
 their numbers with exit code 2 (the maintainer's choice on 2026-12-09).
 
 ## Why modules in one binary
@@ -210,7 +210,7 @@ first ([`xtask.md`](xtask.md)).
 
 | Module | Kind | Code | Task |
 | --- | --- | --- | --- |
-| `doctrina` | MCP server | tools to list and read the embedded rules and skills | M4.4 |
+| `doctrina` | MCP server | tools to list, read, and search the embedded rules and skills ([`mcp.md`](mcp.md)) | M4.4, built |
 | `roadmap` | MCP server | tools to read a project's roadmap and decision records | M4.5 |
 | `security-reviewer` | agent | a `secret-scan` MCP tool that finds credentials in files, by their known prefixes and shapes | M4.8 |
 
@@ -239,4 +239,4 @@ deleted it. Its tool limits are checked again for each client in M4.7.
 | 5 | end-to-end tests that install an agent into fixture projects for each client (M4.7) |
 | the scaffold | in `xtask/src/new.rs`, the tests on fixture repositories, such as `new_writes_an_mcp_server_from_its_template_and_numbers_it`; in `src/catalog/module.rs`, `the_scaffolds_describe_a_first_version_of_their_kind`, which compiles each template (M4.3) |
 | `src/modules.rs` | in `xtask/src/catalog/module.rs`, the tests of its layout (M4.3) |
-| each tool | unit tests for every argument and every error, and an MCP conversation test (M4.4, M4.5, M4.8) |
+| each tool | unit tests for every argument and every error, and an MCP conversation test: for `doctrina`, in its `mod.rs` and in `tests/mcp.rs` (M4.4); for the others, M4.5 and M4.8 |

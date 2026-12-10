@@ -23,5 +23,8 @@
 
 use crate::catalog::Module;
 
+#[path = "../catalog/mcp-servers/doctrina/mod.rs"]
+pub(crate) mod m39;
+
 /// Every module, in the order of their numbers.
-pub static MODULES: &[Module] = &[];
+pub static MODULES: &[Module] = &[m39::MODULE];

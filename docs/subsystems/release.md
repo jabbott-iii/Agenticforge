@@ -33,7 +33,7 @@ Planned in M5.2. For each target, on its own runner ([`docs/03-platforms.md`](..
 
 1. `cargo build --locked --profile dist --target <target>`.
 2. A smoke test of the binary: `agenticforge --version` and `agenticforge list`, and on Linux a
-   short `agenticforge mcp doctrina` conversation once M4.4 exists.
+   short `agenticforge mcp doctrina` conversation.
 3. An archive, `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows, holding the binary,
    `LICENSE`, Doctrina's license as `LICENSE-DOCTRINA`, and `README.md`. The runner's `tar`
    writes the `.tar.gz`, and `xtask` writes the `.zip` stored, without compression, as

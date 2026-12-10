@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
 exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, and M4.1 to
-M4.3 are ticked:
+M4.4 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -15,7 +15,7 @@ and write JSON and TOML, `agenticforge` parses its command line, prints `--help`
 project's root and refuses any symbolic link on the way, with its tests passing on Linux, macOS,
 and Windows, the library reads and writes JSON and edits a TOML file's tables through that crate,
 within its own limits, `agenticforge mcp <name>` runs the MCP runtime for MCP 2025-11-25 and
-2026-07-28, with no server built in yet, `cargo xtask coverage` measures line, branch, region,
+2026-07-28, `cargo xtask coverage` measures line, branch, region,
 and function coverage on a pinned nightly toolchain and fails below its floors, and
 `cargo xtask sync-doctrina` has copied Doctrina's 25 rules and 13 skills at commit `1f21b08` into
 `catalog/doctrina/`, which a CI job checks against that commit, and `cargo xtask catalog` has
@@ -36,7 +36,8 @@ record lists for the entries named and updates the record and the block, asking 
 a file the user changed, and agents and MCP servers have a module format, which
 `cargo xtask catalog` reads, numbers after the skills, compiles in through `src/modules.rs`, and,
 with `--check`, holds to a new version for each change, and `cargo xtask new` writes a module from
-its template, with no module written yet. (2026-12-09)
+its template, and the first module, the MCP server `doctrina`, number 39, lists, reads, and
+searches Doctrina's rules and skills for an agent through `agenticforge mcp doctrina`. (2026-12-09)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1167,7 +1168,32 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test -p xtask --locked new`; `cargo xtask catalog --check` (expect pass and
     exit 0)
 
-- [ ] **M4.4 — mcp: the `doctrina` server**
+- [x] **M4.4 — mcp: the `doctrina` server**
+  - Note: built on 2026-12-09. `cargo xtask new mcp-server doctrina` gave the module the number 39,
+    in `catalog/mcp-servers/doctrina/`, version 0.1.0. Its tools are `list_entries`, `get_entry`,
+    and `search`, over Doctrina's rules and skills only; `get_entry` refuses a module's number.
+    The choices the spec left open are in `docs/subsystems/mcp.md`, "The `doctrina` server": a
+    name that a rule and a skill share is refused with both numbers; a skill of several files
+    gives each after `==> <path> <==`, `SKILL.md` first; `search` matches within one line,
+    ignoring case beyond ASCII, and shows up to 5 lines of an entry, each cut after 200
+    characters, and counts the rest; a query is 1 to 1,000 characters; and the input schemas use
+    only `type`, `properties`, `description`, `enum`, and `required`, with each tool checking its
+    own arguments. `catalog::find_in` became `pub(crate)` for the tools' fixture tests.
+  - Note: MCP-SPEC's tools pages for 2025-11-25 and 2026-07-28 were read again on 2026-12-09 and
+    agree with the runtime: an invalid argument is a result with `isError: true`, an unknown tool
+    a JSON-RPC error. They recommend `"additionalProperties": false` only for a tool with no
+    arguments, which `doctrina` doesn't have.
+  - Note: `tests/mcp.rs` talks to the built binary in both protocol versions, one request ending
+    in `\r\n`, and compares each response byte for byte, the tool list included.
+    `tests/cli.rs` checks that `add 19 39 --yes` exits with 2 and writes nothing.
+  - Note: the filter in `Verify`, `doctrina`, runs 5 of the module's 25 unit tests, because they
+    are named `modules::m39::tests::…`; `cargo test --workspace --locked` runs them all.
+  - Note: `cargo xtask coverage` passed on 2026-12-09 (lines 99.32%, branches 88.70%, regions
+    98.70%, functions 98.80%), but it measures only `src/`, `xtask/src/`, and `tests/`, so module
+    code in `catalog/` isn't in its totals or held to its floors. Read from the same profile with
+    `llvm-cov report`, `catalog/mcp-servers/doctrina/mod.rs` had 474 of 475 lines, 29 of 30
+    branches, and all 60 functions covered; the one miss is the `panic!` in the test helper
+    `args`, which only a failing test reaches (ADR-0017).
   - Note (from M4.3): start the module with `cargo xtask new mcp-server doctrina`. Its server
     joins `catalog::servers()`, which replaced `mcp::SERVERS`, by being a module, so the note
     below applies to it. With the first real module, add an end-to-end test to `tests/cli.rs`
@@ -1185,6 +1211,12 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked doctrina` (expect pass)
 
 - [ ] **M4.5 — mcp: the `roadmap` server**
+  - Note (from M4.4): a module's unit tests are named `modules::m<number>::tests::…`, so a filter
+    on the module's name, as in `Verify`, matches only the tests whose own names contain it. Run
+    `cargo test --workspace --locked` too, or name the tests for the server. `doctrina`, in
+    `catalog/mcp-servers/doctrina/mod.rs`, is the pattern: tool functions that take the data they
+    read as arguments, unit tests on fixture data, and conversations with the built binary in
+    `tests/mcp.rs`.
   - Note (from M4.2): the parser in `src/cli/args.rs` takes exactly one argument after `mcp`, so
     this task adds `--root <dir>` to the `MCP` command, to `docs/cli.md`, and to
     `Request::Mcp`. A tool's `call` takes only `&Args` today; give it the root through a context
@@ -1198,6 +1230,9 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked roadmap` (expect pass)
 
 - [ ] **M4.6 — clients: register MCP servers with each client**
+  - Note (from M4.4): `add_with_the_number_of_an_mcp_server_exits_with_2_and_writes_nothing` in
+    `tests/cli.rs` checks that `add 19 39 --yes` refuses `doctrina`, as does the example under
+    "Numbers" in `docs/cli.md`; once `add` installs MCP servers, change both.
   - Note (from M4.3): `add` refuses an agent's or MCP server's number with
     `Error::NotInstallable`, in `refuse_modules` in `src/cli/add.rs`; let it through for MCP
     servers here. `clients::files` plans no file for a module, and the `AGENTS.md` block leaves
@@ -1233,6 +1268,8 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked --test cli agents` (expect pass)
 
 - [ ] **M4.8 — agents: `security-reviewer`, with a `secret-scan` tool**
+  - Note (from M4.4): the filter in `Verify`, `security_reviewer`, doesn't match the module's unit
+    tests, which are named `modules::m<number>::tests::…`; see the note on M4.5.
   - Depends: M4.2, M4.7
   - Do: write the module from Grimoire's `security-reviewer` instructions, as they stand at
     commit `700d685`, with a read-only `secret-scan` tool that finds credentials by known prefixes and

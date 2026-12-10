@@ -1,7 +1,7 @@
 # 05 — Release
 
 **Status:** nothing is released, and of Agenticforge's features only `list`, `show`, `add`,
-`update`, and `remove` are built.
+`update`, `remove`, and the `doctrina` MCP server are built.
 Milestone M1 is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules
 and skills in line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task
 M1.4 licensed them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check
@@ -30,10 +30,11 @@ replaces a file the user changed, and task M3.3 added `agenticforge remove`, whi
 files the record lists for the entries named and asks before it deletes a file the user changed.
 In milestone
 M4, task M4.1 built the JSON and TOML readers and writers around `cargobay-codec`, task M4.2
-built the MCP runtime that `agenticforge mcp <name>` runs, with no server built in yet, and task
-M4.3 built the format of agent and MCP server modules, each with its own version, which
-`cargo xtask catalog --check` requires to rise with each change, and `cargo xtask new`, which
-writes a module from its template; no module is written yet.
+built the MCP runtime that `agenticforge mcp <name>` runs, task M4.3 built the format of agent
+and MCP server modules, each with its own version, which `cargo xtask catalog --check` requires
+to rise with each change, and `cargo xtask new`, which writes a module from its template, and
+task M4.4 added the first module, the MCP server `doctrina`, number 39, whose tools list, read,
+and search Doctrina's rules and skills when `agenticforge mcp doctrina` runs it.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
