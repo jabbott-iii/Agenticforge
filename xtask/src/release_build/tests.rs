@@ -731,7 +731,12 @@ fn refuses_a_notice_file_that_is_not_utf8() {
         .dir
         .write("registry/cargobay-codec-0.1.0/NOTICE", b"Cargobay \xFF\n");
     let mut fake = fixture.fake(LINUX);
-    let notice = fixture.dir.0.join("registry/cargobay-codec-0.1.0/NOTICE");
+    // Joined to the source folder as the code joins it, so Windows puts `\` before `NOTICE`.
+    let notice = fixture
+        .dir
+        .0
+        .join("registry/cargobay-codec-0.1.0")
+        .join("NOTICE");
     assert_eq!(
         fixture.run(LINUX, &mut fake),
         (

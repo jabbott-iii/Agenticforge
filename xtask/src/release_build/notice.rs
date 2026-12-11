@@ -327,7 +327,9 @@ mod tests {
             ],
             r#",{"id":"codec","deps":[{"pkg":"deep","dep_kinds":[{"kind":null}]},{"pkg":"inner","dep_kinds":[{"kind":null}]},{"pkg":"root","dep_kinds":[{"kind":null}]}]},{"id":"inner","deps":[]},{"id":"deep","deps":[]},{"id":"tests-only","deps":[{"pkg":"never","dep_kinds":[{"kind":null}]}]},{"id":"build-only","deps":[]}"#,
         );
-        let folder = |id: &str| Path::new("/registry").join(id).display().to_string();
+        // The fixture's `manifest_path` minus its file name, spelled as the fixture spells it:
+        // `Path::join` would add `\` on Windows, which `Path::parent` never does.
+        let folder = |id: &str| format!("/registry/{id}");
         assert_eq!(
             names(&compiled_in(&metadata).unwrap()),
             [
