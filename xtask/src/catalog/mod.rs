@@ -2082,10 +2082,12 @@ pub static MODULES: &[Module] = &[m4::MODULE, m5::MODULE];
     fn refuses_a_module_folder_without_its_files_or_with_others() {
         let server = "catalog/mcp-servers/doctrina";
         let cases: [(&str, Option<&[u8]>, Error); 8] = [
+            // Not `Doctrina`: a file system that ignores case, as macOS and Windows have by
+            // default, would write that path in the fixture's `doctrina` folder.
             (
-                "catalog/mcp-servers/Doctrina/mod.rs",
+                "catalog/mcp-servers/Search/mod.rs",
                 Some(b""),
-                module_error("catalog/mcp-servers/Doctrina", ModuleProblem::Name),
+                module_error("catalog/mcp-servers/Search", ModuleProblem::Name),
             ),
             (
                 "catalog/mcp-servers/doctrina/mod.rs",
