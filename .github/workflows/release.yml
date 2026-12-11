@@ -1,0 +1,227 @@
+# Copyright 2026 Joseph Anthony Abbott III
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# The release workflow (docs/subsystems/release.md). Today it runs only the dry run (task M5.3):
+# on every pull request to main and every push to main, it plans the run, builds and smoke-tests
+# the binary for each of the six targets on that target's runner, archives it, and writes each
+# binary's size, with the change from the latest release, to the run's summary (ADR-0014, binary
+# size tracked, not limited). It publishes nothing. Task M5.4 adds the pushed tags and the jobs
+# that publish a release. The only action is actions/checkout (ADR-0002, no third-party code).
+name: Release
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions: {}
+
+# A new push to a pull request cancels the run still going for its older commit. A push to main
+# gets a group of its own, the run's ID, so every commit on main is built.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      # `release plan` writes only `mode=…` and `version=…` on standard output, and fails the run
+      # for any event or ref it doesn't know, or a stale catalog index. The variables keep the
+      # ref out of a `${{ }}` expression in the script.
+      - name: Plan the run
+        id: plan
+        run: cargo xtask release plan --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build (${{ matrix.target }})
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read # check out the repository, and read the latest release's archive
+    strategy:
+      # Finish every target, so one failure doesn't hide another.
+      fail-fast: false
+      # Each target builds on a runner of its own OS and CPU, so its smoke test runs the binary
+      # natively (docs/03-platforms.md).
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+    # Each target sets only the output named after it, so the six don't overwrite each other.
+    outputs:
+      x86_64-unknown-linux-musl: ${{ steps.report.outputs.x86_64-unknown-linux-musl }}
+      aarch64-unknown-linux-musl: ${{ steps.report.outputs.aarch64-unknown-linux-musl }}
+      x86_64-apple-darwin: ${{ steps.report.outputs.x86_64-apple-darwin }}
+      aarch64-apple-darwin: ${{ steps.report.outputs.aarch64-apple-darwin }}
+      x86_64-pc-windows-msvc: ${{ steps.report.outputs.x86_64-pc-windows-msvc }}
+      aarch64-pc-windows-msvc: ${{ steps.report.outputs.aarch64-pc-windows-msvc }}
+    env:
+      TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        # `bash -eo pipefail` on every runner: on Windows, the Bash of Git for Windows. One
+        # script then serves all six targets.
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml installs no targets, so the job adds its own.
+      - name: Install the pinned toolchain and the target
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      # Writes `archive=…`, `binary_size=…`, and `archive_size=…`, in bytes, on standard output.
+      - name: Build, smoke-test, and archive
+        id: build
+        run: cargo xtask release build --target "$TARGET" --out dist >> "$GITHUB_OUTPUT"
+      # The latest release is the one GitHub marks Latest: never a draft or a pre-release. The
+      # step unpacks this target's archive from it with the tool that reads its format on this
+      # runner: `tar` for a `.tar.gz`, and PowerShell's Expand-Archive for a Windows `.zip`. It
+      # writes `tag=…` when there is a latest release, and `binary_size=…` when that release has
+      # an archive for this target.
+      - name: Measure the latest release's binary
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCHIVE: ${{ steps.build.outputs.archive }}
+        run: |
+          tag="$(gh release list --exclude-drafts --exclude-pre-releases --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
+          if [ -z "$tag" ]; then
+            echo "No release is marked Latest, so there is no size to compare with."
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          case "$ARCHIVE" in
+            *.zip) extension=.zip binary=agenticforge.exe ;;
+            *) extension=.tar.gz binary=agenticforge ;;
+          esac
+          # The release's archive for this target, whatever its version.
+          name=""
+          assets="$(gh release view "$tag" --json assets --jq '.assets[].name')"
+          while IFS= read -r asset; do
+            case "$asset" in
+              "agenticforge-"*"-$TARGET$extension") name="$asset" ;;
+            esac
+          done <<< "$assets"
+          if [ -z "$name" ]; then
+            echo "$tag has no archive for $TARGET, so there is no size to compare with."
+            exit 0
+          fi
+          # A folder in target/, which Git ignores, as a relative path, which Bash and PowerShell
+          # read the same way on Windows.
+          dir=target/latest-release
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          gh release download "$tag" --pattern "$name" --dir "$dir"
+          case "$extension" in
+            .zip)
+              ARCHIVE_PATH="$dir/$name" DESTINATION="$dir" pwsh -NoProfile -NonInteractive \
+                -Command 'Expand-Archive -LiteralPath $env:ARCHIVE_PATH -DestinationPath $env:DESTINATION' ;;
+            *) tar -xzf "$dir/$name" -C "$dir" ;;
+          esac
+          # Every archive holds one folder named after it, with the binary inside.
+          size="$(wc -c < "$dir/${name%"$extension"}/$binary")"
+          echo "binary_size=$((size))" >> "$GITHUB_OUTPUT"
+      # One row of the size report's table, as the output named after the target.
+      - name: Report the sizes
+        id: report
+        env:
+          BINARY_SIZE: ${{ steps.build.outputs.binary_size }}
+          ARCHIVE_SIZE: ${{ steps.build.outputs.archive_size }}
+          LAST_TAG: ${{ steps.last.outputs.tag }}
+          LAST_SIZE: ${{ steps.last.outputs.binary_size }}
+        run: |
+          if [ -z "$LAST_TAG" ]; then
+            change="no release yet"
+          elif [ -z "$LAST_SIZE" ]; then
+            change="no archive in $LAST_TAG"
+          else
+            delta=$((BINARY_SIZE - LAST_SIZE))
+            # Tenths of a percent, rounded toward zero.
+            permille=$((delta * 1000 / LAST_SIZE))
+            sign=+
+            if [ "$delta" -lt 0 ]; then
+              sign=-
+            fi
+            permille=${permille#-}
+            change="$(printf '%+d (%s%d.%d%%) from %s' "$delta" "$sign" $((permille / 10)) $((permille % 10)) "$LAST_TAG")"
+          fi
+          row="| \`$TARGET\` | $BINARY_SIZE | $ARCHIVE_SIZE | $change |"
+          echo "$row"
+          echo "$TARGET=$row" >> "$GITHUB_OUTPUT"
+
+  size-report:
+    name: size report
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {} # reads only the other jobs' outputs
+    steps:
+      - name: Write the size report
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          ROW_X86_64_LINUX: ${{ needs.build.outputs.x86_64-unknown-linux-musl }}
+          ROW_AARCH64_LINUX: ${{ needs.build.outputs.aarch64-unknown-linux-musl }}
+          ROW_X86_64_MACOS: ${{ needs.build.outputs.x86_64-apple-darwin }}
+          ROW_AARCH64_MACOS: ${{ needs.build.outputs.aarch64-apple-darwin }}
+          ROW_X86_64_WINDOWS: ${{ needs.build.outputs.x86_64-pc-windows-msvc }}
+          ROW_AARCH64_WINDOWS: ${{ needs.build.outputs.aarch64-pc-windows-msvc }}
+        shell: bash
+        run: |
+          rows=("$ROW_X86_64_LINUX" "$ROW_AARCH64_LINUX" "$ROW_X86_64_MACOS" "$ROW_AARCH64_MACOS" "$ROW_X86_64_WINDOWS" "$ROW_AARCH64_WINDOWS")
+          for row in "${rows[@]}"; do
+            if [ -z "$row" ]; then
+              echo "::error::A build job passed without reporting its sizes, so the report would be missing a target."
+              exit 1
+            fi
+          done
+          {
+            echo "## Sizes of agenticforge $VERSION"
+            echo
+            echo "Sizes are in bytes. The change compares each binary with the one in the latest release's archive for its target."
+            echo
+            echo "| Target | Binary | Archive | Binary's change |"
+            echo "| --- | ---: | ---: | --- |"
+            printf '%s\n' "${rows[@]}"
+          } >> "$GITHUB_STEP_SUMMARY"

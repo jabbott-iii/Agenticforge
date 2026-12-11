@@ -95,8 +95,15 @@ compare `catalog/numbers.txt` with the register on `origin/main`, and each modul
 version there (task M4.3). Each task that adds a check
 above also adds its job to `ci.yml`, except `cargo xtask bench` (task M2.8): its limit holds only
 on the hardware it was set for, so the maintainer runs it on that machine before each release
-(`docs/05-release.md`). The release dry run (task M5.3) builds all six targets on every pull
-request too.
+(`docs/05-release.md`).
+
+`.github/workflows/release.yml` (task M5.3, not yet run on GitHub) runs the release dry run on
+every pull request to `main` and every push to `main`: the `plan` job runs `cargo xtask release plan`, and six `build (<target>)`
+jobs, one for each release target on a runner of that target's OS and CPU, run
+`cargo xtask release build`, which builds, smoke-tests, and archives the binary. The
+`size report` job writes each binary's size, and its change from the latest release, to the
+run's summary ([ADR-0014](adr/0014-binary-size-tracked.md): the size is tracked, and no check
+fails because of it). `docs/subsystems/release.md`, "Dry run", says how.
 
 The branch ruleset requires every job of `ci.yml` and `codeql.yml` to pass, as reported by GitHub
 Actions, before a pull request merges. It names each job, so a new job is required only once the
@@ -104,10 +111,12 @@ maintainer adds it (`docs/05-release.md`, "Maintainer steps"). The repository ad
 GitHub Apps, Dependabot among them, can bypass the ruleset.
 
 Every action is pinned to a full commit hash and comes from the organizations that
-`dependencies.md`'s **Platform** names; `ci.yml` uses only `actions/checkout`. Each workflow gives
-`GITHUB_TOKEN` no permissions at the top level and read access to the repository contents in each
-job, which the analysis in `codeql.yml` extends with permission to upload its results, and the
-Doctrina sync with permission to push its branch and open its pull request.
+`dependencies.md`'s **Platform** names; `ci.yml` and `release.yml` use only `actions/checkout`.
+Each workflow gives `GITHUB_TOKEN` no permissions at the top level and read access to the
+repository contents in each job, which the analysis in `codeql.yml` extends with permission to
+upload its results, and the Doctrina sync with permission to push its branch and open its pull
+request. The release dry run's `size report` job, which only reads the other jobs' outputs, gets
+none.
 `codeql.yml` scans the workflows and the Rust code on the same events and weekly. Dependabot
 proposes updates to the actions, the crates, and the pinned toolchain each week
 (`.github/dependabot.yml`), and each of its pull requests runs CI like any other.

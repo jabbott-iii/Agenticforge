@@ -43,12 +43,13 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CARGO-TEST | `cargo test`, Cargo's JSON messages, and the variables that pass flags to `rustc` and `rustdoc` | the Cargo Book pages, fetched 2026-12-05; Cargo 1.100.0 and 1.102.0-nightly | https://doc.rust-lang.org/cargo/reference/external-tools.html | Verified 2026-12-05 | M1.10 |
 | CARGO-PROFILES | Cargo profiles: the `release` defaults, `lto`, `codegen-units`, `strip`, `panic`, and custom profiles with `inherits`; and `cargo build`'s `--target`, `--profile`, and `--message-format` | the Cargo Book pages, fetched 2026-12-11, which name no Cargo version; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/reference/profiles.html | Verified 2026-12-11 | M5.2 |
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05, and the `llvm-cov` guide read again 2026-12-10; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
-| RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
-| TAR | `tar`: GNU tar's and bsdtar's `-c`, `-z`, `-f`, and `-C`, and which `tar` the Linux and macOS runner images have | the GNU tar manual for 1.35.90 (2026-06-11); FreeBSD 15.1's `bsdtar(1)`; the `ubuntu-24.04` and `macos-15` image READMEs, read 2026-12-11 | https://www.gnu.org/software/tar/manual/html_node/index.html | Partial, 2026-12-11 | M5.2, M5.3 |
+| RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04; read again 2026-12-11, with the READMEs of the six release runners' images | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-11 | M1.7, M5.3 |
+| TAR | `tar`: GNU tar's and bsdtar's `-c`, `-x`, `-z`, `-f`, and `-C`, and which `tar` the Linux and macOS runner images have | the GNU tar manual for 1.35.90 (2026-06-11); FreeBSD 15.1's `bsdtar(1)`; the `ubuntu-24.04` and `macos-15` image READMEs, read 2026-12-11 | https://www.gnu.org/software/tar/manual/html_node/index.html | Partial, 2026-12-11 | M5.2, M5.3 |
+| PWSH-ARCHIVE | PowerShell's `Expand-Archive`: its parameters, and the archives it reads | the reference page for PowerShell 7.6, read 2026-12-11; PowerShell 7.6.10 on the `windows-2025` and `windows-11-arm` images | https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.archive/expand-archive?view=powershell-7.6 | Verified 2026-12-11 | M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
-| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` and `doctrina-sync.yml` use, the workflow commands, the inputs of `actions/checkout`, and the event names and refs a run gets | docs fetched 2026-12-04, 2026-12-09, and 2026-12-10; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09; the event names and refs for M5.1 Verified, 2026-12-10 | M1.5, M1.7, M3.4, M5.1, M5.3 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml`, `doctrina-sync.yml`, and `release.yml` use, the workflow commands, job summaries, the inputs of `actions/checkout`, and the event names and refs a run gets | docs fetched 2026-12-04, 2026-12-09, 2026-12-10, and 2026-12-11; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09; the event names and refs for M5.1 Verified, 2026-12-10; the keys for M5.3 Verified, 2026-12-11 | M1.5, M1.7, M3.4, M5.1, M5.3 |
 | GHA-TOKEN | GitHub Actions: `GITHUB_TOKEN`, the events it can start, scheduled and manual runs, and the setting that lets workflows open pull requests | docs fetched 2026-12-09 | https://docs.github.com/en/actions/concepts/security/github_token | Partial, 2026-12-09 | M3.4 |
-| GH-CLI | The GitHub CLI's `pr`, `workflow run`, and `auth setup-git` commands and its variables; `git push --force-with-lease`; the commit identity in `actions/checkout`'s README | the manual fetched 2026-12-09; GitHub CLI 2.106.0 on the `ubuntu-24.04` image 20261129.29.1; Git 2.56.1 | https://cli.github.com/manual/ | Partial, 2026-12-09 | M3.4 |
+| GH-CLI | The GitHub CLI's `pr`, `release`, `workflow run`, and `auth setup-git` commands and its variables; GitHub's latest release; `git push --force-with-lease`; the commit identity in `actions/checkout`'s README | the manual fetched 2026-12-09, and its `release` pages 2026-12-11; GitHub CLI 2.106.0 on the `ubuntu-24.04` image 20261129.29.1; Git 2.56.1 | https://cli.github.com/manual/ | Partial, 2026-12-09; the `release` commands Verified, 2026-12-11 | M3.4, M5.3 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
 | DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
 | GH-COMMUNITY | GitHub's issue forms and their `config.yml`, the pull request template, and `CODEOWNERS` | docs fetched 2026-12-05 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms | Partial, 2026-12-05 | M1.8 |
@@ -912,11 +913,42 @@ Read on 2026-12-11 from the GNU tar manual's index, "Option Summary", and "gzip"
   The page wasn't matched to the macOS runner's bsdtar 3.5.3.
 - **Runner images:** the `ubuntu-24.04` README (image 20261129.29.1) lists the apt package `tar`
   1.35+dfsg-3ubuntu0.4, GNU tar going by its name, and no `gzip`, which is UNVERIFIED there. The
-  `macos-15` README that was served (image 20260824.0482.1, older than the image RUNNERS records)
-  gives `tar` as "bsdtar 3.5.3" and GNU tar as `gtar`. M5.3 runs the command on both images.
+  README read as the `macos-15` one, `macos-15-Readme.md` (image 20260824.0482.1), gives `tar` as
+  "bsdtar 3.5.3" and GNU tar as `gtar`. On 2026-12-11, M5.3 found that this README is the
+  `macos-15-intel` image's, and that the `macos-15` image's, `macos-15-arm64-Readme.md` (image
+  20261130.0572.1), gives the same two (RUNNERS). M5.3 runs the command on all three images.
 - **Observed on 2026-12-11,** with GNU tar 1.35 and gzip 1.12 on Linux: the archive that
   `release build` wrote lists one folder and its five files, keeps the binary's mode, and records
   the owner and group by the local user's names.
+- **Extraction, read on 2026-12-11** from the GNU tar manual's "Operation Summary" and "Option
+  Summary" pages and from the same `bsdtar(1)` page. The release dry run (M5.3) runs
+  `tar -xzf <archive> -C <folder>` on Linux and macOS, to measure the binary in the latest
+  release's archive. GNU tar's `-x`, or `--extract`, "Extracts members from the archive into the
+  file system"; `-C` changes the folder "before performing file archival or extraction"; and
+  `-z` reads or writes "archives through gzip". bsdtar's `-x` extracts "to disk from the
+  archive", and in `x` mode `-C` changes directories "after opening the archive but before
+  extracting entries from the archive". bsdtar's `-z` is "(c mode only)": in extract mode "this
+  option is ignored", because bsdtar "recognizes gzip compression automatically when reading
+  archives". On Linux, with GNU tar 1.35, the dry run's script unpacked the archive that
+  `release build` wrote into one folder with its five files (2026-12-11).
+
+### PWSH-ARCHIVE: PowerShell's `Expand-Archive`
+
+Read on 2026-12-11 from the `Expand-Archive` reference page for PowerShell 7.6, in the
+`Microsoft.PowerShell.Archive` module. The `windows-2025` and `windows-11-arm` image READMEs list
+PowerShell 7.6.10 (RUNNERS). The release dry run (M5.3) runs
+`Expand-Archive -LiteralPath <archive> -DestinationPath <folder>` on Windows, to measure the binary
+in the latest release's `.zip`. Status: Verified for the facts below.
+
+- `Expand-Archive` "extracts files from a specified zipped archive file to a specified
+  destination folder", and "only works with zip archives". It uses .NET's
+  `System.IO.Compression.ZipArchive` API, which "limits the maximum file size to 2GB" and "works
+  with files that conform to the official ZIP file format specification by PKWARE Inc."
+- `-LiteralPath` takes the archive's path as written, where `-Path` would read wildcard
+  characters in it. `-DestinationPath` names the folder, which "is created if it doesn't exist";
+  without it, the cmdlet creates a folder named after the archive in the current location.
+- Not checked: that it reads the stored `.zip` that `release build` writes (ZIP). The first dry
+  run after a release that has Windows archives checks it.
 
 ## Registries, runners, and channels
 
@@ -1048,19 +1080,36 @@ minutes.
 ### RUNNERS: GitHub-hosted runners
 
 Read on 2026-12-04 from the runners reference, which shows no version or date, and from the
-README of each image in `actions/runner-images` that the reference links to. Status: Partial: the
-fact about Docker's default driver is carried over from 2026-11-17 and wasn't checked again.
-`ci.yml` (M1.7) relies on it, and M5.3 checks it again.
+README of each image in `actions/runner-images` that the reference links to. Read again on
+2026-12-11 for the release dry run (M5.3), from the same reference, the README of
+`actions/runner-images` at commit `c0ba054` (2026-12-11), and the README of each of the six
+release runners' images. Status: Partial: the fact about Docker's default driver is carried over
+from 2026-11-17 and wasn't checked again. `ci.yml` (M1.7) and `release.yml` (M5.3) rely on it.
 
-- **Labels for public repositories:** Linux x64 `ubuntu-24.04` (also `ubuntu-latest`), and
-  `ubuntu-22.04` and `ubuntu-26.04`; Linux arm64 `ubuntu-24.04-arm`; Windows x64 `windows-2025`
-  (also `windows-latest` and `windows-2025-vs2026`), whose README is
-  `Windows2025-VS2026-Readme.md`; Windows arm64 `windows-11-arm`; macOS Intel `macos-15-intel`
-  and `macos-26-intel`; macOS arm64 (M1) `macos-15`, and `macos-26` (also `macos-latest`). The
-  standard runners are "free and unlimited on public repositories".
-- **Rust on the images:** the `ubuntu-24.04` image 20261129.29.1, the `macos-15` image
-  20261130.0572.1, and the `windows-2025` image 20261123.321.1 each list Rustup 1.29.3, with Rust
-  and Cargo 1.100.1 on Linux and macOS and 1.100.0 on Windows. Each lists Git 2.56.1.
+- **Labels for public repositories,** from the reference on 2026-12-11: Linux x64
+  `ubuntu-24.04`, listed with `ubuntu-latest`, `ubuntu-22.04`, and `ubuntu-26.04`; Linux arm64
+  `ubuntu-24.04-arm`, `ubuntu-22.04-arm`, and `ubuntu-26.04-arm`; Windows x64 `windows-2025`
+  (also `windows-latest` and `windows-2025-vs2026`) and `windows-2022`; Windows arm64
+  `windows-11-arm` (also `windows-11-vs2026-arm`); macOS Intel `macos-15-intel` and
+  `macos-26-intel`; macOS arm64 (M1) `macos-15`, `macos-26`, `xcode-27`, and `macos-latest`. The
+  standard runners are "free and unlimited on public repositories". The `actions/runner-images`
+  README maps `ubuntu-latest` to Ubuntu 26.04 and `macos-latest` to macOS 26 arm64; the
+  workflows name versions, so neither alias matters here.
+- **The six release runners' images,** from their READMEs on 2026-12-11. Each lists Rustup, Git,
+  the GitHub CLI, and Bash:
+
+  | Label | README | Image | Rustup, Rust | Git, GitHub CLI | Other tools the dry run uses |
+  | --- | --- | --- | --- | --- | --- |
+  | `ubuntu-24.04` | `Ubuntu2404-Readme.md` | 20261129.29.1 | 1.29.3, 1.100.1 | 2.56.1, 2.106.0 | apt `tar` 1.35+dfsg-3ubuntu0.4; no `gzip` listed |
+  | `ubuntu-24.04-arm` | `Ubuntu2404-Arm64-Readme.md` | 20261129.199.1 | 1.29.3, 1.100.1 | 2.56.1, 2.106.0 | the same `tar`; no `gzip` listed |
+  | `macos-15-intel` | `macos-15-Readme.md` | 20260824.0482.1 | 1.29.0, 1.98.0 | 2.55.0, 2.98.0 | bsdtar 3.5.3 as `tar` |
+  | `macos-15` | `macos-15-arm64-Readme.md` | 20261130.0572.1 | 1.29.3, 1.100.1 | 2.56.1, 2.106.0 | bsdtar 3.5.3 as `tar`, GNU tar 1.35 as `gtar` |
+  | `windows-2025` | `Windows2025-VS2026-Readme.md` | 20261129.326.1 | 1.29.3, 1.100.1 | 2.56.1.windows.1, 2.106.0 | Bash 5.3.15; PowerShell 7.6.10; Visual Studio Enterprise 2026 18.12 with the `VC.Tools.x86.x64` and `VC.Tools.ARM64` components |
+  | `windows-11-arm` | `Windows11-VS2026-Arm64-Readme.md` | 20261127.230.1 | 1.29.3, 1.100.1 | 2.56.1.windows.1, 2.106.0 | Bash 5.3.15; PowerShell 7.6.10; Visual Studio Enterprise 2026 18.12 with the same components |
+
+  The `macos-15-intel` image's README is from August 2026, older than the others. Every job
+  installs the Rust that `rust-toolchain.toml` pins with the image's Rustup, so the image's own
+  Rust doesn't matter.
 - **Default shell of a `run` step:** `bash -e {0}` on Linux and macOS when no `shell` is given,
   and `pwsh` on Windows (GHA-USES).
 - **Other tools:** the `ubuntu-24.04` image lists Docker Client and Server 28.0.4 and
@@ -1230,6 +1279,31 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
     the base branch.
   - `GITHUB_REF_TYPE` is "The type of ref that triggered the workflow run. Valid values are
     `branch` or `tag`." `release plan` doesn't read it: the ref's prefix says the same.
+- Read on 2026-12-11 for `release.yml` (task M5.3) from the workflow syntax reference, the
+  workflow commands reference, and the contexts reference, as the Markdown that docs.github.com
+  serves, none of which shows a version or date. Status: Verified for the facts below, each read
+  verbatim.
+  - `shell: bash` runs `bash --noprofile --norc -eo pipefail {0}` on every platform, and "When
+    specifying a bash shell on Windows, the bash shell included with Git for Windows is used."
+  - `jobs.<job_id>.needs` names the jobs "that must complete successfully before this job will
+    run". "If a job fails or is skipped, all jobs that need it are skipped" unless the job's
+    `if` uses a status function such as `always()`.
+  - `jobs.<job_id>.outputs` is "a `map` of outputs for a job", available to every job that
+    needs it through the `needs` context. "If an output evaluates to an empty string, the output
+    is not set." For a matrix, "job outputs will be combined from all jobs inside the matrix";
+    the output names must be unique, "otherwise the last matrix job that runs and sets the
+    output will override the output value", and "An output with an empty value is not set, so
+    it does not override a value set by another matrix job."
+  - In `strategy.matrix.include`, an object that "cannot be added to any of the matrix
+    combinations" becomes "a new matrix combination", so a matrix of `include` alone gives one
+    job for each object.
+  - Property dereference, such as `needs.build.outputs.x86_64-apple-darwin`, needs a name that
+    starts "with a letter or `_`" and contains "only alphanumeric characters, `-`, or `_`".
+  - A step adds a job summary by appending GitHub Flavored Markdown to the file that
+    `GITHUB_STEP_SUMMARY` names, which "is unique for each step in a job". A job's step summaries
+    are grouped into one, shown on the run's summary page, and "If multiple jobs generate
+    summaries, the job summaries are ordered by job completion time." The environment files need
+    UTF-8.
 
 ### GHA-TOKEN: `GITHUB_TOKEN`, scheduled and manual runs, and pull requests from a workflow
 
@@ -1273,7 +1347,7 @@ Read on 2026-12-09 from the GitHub CLI manual's pages for `gh pr create`, `gh pr
 `git help push` for Git 2.43.0 on the maintainer's machine, and from the README of
 `actions/checkout` (https://github.com/actions/checkout). The Ubuntu 24.04 image's README in
 `actions/runner-images`, image 20261129.29.1, lists GitHub CLI 2.106.0 and Git 2.56.1. Status:
-Partial. `doctrina-sync.yml` (M3.4) relies on it.
+Partial. `doctrina-sync.yml` (M3.4) and `release.yml` (M5.3) rely on it.
 
 - `gh pr create` takes `--base`, `--head` ("Use `--head` to explicitly skip any forking or
   pushing behavior"), `--title`, and `--body-file`. The page doesn't say what happens when a pull
@@ -1294,6 +1368,24 @@ Partial. `doctrina-sync.yml` (M3.4) relies on it.
 - `actions/checkout`'s README, under "Push a commit using the built-in token", sets
   `user.name` to `github-actions[bot]` and `user.email` to
   `41898282+github-actions[bot]@users.noreply.github.com`.
+- Read on 2026-12-11 for `release.yml` (task M5.3) from the manual's pages for
+  `gh release list`, `gh release view`, and `gh release download`, which show no version, and
+  from GitHub's REST reference for releases
+  (https://docs.github.com/en/rest/releases/releases). Status: Verified for the facts below.
+  - `gh release list` takes `--exclude-drafts`, `--exclude-pre-releases`, `--limit` (default 30),
+    `--order` (`desc` by default), `--json`, and `--jq`. Its JSON fields include `tagName` and
+    `isLatest`.
+  - `gh release view [<tag>]` shows a release, "the latest release in the project" without a tag,
+    and its JSON fields include `assets`. `gh release download [<tag>]` takes `--pattern`, "a
+    glob pattern" for the assets to download, and `--dir`, the folder to write them in.
+  - The REST reference: "The latest release is the most recent non-prerelease, non-draft
+    release", and "Drafts and prereleases cannot be set as latest". A release's `make_latest`
+    can set it, and "Defaults to `true` for newly published releases".
+  - Run with GitHub CLI 2.45.0 on the maintainer's machine on 2026-12-11, the dry run's query,
+    `gh release list --exclude-drafts --exclude-pre-releases --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName'`,
+    printed nothing and exited with 0 for `jabbott-iii/Agenticforge`, which has no release, and
+    printed the tag marked Latest for `cli/cli`; `gh release view <tag> --json assets --jq '.assets[].name'`
+    printed one asset name to a line.
 
 ### CODEQL: CodeQL code scanning
 

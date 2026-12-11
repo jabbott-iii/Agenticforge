@@ -5,8 +5,9 @@ Releases, crates.io, Docker images on the GitHub Container Registry (GHCR), Home
 winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and channels). It is
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
-holds the policy: versions, the public API, and the checklist. The plan (M5.1) and the build
-(M5.2) are built; the rest is planned, in milestones M5 and M6.
+holds the policy: versions, the public API, and the checklist. The plan (M5.1), the build
+(M5.2), and the workflow's dry run (M5.3, not yet run on GitHub) are built; the rest is planned,
+in milestones M5 and M6.
 
 ## Why one build, many channels
 
@@ -93,9 +94,9 @@ runs it once for each target, on that target's runner
    always give the same bytes (ZIP and CRC32 in `docs/specs.md`).
 6. The report. Standard output holds three `name=value` lines, `archive`, the archive's file
    name, and `binary_size` and `archive_size`, in bytes, so that the workflow can append them to
-   `$GITHUB_OUTPUT` whole; what it says to people goes to standard error. The job summary with
-   the change from the last release ([ADR-0014](../adr/0014-binary-size-tracked.md), the binary's
-   size tracked) is the workflow's, in M5.3.
+   `$GITHUB_OUTPUT` whole; what it says to people goes to standard error. The workflow's size
+   report, under "Dry run", adds the change from the latest release
+   ([ADR-0014](../adr/0014-binary-size-tracked.md), the binary's size tracked).
 
 It exits with code 0 when the archive is written, 1 when any step fails, and 2 for a command line
 it can't use: a missing or repeated `--target` or `--out`, one with no value, a target that isn't
@@ -124,6 +125,54 @@ the text of that license alone: a package under any other license, a Software Pa
 carries its license. It also refuses a source folder with more than one `NOTICE` file, and a
 `NOTICE` file that is a symbolic link or isn't UTF-8. The repository keeps no `NOTICE` file of its
 own, as chosen on 2026-12-06 (M2.1).
+
+## Dry run
+
+Built in M5.3 as described here, in `.github/workflows/release.yml`, and not yet run on GitHub.
+The workflow runs on every pull request to `main` and every push to `main`, and publishes
+nothing. Task M5.4 adds pushed tags to its events, and the jobs that publish a release. It has
+three kinds of job:
+
+1. **`plan`**, on `ubuntu-24.04`, runs `cargo xtask release plan` with the run's event and ref
+   and appends its output to `$GITHUB_OUTPUT`, so later jobs get the `mode` and the `version`. A
+   refused plan fails the run before anything is built.
+2. **`build (<target>)`**, one job for each of the six targets, on the runner that
+   [`docs/03-platforms.md`](../03-platforms.md) names for it. Each runner has the target's OS and
+   CPU, so the smoke test runs the binary natively. Each job installs the pinned toolchain and
+   its target with rustup, runs `cargo xtask release build --target <target> --out dist`, and
+   appends the three lines it prints to `$GITHUB_OUTPUT`. A failed target doesn't stop the
+   others. Every step runs in Bash, which on Windows is the Bash of Git for Windows (GHA-USES in
+   `docs/specs.md`), so one script serves all six targets.
+3. **`size report`**, on `ubuntu-24.04`, writes one table to the run's summary: each target's
+   binary and archive sizes in bytes, and the change in the binary's size from the latest
+   release. Each build job sets an output named after its target, holding its row of the table,
+   because a matrix's jobs overwrite an output that they share. The job fails when a row is
+   missing, so the report never leaves a target out without saying so.
+
+### The change from the latest release
+
+The latest release is the one GitHub marks **Latest**: the most recent published release that
+isn't a pre-release, unless the maintainer marks another one (GH-CLI in `docs/specs.md`). So a
+pre-release, such as the one task M5.4 tests with, is never the base of the comparison. Each
+build job:
+
+1. asks for that release's tag with `gh release list`, using the run's `GITHUB_TOKEN`, which can
+   read the repository's contents;
+2. looks among the release's assets for its own target's archive,
+   `agenticforge-<version>-<target>.tar.gz` or `.zip`, whatever the version, and downloads it into
+   `target/latest-release/`;
+3. unpacks it with the tool that reads its format on that runner: `tar -xzf` for a `.tar.gz` on
+   Linux and macOS (TAR), and PowerShell's `Expand-Archive` for a `.zip` on Windows
+   (PWSH-ARCHIVE);
+4. measures the binary in the archive's one folder, and gives the change in bytes and in
+   percent, to a tenth rounded toward zero, such as `+100872 (+4.2%) from v0.1.0`.
+
+When no release is marked **Latest**, the row says `no release yet`, and when that release has
+no archive for the target, `no archive in <tag>`. Measuring the binary inside the archive gives
+the size that ADR-0014 tracks, without adding a file of sizes to each release; it costs one
+download of the target's archive, about 1 MB, in each build job. A size never fails a job, as
+ADR-0014 decides. A request to GitHub that fails does fail the job, so the report never shows a
+change it couldn't measure; a rerun of the job repeats the request.
 
 ## Publish
 

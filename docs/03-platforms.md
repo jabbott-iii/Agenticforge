@@ -10,13 +10,14 @@ Agenticforge runs on Linux, macOS, and Windows, on both x86-64 and ARM64
 | --- | --- | --- | --- |
 | `x86_64-unknown-linux-musl` | Linux, x86-64 | `ubuntu-24.04` | Statically linked with the musl that Rust's toolchain bundles, so it runs on any Linux distribution and in an image built `FROM scratch` |
 | `aarch64-unknown-linux-musl` | Linux, ARM64 | `ubuntu-24.04-arm` | As above |
-| `x86_64-apple-darwin` | macOS, Intel | `macos-15-intel` | The runner label is to check in M5.3 |
+| `x86_64-apple-darwin` | macOS, Intel | `macos-15-intel` | |
 | `aarch64-apple-darwin` | macOS, Apple silicon | `macos-15` | |
 | `x86_64-pc-windows-msvc` | Windows, x86-64 | `windows-2025` | Built with the Microsoft C++ build tools on the runner |
 | `aarch64-pc-windows-msvc` | Windows, ARM64 | `windows-11-arm` | |
 
-Each runner label was checked against GitHub's list of hosted runners on 2026-12-04
-(`docs/specs.md`, RUNNERS). Task M5.3 checks them again before the release builds use them.
+Each runner label was checked against GitHub's list of hosted runners on 2026-12-04, and again
+on 2026-12-11 for the release dry run in `.github/workflows/release.yml` (task M5.3), with
+each image's README (`docs/specs.md`, RUNNERS).
 
 ## Order of development
 
@@ -48,4 +49,4 @@ Each of these is checked by the tests in CI on all three operating systems, from
 | A path that differs only in case from an existing one is reported, because macOS and Windows file systems usually ignore case | M2.5 |
 | Paths in configuration files use `/` on every platform | M4.6: an MCP server's entry holds no path, only `agenticforge mcp <name>` and, for Cursor, `${workspaceFolder}`, which Cursor expands; the record's paths use `/` (M2.7) |
 | `agenticforge mcp <name>` writes only `\n`-terminated messages, with no `\r` added on Windows, and reads messages ended by `\n` or `\r\n` | M4.2; through the built binary, M4.4 |
-| The binary needs no files outside itself | M5.2: `cargo xtask release build` runs its smoke test on the staged binary in an empty folder; on all three operating systems once the release dry run runs it, M5.3 |
+| The binary needs no files outside itself | M5.2: `cargo xtask release build` runs its smoke test on the staged binary in an empty folder; on all three operating systems in the release dry run, M5.3, once it runs on GitHub |

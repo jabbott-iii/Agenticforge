@@ -107,13 +107,15 @@ Every channel ships the six binaries that one release workflow run builds
 
 ## Release pipeline
 
-Planned, except the plan of each run, which task M5.1 built, and the build, smoke test, and
-archive of each target, which task M5.2 built as `cargo xtask release build`; tasks M5.3 to M6.5
-build the rest, and `docs/subsystems/release.md` describes it.
+Planned, except the plan of each run, which task M5.1 built, the build, smoke test, and archive
+of each target, which task M5.2 built as `cargo xtask release build`, and the dry run, which task
+M5.3 built in `release.yml` and which hasn't run on GitHub yet; tasks M5.4 to M6.5 build the
+rest, and `docs/subsystems/release.md` describes it.
 
-1. On every pull request, `release.yml` runs a dry run: it plans the release, builds all six
-   targets, runs each binary's smoke test, writes the archives and their checksums, and reports
-   each binary's size ([ADR-0014](adr/0014-binary-size-tracked.md)). It publishes nothing.
+1. On every pull request and every push to `main`, `release.yml` runs a dry run: it plans the
+   release, builds all six targets, runs each binary's smoke test, writes the archives, and
+   reports each binary's size and its change from the latest release
+   ([ADR-0014](adr/0014-binary-size-tracked.md)). It publishes nothing.
 2. The maintainer runs `cargo xtask release prepare`, reviews the version and the changelog, and
    merges them.
 3. The maintainer pushes the tag `v<version>`. The release workflow builds the six targets again,
@@ -155,7 +157,9 @@ These need the maintainer's accounts, and no workflow can do them:
 - When a task adds a job to a workflow that runs on pull requests, add the job's name to the
   required status checks in the branch ruleset, `BestBranch`, with GitHub Actions as its source.
   GitHub requires only the checks the ruleset names. Task M1.10 added `coverage`, task M2.1
-  added `Doctrina copy`, and task M2.2 added `catalog`, to `ci.yml`.
+  `Doctrina copy`, and task M2.2 `catalog` to `ci.yml`. Task M5.3 added `plan`, the six
+  `build (<target>)` jobs, such as `build (x86_64-unknown-linux-musl)`, and `size report` to
+  `release.yml`.
 - Turn on "Allow GitHub Actions to create and approve pull requests" under **Settings**,
   **Actions**, **General**, **Workflow permissions**, which the weekly Doctrina sync needs to open
   its pull request (task M3.4). On each sync pull request, approve the held `ci.yml` and

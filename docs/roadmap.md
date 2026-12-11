@@ -1433,6 +1433,38 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     archive in `dist/` and exit 0); `cargo test -p xtask --locked release_build` (expect pass)
 
 - [ ] **M5.3 — ci: the release dry run for six targets**
+  - Note: built on 2026-12-11, except the run on GitHub, in `.github/workflows/release.yml`, as
+    "Dry run" in `docs/subsystems/release.md` describes: a `plan` job, six `build (<target>)`
+    jobs, and a `size report` job. The workflow runs on pull requests to `main` and pushes to
+    `main`. Its `on` lists no tags yet, unlike the note from M5.1, so a pushed tag can't start a
+    release run that has no publish jobs; M5.4 adds them together. Every step of a build job runs
+    in Bash, which on Windows is the Bash of Git for Windows, so one script serves the six
+    targets.
+  - Note: RUNNERS was checked again on 2026-12-11. The reference lists all six labels for public
+    repositories, and each image's README lists rustup, Git, the GitHub CLI, and Bash; both
+    Windows images list the C++ build tools for x86-64 and ARM64. The `macos-15-intel` README is
+    from image 20260824.0482.1, older than the others, with Rust 1.98.0; every job installs the
+    pinned 1.100.0 anyway.
+  - Note: the change from the last release compares each binary with the one in the same
+    target's archive in the latest release, the one GitHub marks **Latest**, which is never a
+    pre-release. The build job downloads that archive and unpacks it with `tar -xzf`, or with
+    PowerShell's `Expand-Archive` on Windows (PWSH-ARCHIVE in `docs/specs.md`). This adds no file
+    of sizes to each release, which would be a new published format. On Linux, the three scripts,
+    run as GitHub runs `shell: bash` with a stand-in `gh` that served fixture archives, gave the
+    expected rows: `no release yet`, `no archive in v0.0.9`, `+100872 (+4.2%) from v0.0.9`,
+    `-99128 (-3.8%) from v0.0.8`, and `+0 (+0.0%) from v0.1.0`, the last with M5.2's archive. A
+    failing `gh` failed the step, and the size report failed with one row missing. The real
+    `gh release list` query printed nothing and exited with 0 for this repository, which has no
+    release yet.
+  - Note: `cargo xtask deps` passed on 2026-12-11, with 18 actions, two more than before, both
+    `actions/checkout` at the commit `ci.yml` pins.
+  - ⏳ needs GitHub: on the pull request that adds `release.yml`, all six `build (<target>)` jobs
+    pass, and the run's summary shows the `size report` table with six rows, each
+    `no release yet`. The run also settles what no local check could: `gzip` for GNU tar's `-z`
+    on both Ubuntu images and bsdtar's `-z` on macOS, both UNVERIFIED (TAR in `docs/specs.md`);
+    the scripts in Git for Windows' Bash, writing `$GITHUB_OUTPUT`, on both Windows images; and
+    the `dist` build and smoke test of each target, which so far ran only for
+    `x86_64-unknown-linux-musl`, on the maintainer's machine.
   - Note (from M5.1): run the plan in a step with an `id`, as `cargo xtask release plan --event
     "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"`, and give later jobs its `mode`
     and `version` outputs. The variables keep the ref, which a tag's pusher chooses, out of a
@@ -1452,13 +1484,24 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
   - Do: check RUNNERS in `docs/specs.md` for all six runner labels, then write
     `.github/workflows/release.yml` in dry-run mode, with the size report
     ([ADR-0014](adr/0014-binary-size-tracked.md)).
-  - ⏳ needs GitHub: the dry run on a pull request.
   - Accept: every pull request builds and smoke-tests all six targets, and the summary lists each
     binary's size.
   - Verify: `cargo xtask deps` (expect exit 0); on GitHub, the pull request's release dry run
     passes in all six build jobs
 
 - [ ] **M5.4 — release: the GitHub Release with checksums and attestations**
+  - Note (from M5.3): add `tags: ["v*"]` to `on.push` in `.github/workflows/release.yml` in the
+    same change as the publish jobs, and run those jobs only when the plan's `mode` output is
+    `release`. The build jobs keep their archives in `dist/` only, so the publish job needs a way
+    to collect them, such as `actions/upload-artifact` and `actions/download-artifact`, which the
+    `actions` organization publishes. `docs/05-release.md` once said that the dry run also writes
+    the archives' checksums, while "Publish" in `docs/subsystems/release.md` writes `SHA256SUMS`
+    only in release mode; the dry run writes none. Decide whether the dry run writes them too.
+  - Note (from M5.3): the size report compares each binary with the release GitHub marks
+    **Latest**, never a pre-release, so the pre-release that tests this task isn't compared with.
+    The first dry run after a release marked **Latest** is the first to compare, and the first to
+    unpack a Windows `.zip` with `Expand-Archive`; read its size report then. ADR-0014 also puts
+    the sizes in the release notes, which is this task's.
   - Depends: M5.3
   - Do: check ATTEST in `docs/specs.md`, then add the release mode's publish jobs, as
     `docs/subsystems/release.md`, "Publish", describes.
