@@ -175,9 +175,9 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// Why `release plan` couldn't decide on a plan.
+/// Why `release plan` couldn't decide on a plan, or `release build` couldn't read the version.
 #[derive(Debug)]
-enum Error {
+pub(crate) enum Error {
     /// A file couldn't be read.
     Read {
         file: &'static str,
@@ -414,7 +414,7 @@ fn plan(root: &Path, event: &str, git_ref: &str) -> Result<Outcome, Error> {
 /// Cargo already requires a SemVer version, so this only checks that every character is one
 /// SemVer allows: ASCII letters, digits, `.`, `-`, and `+`. That keeps the `version` output on one
 /// line, so no text in the manifest can add an output of its own.
-fn read_version(root: &Path) -> Result<String, Error> {
+pub(crate) fn read_version(root: &Path) -> Result<String, Error> {
     let text = read_text(root, MANIFEST)?.ok_or(Error::Missing(MANIFEST))?;
     let manifest = Document::parse(text.as_bytes()).map_err(Error::Manifest)?;
     let Some(ValueKind::String(version)) = manifest

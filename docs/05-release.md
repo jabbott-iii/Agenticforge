@@ -38,7 +38,10 @@ and search Doctrina's rules and skills when `agenticforge mcp doctrina` runs it,
 added the second, the MCP server `roadmap`, number 40, whose tools read a project's roadmap tasks
 and decision records. In milestone M5, task M5.1 added `cargo xtask release plan`, which decides
 whether a run of the release workflow is a dry run or a release, and refuses a tag that doesn't
-match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index.
+match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index, and
+task M5.2 added `cargo xtask release build`, which builds the binary for one target with the
+`dist` profile, smoke-tests it, and writes its archive, with the licenses and a `NOTICE` that it
+writes from what Cargo builds.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -51,7 +54,7 @@ This document says how Agenticforge will be versioned, built, packaged, and rele
 | --- | --- | --- |
 | `dev` | local work and tests | Cargo's defaults |
 | `release` | local `--release` builds | Cargo's defaults, so they stay fast |
-| `dist` | every published binary | inherits `release`, with link-time optimization, one codegen unit, and debug information stripped; task M5.2 sets and records the exact values |
+| `dist` | every published binary | inherits `release`, with `lto = "fat"`, link-time optimization across every crate in the build; `codegen-units = 1`; and `strip = "debuginfo"`, which keeps the symbol names, so a backtrace still names each function. `panic` stays `"unwind"`, so a panic exits with code 101, as "Crash reporting" says (task M5.2) |
 
 ## Versioning
 
@@ -94,7 +97,7 @@ Every channel ships the six binaries that one release workflow run builds
 
 | Channel | Package | Built by |
 | --- | --- | --- |
-| GitHub Releases | `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows, each with `LICENSE`, Doctrina's license, and `README.md`; `SHA256SUMS`; an attestation for each file | M5.2, M5.4 |
+| GitHub Releases | `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows, each holding one folder with the binary, `LICENSE`, Doctrina's license as `LICENSE-DOCTRINA`, a `NOTICE` that names each package the binary compiles in, and `README.md`; `SHA256SUMS`; an attestation for each file | M5.2, M5.4 |
 | crates.io | the `agenticforge` package, with `catalog/` inside it | M5.5 |
 | Docker | `ghcr.io/jabbott-iii/agenticforge:<version>` and `:latest`, for `linux/amd64` and `linux/arm64`, built `FROM scratch` | M6.1 |
 | Homebrew | `Formula/agenticforge.rb` in `jabbott-iii/homebrew-tap` | M6.2 |
@@ -104,8 +107,9 @@ Every channel ships the six binaries that one release workflow run builds
 
 ## Release pipeline
 
-Planned, except the plan of each run, which task M5.1 built; tasks M5.2 to M6.5 build the rest,
-and `docs/subsystems/release.md` describes it.
+Planned, except the plan of each run, which task M5.1 built, and the build, smoke test, and
+archive of each target, which task M5.2 built as `cargo xtask release build`; tasks M5.3 to M6.5
+build the rest, and `docs/subsystems/release.md` describes it.
 
 1. On every pull request, `release.yml` runs a dry run: it plans the release, builds all six
    targets, runs each binary's smoke test, writes the archives and their checksums, and reports

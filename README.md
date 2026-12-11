@@ -55,7 +55,9 @@ Task M4.6, which still needs checking with the clients themselves, lets `agentic
 both servers in the configuration file of each client the project uses; `agenticforge add` can't
 install an agent until task M4.7. Task M5.1 added the first step of the release pipeline, which
 decides whether a run of the release workflow only checks the build or publishes a release, and
-refuses a release whose tag, version, or changelog don't agree.
+refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the second, which
+builds the binary for one platform, checks that it runs, and packs it into the archive a release
+will publish, with the licenses and a `NOTICE` file that names the code compiled into it.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 

@@ -34,13 +34,17 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
 | TOML | TOML | v1.1.0 (2025-12-18) | https://toml.io/en/v1.1.0 | Verified 2026-12-04 | M4.1, M4.6 |
 | FNV | The FNV non-cryptographic hash: 64-bit FNV-1a, its constants, and its test values | RFC 9923 (February 2026), formerly `draft-eastlake-fnv-35` | https://www.rfc-editor.org/rfc/rfc9923 | Verified 2026-12-04 | M2.5, M2.7 |
+| CRC32 | The CRC-32 that ZIP and gzip store: its polynomial, its starting value, and its final complement | RFC 1952 (May 1996) | https://www.rfc-editor.org/rfc/rfc1952 | Verified 2026-12-11 | M5.2 |
+| ZIP | PKWARE's .ZIP File Format Specification, `APPNOTE.TXT` | 6.3.11, revised 2026-11-06 and marked PRELIMINARY; read 2026-12-11 | https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT | Partial, 2026-12-11 | M5.2 |
 | GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-04 | M1.5, M1.9 |
-| CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 | M1.5 |
+| CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0; the page read again 2026-12-11 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 and 2026-12-11 | M1.5, M5.2 |
 | CARGO-TEST | `cargo test`, Cargo's JSON messages, and the variables that pass flags to `rustc` and `rustdoc` | the Cargo Book pages, fetched 2026-12-05; Cargo 1.100.0 and 1.102.0-nightly | https://doc.rust-lang.org/cargo/reference/external-tools.html | Verified 2026-12-05 | M1.10 |
+| CARGO-PROFILES | Cargo profiles: the `release` defaults, `lto`, `codegen-units`, `strip`, `panic`, and custom profiles with `inherits`; and `cargo build`'s `--target`, `--profile`, and `--message-format` | the Cargo Book pages, fetched 2026-12-11, which name no Cargo version; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/reference/profiles.html | Verified 2026-12-11 | M5.2 |
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05, and the `llvm-cov` guide read again 2026-12-10; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
+| TAR | `tar`: GNU tar's and bsdtar's `-c`, `-z`, `-f`, and `-C`, and which `tar` the Linux and macOS runner images have | the GNU tar manual for 1.35.90 (2026-06-11); FreeBSD 15.1's `bsdtar(1)`; the `ubuntu-24.04` and `macos-15` image READMEs, read 2026-12-11 | https://www.gnu.org/software/tar/manual/html_node/index.html | Partial, 2026-12-11 | M5.2, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
 | GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` and `doctrina-sync.yml` use, the workflow commands, the inputs of `actions/checkout`, and the event names and refs a run gets | docs fetched 2026-12-04, 2026-12-09, and 2026-12-10; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09; the event names and refs for M5.1 Verified, 2026-12-10 | M1.5, M1.7, M3.4, M5.1, M5.3 |
 | GHA-TOKEN | GitHub Actions: `GITHUB_TOKEN`, the events it can start, scheduled and manual runs, and the setting that lets workflows open pull requests | docs fetched 2026-12-09 | https://docs.github.com/en/actions/concepts/security/github_token | Partial, 2026-12-09 | M3.4 |
@@ -823,6 +827,97 @@ coverage counts the modules); its site's release notes link still reads 24.0.0gi
   instantiation, so an instantiation that no test runs lowers the totals even when another one
   runs every line.
 
+## Archives
+
+### CRC32: RFC 1952
+
+Read on 2026-12-11 from https://www.rfc-editor.org/rfc/rfc1952.txt: RFC 1952, "GZIP file format
+specification version 4.3", May 1996, Informational. ZIP's specification names no polynomial for
+its CRC-32 (ZIP, below), so `crc32` in `xtask/src/release_build/zip.rs` (M5.2) follows the sample
+code of RFC 1952, whose CRC-32 is the one ZIP stores. Status: Verified.
+
+- **Section 2.3.1:** the CRC-32 "used in the ISO 3309 standard and in section 8.1.1.6.2 of ITU-T
+  recommendation V.42", over the uncompressed data.
+- **Section 8, the sample code, which the RFC says isn't part of the specification:** the table
+  uses the polynomial `0xedb88320` and shifts right, the reflected form. The register starts at
+  `0xffffffff` and is complemented at the end.
+- **Check value:** the RFC gives none. The tests in `zip.rs` check `0xCBF43926` for the nine
+  bytes `123456789`, the value that Python's `zlib.crc32` gave on 2026-12-11. An archive that
+  `zip.rs` wrote passed `unzip -t` and Python's `zipfile` check of every CRC the same day.
+
+### ZIP: `APPNOTE.TXT`
+
+Read on 2026-12-11 from https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT: version
+6.3.11, "Revised: Nov 06, 2026", marked "PRELIMINARY - replaces version 6.3.10". The text was read
+word for word through section 4.6.9; the rest, Appendix D on the encoding of file names included,
+only in a summary. `xtask/src/release_build/zip.rs` (M5.2) writes the Windows archives from it,
+using only what version 1.0 of the format defines. Status: Partial.
+
+- **Layout (4.3.6):** for each file, a local file header and the file's data; then a central
+  directory header for each file, and the end of central directory record. Encryption headers,
+  data descriptors, and the ZIP64 records are optional, and `zip.rs` writes none. Every field is
+  little-endian (4.4.1.1).
+- **Local file header (4.3.7):** the signature `0x04034b50`; then the version needed to extract
+  (2 bytes), the general purpose flags (2), the compression method (2), the last modification
+  time (2) and date (2), the CRC-32 (4), the compressed size (4), the uncompressed size (4), the
+  file name's length (2), and the extra field's length (2); then the name and the extra field.
+- **Central directory header (4.3.12):** the signature `0x02014b50` and the version made by (2);
+  then the local header's fields from the version needed to extract to the extra field's length;
+  then the file comment's length (2), the disk number start (2), the internal attributes (2), the
+  external attributes (4), and the offset of the local header (4); then the name, the extra
+  field, and the comment.
+- **End of central directory record (4.3.16):** the signature `0x06054b50`, this disk's number
+  (2), the number of the disk where the central directory starts (2), the entries on this disk
+  (2) and in all (2), the central directory's size (4) and offset (4), and the comment's length
+  (2) and text.
+- **Versions (4.4.2, 4.4.3):** the upper byte of the version made by says whose file attributes
+  the entry holds: 0 for MS-DOS and OS/2, 3 for UNIX. The lower byte is the specification's
+  version times 10. A stored file needs version 1.0, the "Default value". `zip.rs` writes 10 in
+  both, for MS-DOS.
+- **Flags (4.4.4):** bit 3 moves the CRC-32 and the sizes to a data descriptor after the data,
+  and bit 11 says that the name is UTF-8. `zip.rs` sets neither.
+- **Method (4.4.5):** 0, "The file is stored (no compression)".
+- **Time and date (4.4.6):** "standard MS-DOS format", with years counted from 1980 and a
+  precision of two seconds. The text gives no time zone. `zip.rs` writes 1980-01-01 00:00 for
+  every entry, the earliest date the format holds, so the same files always give the same bytes.
+- **CRC-32 (4.4.7):** starts at `0xffffffff` and is complemented at the end; its "magic number"
+  is `0xdebb20e3`. The section names no polynomial; CRC32 above has it.
+- **Sizes and counts (4.4.8, 4.4.9, 4.4.21, 4.4.22):** sizes and offsets take 4 bytes and entry
+  counts 2, so without ZIP64 an archive holds at most 65,535 files and less than 4 GiB. `zip.rs`
+  refuses more.
+- **External attributes (4.4.15):** they depend on the version made by; for MS-DOS, the low byte
+  is the MS-DOS attribute byte. `zip.rs` writes 0.
+- **File names (4.4.17.1):** a name "MUST NOT contain a drive or device letter, or a leading
+  slash", and "All slashes MUST be forward slashes". With bit 11 unset, a name "SHOULD conform to
+  the original ZIP character encoding", the IBM PC character set; that comes from the summary of
+  Appendix D and is UNVERIFIED word for word. `zip.rs` takes only printable ASCII, which the IBM
+  PC character set shares, and refuses `\` and `:`.
+
+### TAR: GNU tar and bsdtar
+
+Read on 2026-12-11 from the GNU tar manual's index, "Option Summary", and "gzip" pages; FreeBSD's
+`bsdtar(1)` page, headed "FreeBSD 15.1-RELEASE and Ports.quarterly"; and the READMEs of the
+`ubuntu-24.04` and `macos-15` runner images. `cargo xtask release build` (M5.2) runs
+`tar -czf <archive> -C <folder> <name>` for every target but Windows. Status: Partial.
+
+- **GNU tar, from the manual for version 1.35.90 (11 June 2026):** `-z` reads or writes
+  "archives through gzip", and tar "searches the compressor binary in the current path and
+  invokes it", so it needs a `gzip` program. `-f <archive>` names the archive. `-C <dir>` changes
+  the folder "before performing file archival", and "is position-sensitive", so it comes before
+  the names it applies to. The default format is `gnu`, from the manual's `--show-defaults`
+  example. `--numeric-owner` stores numeric user and group IDs instead of names.
+- **bsdtar:** `-c` creates an archive, `-f` names it, and in `c` mode `-C` "changes the directory
+  before adding the following files". The default format is restricted pax. That `-z` compresses
+  inside bsdtar, with no `gzip` program, comes from a summary of the page's last part: UNVERIFIED.
+  The page wasn't matched to the macOS runner's bsdtar 3.5.3.
+- **Runner images:** the `ubuntu-24.04` README (image 20261129.29.1) lists the apt package `tar`
+  1.35+dfsg-3ubuntu0.4, GNU tar going by its name, and no `gzip`, which is UNVERIFIED there. The
+  `macos-15` README that was served (image 20260824.0482.1, older than the image RUNNERS records)
+  gives `tar` as "bsdtar 3.5.3" and GNU tar as `gtar`. M5.3 runs the command on both images.
+- **Observed on 2026-12-11,** with GNU tar 1.35 and gzip 1.12 on Linux: the archive that
+  `release build` wrote lists one folder and its five files, keeps the binary's mode, and records
+  the owner and group by the local user's names.
+
 ## Registries, runners, and channels
 
 Each entry says whether it was verified for Agenticforge or carried over.
@@ -868,6 +963,23 @@ Status: Verified.
   `--filter-platform` "the resolve includes all targets". `--locked` fails if `Cargo.lock` is
   missing or would change.
 
+Read again on 2026-12-11 for `cargo xtask release build` (M5.2), which reads from it the packages
+that the binary compiles in, and checked against the output of Cargo 1.100.0:
+
+- `--filter-platform <tuple>` "filters the resolve output to only include dependencies for the
+  given target tuple". It doesn't filter `packages`, which still lists every package, so
+  `release build` walks `resolve`.
+- Each `resolve.nodes[]` entry has its package's `id` and `deps[]`, whose entries each have
+  `pkg`, a package id, and `dep_kinds[]` ("Added in Cargo 1.40"). A `dep_kinds[]` entry's `kind`
+  is `"dev"`, `"build"`, or `null` for a normal dependency, and its `target` is a platform, or
+  `null`.
+- A package's `license` is "The license value from the manifest, or null", and its
+  `manifest_path` the "Absolute path to this package's manifest".
+- Cargo 1.100.0, with `--filter-platform x86_64-unknown-linux-musl`, gave `agenticforge` one
+  dependency, `cargobay-codec` 0.1.0, with the `dep_kinds` `[{"kind": null, "target": null}]`,
+  the license `Apache-2.0`, and its manifest in the unpacked source under Cargo's
+  `registry/src/` folder.
+
 ### CARGO-TEST: `cargo test`, its JSON messages, and the flag variables
 
 Read on 2026-12-05 from the Cargo Book's "External tools", "Environment variables",
@@ -896,6 +1008,36 @@ checked against Cargo 1.100.0 and the Cargo of `nightly-2026-12-04`. Status: Ver
 - **Host programs:** "Without `--target`, the flags will be passed to all compiler invocations
   (including build scripts and proc macros)"; with `--target`, "Things being built for the host,
   such as build scripts or proc macros, will not receive the args."
+
+### CARGO-PROFILES: profiles and `cargo build`
+
+Read on 2026-12-11 from the Cargo Book's "Profiles" page and its `cargo build` page, which name no
+Cargo version, and checked against Cargo 1.100.0, which built the `dist` profile.
+`[profile.dist]` in the root `Cargo.toml` and `cargo xtask release build` (M5.2) rely on it.
+Status: Verified.
+
+- **The `release` defaults:** `opt-level = 3`, `debug = false`, `strip = "none"`,
+  `debug-assertions = false`, `overflow-checks = false`, `lto = false`, `panic = 'unwind'`,
+  `incremental = false`, `codegen-units = 16`, and `rpath = false`.
+- **`lto`:** `true` or `"fat"` optimizes "across all crates within the dependency graph";
+  `"thin"` is similar and takes much less time; `false`, the default, is thin LTO within the
+  local crate only, and "No LTO is performed if codegen units is 1 or opt-level is 0"; `"off"`
+  turns it off.
+- **`codegen-units`:** an integer greater than 0. More units build in parallel, "but may produce
+  slower code".
+- **`strip`:** `"none"`, the default, `"debuginfo"`, or `"symbols"`; `true` is `"symbols"`, and
+  `false` is `"none"`.
+- **`panic`:** `"unwind"`, the `release` default, unwinds the stack; `"abort"` ends the process.
+  Tests, benchmarks, build scripts, and procedural macros ignore it.
+- **Custom profiles:** a custom profile names the profile it `inherits` its other settings from.
+  `cargo build --profile <name>` uses it, and its output goes in "a directory of the same name as
+  the profile". Only the profiles in the workspace root's `Cargo.toml` count.
+- **`cargo build`:** `--target <tuple>` builds for that target and puts the artifacts in "a
+  separate directory", whose layout is on the "Build cache" page, which wasn't read. Cargo 1.100.0
+  wrote `target/x86_64-unknown-linux-musl/dist/agenticforge` for `--target
+  x86_64-unknown-linux-musl --profile dist`. `--message-format` takes `json-render-diagnostics`,
+  among other values. The messages are in CARGO-TEST, and `release build` takes the binary's path
+  from the `executable` of its `compiler-artifact` message.
 
 ### CRATES-TP: crates.io trusted publishing
 

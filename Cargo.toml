@@ -51,6 +51,17 @@ todo = "warn"
 unimplemented = "warn"
 unwrap_used = "warn"
 
+# The profile of every binary that a release publishes, which `cargo xtask release build` builds
+# (docs/05-release.md, "Build profiles"; task M5.2). It is `release` with link-time optimization
+# across every crate in the build, one codegen unit, so the optimizer sees the whole program at
+# once, and the debug information stripped. The symbol names stay, so a backtrace still names each
+# function, and a panic still unwinds, so it exits with code 101 as docs/05-release.md says.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+
 [package]
 name = "agenticforge"
 version = "0.1.0"

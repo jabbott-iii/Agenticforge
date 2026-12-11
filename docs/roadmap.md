@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
 their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.5, and M5.1 are ticked:
+to M4.5, M5.1, and M5.2 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -42,7 +42,10 @@ second, the MCP server `roadmap`, number 40, reads a project's roadmap tasks and
 for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project, and
 `cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
 release, and refuses a tag that doesn't match the version in `Cargo.toml`, a version with no
-section in `CHANGELOG.md`, and a catalog whose generated files are stale. (2026-12-10)
+section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
+`cargo xtask release build` builds the binary for one release target with the `dist` profile,
+smoke-tests it, and writes its archive, with a `NOTICE` that names each package the binary
+compiles in. (2026-12-11)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1391,7 +1394,28 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     the changelog is refused.
   - Verify: `cargo test -p xtask --locked release_plan` (expect pass)
 
-- [ ] **M5.2 — xtask: `cargo xtask release build` and the archives**
+- [x] **M5.2 — xtask: `cargo xtask release build` and the archives**
+  - Note: the maintainer's choice on 2026-12-11, for the note from M1.9. `release build` writes a
+    `NOTICE` file into each archive, from what Cargo builds: Agenticforge's name and copyright,
+    which license covers which files, and each package the binary compiles in, with its version,
+    its license, and its own `NOTICE` text unchanged, read from the package's source. It refuses
+    to build when such a package isn't under Apache-2.0, the one license text the archive carries
+    for them. The repository keeps no root `NOTICE`, as chosen on 2026-12-06 (M2.1).
+  - Note: built on 2026-12-11 in `xtask/src/release_build/`, a folder rather than the
+    `release_build.rs` that the note from M5.1 names; the filter `release_build` still matches
+    its tests. The `dist` profile is `lto = "fat"`, `codegen-units = 1`, and
+    `strip = "debuginfo"`, with `panic` left at `"unwind"`. On the maintainer's machine (Intel
+    Core i7-11800H, Linux), the `Verify` command built version 0.1.0 for
+    `x86_64-unknown-linux-musl` in 4 min 54 s with nothing of the `dist` build cached, and in
+    2 s with it cached, giving a binary of 2,500,872 bytes and an archive of 1,014,097 bytes.
+    Each archive holds one folder, `agenticforge-<version>-<target>/`, with the binary,
+    `LICENSE`, `LICENSE-DOCTRINA`, `NOTICE`, and `README.md`. The files are staged in
+    `target/release-build/`, so no command writes the `work/` folder that `.gitignore` and
+    **Never commit** in `.claude/rules/commits.md` listed, and both now list `dist/` alone.
+    `cargo xtask coverage` gave lines 99.37%, branches 89.36%, regions 98.77%, and functions
+    98.95%, from 99.38%, 89.49%, 98.80%, and 99.05% before. The lines of `release_build/mod.rs`
+    that no test runs are mostly `run`'s path past the command line, which would build the
+    repository itself, as `bench`'s does.
   - Note (from M1.9): `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, so the archives use the
     runners' `tar` and a stored ZIP written here. The binary compiles in `cargobay-codec`, whose
     `NOTICE` file reads "Cargobay" and "Copyright 2026 Joseph Anthony Abbott III"; section 4(d)
@@ -1416,6 +1440,14 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     than `pull_request` and `push`, and a push of a branch other than `main`, so the workflow's
     `on` lists only those and the tags. It needs no Git history, and only the files of the
     checkout.
+  - Note (from M5.2): run `cargo xtask release build --target <target> --out dist` in a step
+    with an `id`, appending its standard output to `$GITHUB_OUTPUT`: three lines, `archive`,
+    `binary_size`, and `archive_size`, in bytes. The size report's change from the last release
+    is this task's. `rust-toolchain.toml` installs no targets, so each job adds its own with
+    `rustup target add`. The `.tar.gz` comes from the runner's `tar`: GNU tar on Linux, which runs
+    `gzip`, which the Ubuntu image's README doesn't list, and bsdtar on macOS (TAR in
+    `docs/specs.md`). The archive records the runner user's owner and group names; GNU tar's and
+    bsdtar's `--numeric-owner` would store IDs instead, if that matters.
   - Depends: M5.2
   - Do: check RUNNERS in `docs/specs.md` for all six runner labels, then write
     `.github/workflows/release.yml` in dry-run mode, with the size report
@@ -1492,6 +1524,9 @@ apt, on every platform each channel serves.
     doesn't catch them: keep them out of the `Dockerfile`, or extend `deps` first. Check
     DOCKERFILE in `docs/specs.md` again, too.
   - Note (from M1.8): add `/Dockerfile` to the security-sensitive paths in `.github/CODEOWNERS`.
+  - Note (from M5.2): the image redistributes the binary, so section 4(d) of the Apache License
+    2.0 applies to it as to the archives. Carry the archive's `NOTICE` beside the licenses, which
+    changes invariant 5 in `docs/subsystems/release.md`, or decide otherwise with the maintainer.
   - Depends: M5.4
   - Do: check OCI-GHCR and ATTEST in `docs/specs.md`, then write the `Dockerfile` and the image
     job, as `docs/subsystems/release.md`, "Channels", describes.
@@ -1531,6 +1566,8 @@ apt, on every platform each channel serves.
     `winget install jabbott-iii.Agenticforge` (expect the version)
 
 - [ ] **M6.5 — release: `.deb` packages and a signed apt repository**
+  - Note (from M5.2): a package redistributes the binary, so it carries the archive's `NOTICE`
+    with the licenses, as section 4(d) of the Apache License 2.0 asks.
   - Depends: M5.4
   - Do: check DEB and APT-REPO in `docs/specs.md`; decide between `dpkg-deb` and writing the
     package here (`docs/02-dependency-policy.md`); build the packages, the repository index, its

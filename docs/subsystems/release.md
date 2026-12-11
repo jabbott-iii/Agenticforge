@@ -5,8 +5,8 @@ Releases, crates.io, Docker images on the GitHub Container Registry (GHCR), Home
 winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and channels). It is
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
-holds the policy: versions, the public API, and the checklist. The plan is built (M5.1); the rest
-is planned, in milestones M5 and M6.
+holds the policy: versions, the public API, and the checklist. The plan (M5.1) and the build
+(M5.2) are built; the rest is planned, in milestones M5 and M6.
 
 ## Why one build, many channels
 
@@ -60,20 +60,70 @@ isn't UTF-8, or any other argument. Like the catalog, it never reads a symbolic 
 
 ## Build
 
-Planned in M5.2. For each target, on its own runner ([`docs/03-platforms.md`](../03-platforms.md)):
+Built in M5.2 as described here, in `xtask/src/release_build/`.
+`cargo xtask release build --target <target> --out <dir>` builds the binary for one of the six
+targets in ADR-0011's table, smoke-tests it, and writes its archive. The release workflow (M5.3)
+runs it once for each target, on that target's runner
+([`docs/03-platforms.md`](../03-platforms.md)):
 
-1. `cargo build --locked --profile dist --target <target>`.
-2. A smoke test of the binary: `agenticforge --version` and `agenticforge list`, and on Linux a
-   short `agenticforge mcp doctrina` conversation.
-3. An archive, `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows, holding the binary,
-   `LICENSE`, Doctrina's license as `LICENSE-DOCTRINA`, and `README.md`. The runner's `tar`
-   writes the `.tar.gz`, and `xtask` writes the `.zip` stored, without compression, as
-   `docs/02-dependency-policy.md` records: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP. The
-   archive also carries the attribution notices of `cargobay-codec`'s `NOTICE` file, which the
-   binary compiles in ([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md)); M5.2
-   settles how.
-4. The binary's size, written to the job summary with the change from the last release
-   ([ADR-0014](../adr/0014-binary-size-tracked.md)).
+1. It reads the version from the root `Cargo.toml`, as the plan does, and asks
+   `cargo metadata --filter-platform <target>` for the packages that the binary compiles in:
+   every normal dependency of `agenticforge`, however deep, and no dev or build dependency
+   (CARGO-METADATA in `docs/specs.md`). Those packages go in the `NOTICE` file, below.
+2. `cargo build --locked --profile dist --target <target>`, for the `agenticforge` binary alone,
+   with Cargo's JSON messages, which give the binary's path. "Build profiles" in
+   `docs/05-release.md` sets the `dist` profile (CARGO-PROFILES in `docs/specs.md`).
+3. It stages the archive's files in `target/release-build/agenticforge-<version>-<target>/`,
+   emptied first: the binary, `LICENSE`, Doctrina's license as `LICENSE-DOCTRINA`, `NOTICE`, and
+   `README.md`. It copies only regular files, never through a symbolic link, and the copy keeps
+   the binary's permissions, so the binary stays executable.
+4. A smoke test of the staged binary, run in an empty folder,
+   `target/release-build/smoke-<target>/`, so that it can't lean on the repository:
+   - the first line of `agenticforge --version` is `agenticforge <version>`;
+   - the first line of `agenticforge list` is `Rules:`;
+   - on Linux, `agenticforge mcp doctrina` answers an `initialize` request, naming itself
+     `doctrina`, and then a `tools/list` request with at least one tool, one message to a line.
+5. The archive, in the `--out` folder, which it creates if needed:
+   `agenticforge-<version>-<target>.tar.gz`, or `.zip` for Windows. Either one holds a single
+   folder, `agenticforge-<version>-<target>/`, with the five files, so unpacking it puts nothing
+   else in the current folder. The runner's `tar -czf` writes the `.tar.gz` (TAR in
+   `docs/specs.md`). `xtask` writes the `.zip` itself, stored, without compression, because
+   `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, as `docs/02-dependency-policy.md` records. Each
+   of its entries has the date 1980-01-01 00:00, the earliest that a ZIP holds, so the same files
+   always give the same bytes (ZIP and CRC32 in `docs/specs.md`).
+6. The report. Standard output holds three `name=value` lines, `archive`, the archive's file
+   name, and `binary_size` and `archive_size`, in bytes, so that the workflow can append them to
+   `$GITHUB_OUTPUT` whole; what it says to people goes to standard error. The job summary with
+   the change from the last release ([ADR-0014](../adr/0014-binary-size-tracked.md), the binary's
+   size tracked) is the workflow's, in M5.3.
+
+It exits with code 0 when the archive is written, 1 when any step fails, and 2 for a command line
+it can't use: a missing or repeated `--target` or `--out`, one with no value, a target that isn't
+one of the six, an empty `--out`, or any other argument. A rerun replaces the staged files, the
+smoke folder, and an archive of the same name.
+
+### The `NOTICE` file
+
+Section 4(d) of the Apache License 2.0 asks that a redistribution of a work with a `NOTICE` file
+carry the attribution notices in it. The binary compiles in `cargobay-codec`, which has one
+([ADR-0016](../adr/0016-cargobay-codec-for-json-and-toml.md), `cargobay-codec` for JSON and
+TOML). So each archive carries a `NOTICE` that `release build` writes from what Cargo builds
+(the maintainer's choice on 2026-12-11), rather than a copy kept by hand that a dependency
+update could leave stale:
+
+- Agenticforge's name and copyright, and which license covers which files: the Apache License
+  2.0 in `LICENSE`, and the MIT License of Doctrina's rules and skills in `LICENSE-DOCTRINA`.
+- Each package that the binary compiles in, sorted by name, with its version, its license, and
+  its own `NOTICE` text unchanged, indented under it, or `none`. A package's `NOTICE` is the file
+  in its source folder, the folder of its `manifest_path`, whose name starts with `NOTICE` in any
+  case, such as `NOTICE` or `NOTICE.txt`.
+
+It refuses to build when a package's license isn't exactly `Apache-2.0`, because the archive carries
+the text of that license alone: a package under any other license, a Software Package Data Exchange
+(SPDX) expression such as `MIT OR Apache-2.0` included, needs a decision first on how the archive
+carries its license. It also refuses a source folder with more than one `NOTICE` file, and a
+`NOTICE` file that is a symbolic link or isn't UTF-8. The repository keeps no `NOTICE` file of its
+own, as chosen on 2026-12-06 (M2.1).
 
 ## Publish
 
@@ -119,5 +169,5 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
 | 1 | unit tests of `release plan` for every event and ref, in `xtask/src/release_plan.rs`, and the dry run on every pull request (M5.1, M5.3) |
 | 2 | a `release verify` step that compares the binary in every package with the archive's, byte for byte (M5.4, M6.1 to M6.5) |
 | 3 | unit tests of each manifest writer (M6.2 to M6.5), and of the plan's version check: a tag that isn't `v<version>`, a changelog with no usable section, and a version that SemVer doesn't allow (M5.1) |
-| 4 | unit tests of the archive and package writers that list their contents (M5.2, M6.5) |
+| 4 | unit tests of `release build` in `xtask/src/release_build/tests.rs` that list every file and its contents in the staged folder and in a `.zip`, and run the system's `tar` on a staged folder and list the archive (M5.2); and unit tests of the package writer (M6.5) |
 | 5 | an image check that lists every file in the image's layers (M6.1) |

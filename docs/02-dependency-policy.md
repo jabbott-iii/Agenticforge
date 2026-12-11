@@ -25,7 +25,7 @@ result here.
 | TOML reading and writing, for `.codex/config.toml` | `cargobay-codec` 0.1, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and its `Document` edits a file without touching the rest; the wrapper removes and replaces tables by their spans. `lunaferra-toml` 0.1.0 holds no code | Decided, M1.9; wrapped in `src/formats/toml.rs`, M4.1 |
 | YAML front matter in Doctrina's files | Write here: only the subset Doctrina uses (scalars, lists of strings, and maps of strings one level deep), read by `xtask` | Written in `xtask/src/front_matter.rs`, M2.1 |
 | The sections of a Markdown rule | Write here: split a rule at its `## Project details` heading | Written in `src/formats/markdown.rs`, M3.1 |
-| `.tar.gz` and `.zip` archives in `xtask` | The runners' `tar` (Platform) and a stored, uncompressed ZIP written here: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, which are Cargobay's tasks M10.7 and M10.2 ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | Decided, M1.9; planned, M5.2 |
+| `.tar.gz` and `.zip` archives in `xtask` | The runners' `tar` (Platform) and a stored, uncompressed ZIP written here: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, which are Cargobay's tasks M10.7 and M10.2 ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | Decided, M1.9; built in `xtask/src/release_build/`, M5.2 |
 | Debian packages and the apt repository's index | Evaluate `dpkg-deb` (Platform) against writing the `ar` and `tar` files here; GnuPG (Platform) signs the index | To evaluate, M6.5 |
 | SHA-256 checksums | The runner's `sha256sum` (Platform); never written here, because hashing is cryptography | Decided, [ADR-0012](adr/0012-first-party-release-and-check-tooling.md) |
 | Telling whether a file changed since it was installed | A 64-bit FNV-1a hash written here, from RFC 9923, used only to detect edits and never for security | Written in `src/install/hash.rs`, M2.5; stored in the record of installed entries, `src/install/record.rs`, M2.7 |
@@ -36,7 +36,7 @@ result here.
 | Snapshot tests | A helper written here, in `tests/common/` | Written, `assert_snapshot` in `tests/common/mod.rs`, M2.7 |
 | Property tests | A seeded generator written here, SplitMix64 in `src/test_rng.rs`, compiled only for the library's tests | Written, M4.1 |
 | Coverage | The `llvm-tools` component of the Rust toolchain (Platform), from a dated nightly toolchain, for branch coverage ([ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md)) | Built, `cargo xtask coverage`, M1.10 |
-| Dependency, link, coverage, benchmark, and release checks | `xtask` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)) | Built for dependencies (M1.5), links (M1.6), coverage (M1.10), the `list` benchmark (M2.8), and the plan of a release run (M5.1); planned for the rest of the release, M5.2 to M5.5 |
+| Dependency, link, coverage, benchmark, and release checks | `xtask` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)) | Built for dependencies (M1.5), links (M1.6), coverage (M1.10), the `list` benchmark (M2.8), the plan of a release run (M5.1), and the build and archive of each release target (M5.2); planned for the rest of the release, M5.3 to M5.5 |
 | Versions and the changelog | `cargo xtask release prepare` | Planned, M5.6 |
 | Signing and provenance | GitHub artifact attestations (Platform) | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |
 | Container base image | None: `FROM scratch` | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |

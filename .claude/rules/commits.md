@@ -17,8 +17,8 @@ so they can fill them in. Until **Git access** is filled in, treat it as "read-o
   `writing.md`, and `dependencies.md`, and in `roadmap-and-docs.md` when a planning document
   changed. After a change to `catalog/`, also the catalog commands that "Everyday commands" in
   `AGENTS.md` names, once tasks M2.1 and M2.2 build them.
-- **Never commit:** `target/`; the `dist/` and `work/` folders that the `cargo xtask release`
-  commands write (task M5.2); `.env` files; Claude Code's personal files,
+- **Never commit:** `target/`; the `dist/` folder that `cargo xtask release build --out dist`
+  writes (task M5.2); `.env` files; Claude Code's personal files,
   `.claude/settings.local.json` and `CLAUDE.local.md`; and `.claude/worktrees/`.
 - **Push effect:** a push to `main` runs CI (`ci.yml`) and CodeQL's scan (`codeql.yml`), which
   publish nothing. From task M5.4 on, a push of a version tag publishes a release to every

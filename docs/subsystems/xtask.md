@@ -27,7 +27,8 @@ listed in ADR-0012.
 | `bench` | Times `agenticforge list` and fails above the budget in `docs/00-overview.md` | M2.8 |
 | `new agent <name>`, `new mcp-server <name>` | Writes a module from its template and numbers it ([`modules.md`](modules.md)) | M4.3 |
 | `release plan --event <event> --ref <ref>` | Decides whether a run of the release workflow is a dry run or a release, or refuses it ([`release.md`](release.md), "Plan") | M5.1 |
-| `release build`, `release prepare`, and the channel commands | The rest of the release pipeline ([`release.md`](release.md)) | M5.2, M5.6, M6.1 to M6.5 |
+| `release build --target <target> --out <dir>` | Builds the binary for one release target with the `dist` profile, smoke-tests it, and writes its archive in `<dir>` ([`release.md`](release.md), "Build") | M5.2 |
+| `release prepare`, and the channel commands | The rest of the release pipeline ([`release.md`](release.md)) | M5.6, M6.1 to M6.5 |
 
 ## `deps`
 
@@ -305,22 +306,41 @@ describes. It reads the root `Cargo.toml` and, for a tag, `CHANGELOG.md`, and co
 catalog's generated files with the catalog through `catalog::stale`, which shares the code of
 `cargo xtask catalog` but reads no Git history. It writes no file: the plan goes to standard
 output, for the workflow to append to `$GITHUB_OUTPUT`. `main.rs` sends `release plan` to it, and
-rejects any other `release` command, such as the planned `release build`, as unknown, with exit
-code 2. It exits with code 0 when the run has a plan, 1 when the run is refused or a file can't
-be read, and 2 for a command line it can't use.
+rejects any `release` command it doesn't know, such as the planned `release prepare`, as unknown,
+with exit code 2. It exits with code 0 when the run has a plan, 1 when the run is refused or a
+file can't be read, and 2 for a command line it can't use.
 
 Each `release` command has a module of its own at the top of `xtask/src/`, named for the whole
-command, such as `release_plan.rs`, so that `cargo test -p xtask release_plan`, the filter in the
-roadmap's `Verify` line, matches its tests: a filter matches the test's whole path, such as
-`release_plan::tests::plans_a_dry_run_for_a_push_to_main`.
+command, such as `release_plan.rs` or `release_build/`, so that `cargo test -p xtask release_plan`,
+the filter in the roadmap's `Verify` line, matches its tests: a filter matches the test's whole
+path, such as `release_plan::tests::plans_a_dry_run_for_a_push_to_main`.
+
+## `release build`
+
+Built in M5.2, in `xtask/src/release_build/`, as "Build" in [`release.md`](release.md#build)
+describes. `mod.rs` holds the command: its arguments, the build, the staging, the archive, and
+the report. Three modules hold the parts that have rules of their own: `notice.rs` finds the
+packages the binary compiles in and writes the `NOTICE` text, `smoke.rs` holds the smoke test,
+and `zip.rs` writes a stored ZIP, with the CRC-32 it needs. The tests of `mod.rs` are in
+`tests.rs` beside it, as `src/clients/` keeps its own, so that `mod.rs` holds only the command.
+
+Cargo is the one in `CARGO`, which Cargo sets for the programs it runs, as for `bench`. The
+command takes the programs it runs, Cargo, `tar`, and the built binary, as `dyn Programs`, so the
+tests can stand in for them. Only the MCP server in the smoke test gets anything on its standard
+input. The command writes its archive in the `--out` folder, and everything else in
+`target/release-build/`: the staged archive folder and the smoke test's empty folder, both
+emptied at the start of each run. It exits with code 0 when the archive is written, 1 when any
+step fails, and 2 for a command line it can't use.
 
 ## Invariants
 
 1. A third-party package, action, or base image fails `deps`.
 2. A broken relative link or anchor fails `links`.
 3. No `xtask` command changes a file outside `target/` unless its job is to write one, and every
-   such command has a `--check` mode that writes nothing. `new` is the exception: it only adds a
+   such command has a `--check` mode that writes nothing. `new` is one exception: it only adds a
    folder that didn't exist, which `catalog --check` then checks with the rest of the catalog.
+   `release build` is the other: its job is to build, and it writes only its archive in the
+   `--out` folder, and its working files in `target/release-build/`.
 4. `coverage` fails when any total is below its floor, or when a test fails.
 5. `bench` fails when the median time of `agenticforge list` is over the limit, or when the build
    or a run fails, and passes at the limit.
@@ -331,6 +351,6 @@ roadmap's `Verify` line, matches its tests: a filter matches the test's whole pa
 | --- | --- |
 | 1 | unit tests beside the code in `xtask/src/deps/`, on fixture `cargo metadata` output, workflows, Dockerfiles, and folders with each kind of violation (M1.5); the JSON reader's tests are in `src/formats/json.rs` (M4.1) |
 | 2 | unit tests beside the code in `xtask/src/links/`, on fixture Markdown with each kind of link, broken links and anchors, and relative links in the root README, and the test `every_link_in_this_repository_resolves`, which runs the check on the repository itself, so `cargo test` fails on a broken link too (M1.6) |
-| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, `check_passes_when_everything_matches_and_writes_nothing` and `check_reports_each_stale_file_and_writes_nothing` (M2.2); `new`, which has no `--check`, writes only the module folder and the files `catalog` writes, as its tests in `xtask/src/new.rs` check (M4.3); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10) |
+| 3 | each command's tests run its `--check` mode on a clean and a changed fixture: for `sync-doctrina`, `checks_a_copy_that_matches_and_syncs_it_without_writing` and `check_reports_each_difference_and_writes_nothing` (M2.1), and for `catalog`, `check_passes_when_everything_matches_and_writes_nothing` and `check_reports_each_stale_file_and_writes_nothing` (M2.2); `new`, which has no `--check`, writes only the module folder and the files `catalog` writes, as its tests in `xtask/src/new.rs` check (M4.3); `coverage`'s tests check that every command it runs writes under `target/coverage/` (M1.10); and `release build`'s test `writes_only_the_archive_and_its_folders_under_target` lists every file before and after a build (M5.2) |
 | 4 | unit tests beside the code in `xtask/src/coverage/`, with a fake for `rustup`, Cargo, and the LLVM tools: the exact command lines, every error, the totals at, above, and below each floor, and the report's text; the parsers' tests run on Cargo's messages and `llvm-cov`'s JSON, valid and malformed (M1.10) |
 | 5 | unit tests beside the code in `xtask/src/bench.rs`, with a fake for Cargo, the binary, and the clock: the exact command lines, a median at, below, and one microsecond past the limit, a build or a run that fails, Cargo's messages valid and malformed, and the median of an odd, an even, and an empty count (M2.8) |

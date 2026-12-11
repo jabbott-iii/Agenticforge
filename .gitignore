@@ -1,9 +1,9 @@
 /target/
 
-# The folders that the `cargo xtask release` commands (task M5.2) write when run locally.
-# A release rebuilds them, so they are never committed.
+# The folder that `cargo xtask release build --out dist` (task M5.2) writes its archive in when
+# run locally. A release rebuilds it, so it is never committed. The command stages its other
+# files under /target/.
 /dist/
-/work/
 
 # Local environment files, which can hold secrets. Secrets appear only as
 # environment-variable names, so an example file may list names but never values.
