@@ -490,6 +490,14 @@ fn plan(root: &Path, renames: &[Rename]) -> Result<Plan, Error> {
     })
 }
 
+/// Returns the generated files under `root` that differ from what `cargo xtask catalog` would
+/// write, in the order the command writes them, without writing anything. Unlike `--check`, it
+/// reads only the working tree, not Git, so it needs no `origin/main`. `cargo xtask release plan`
+/// refuses a run when any differs (task M5.1).
+pub(crate) fn stale(root: &Path) -> Result<Vec<&'static str>, Error> {
+    Ok(plan(root, &[])?.report.stale)
+}
+
 /// Returns the register's lines of the entries in `catalog`, each with what the catalog holds
 /// for it, in the order of their numbers. A number whose entry isn't in `catalog` is left out.
 fn numbered<'a>(catalog: &'a Catalog, register: &'a Register) -> Vec<(&'a Line, &'a Found)> {
@@ -1146,6 +1154,33 @@ pub static RETIRED: &[Retired] = &[];
         assert_eq!(
             (fixture.read(NUMBERS), fixture.read(INDEX)),
             (NUMBERED.to_owned(), index)
+        );
+    }
+
+    #[test]
+    fn lists_the_stale_generated_files_without_git_or_writing() {
+        let fixture = Fixture::new("stale");
+        fixture.catalog(Mode::Write, &[]).unwrap();
+        assert_eq!(stale(fixture.root()).unwrap(), Vec::<&str>::new());
+        let index = fixture.read(INDEX);
+        fixture.write("catalog/doctrina/rules/go.md", "# Go\n\nWrite Go.\n");
+        fixture.remove(MODULES_RS);
+        assert_eq!(
+            stale(fixture.root()).unwrap(),
+            vec![NUMBERS, INDEX, MODULES_RS]
+        );
+        assert_eq!(
+            (
+                fixture.read(NUMBERS),
+                fixture.read(INDEX),
+                fixture.root().join(MODULES_RS).exists()
+            ),
+            (NUMBERED.to_owned(), index, false)
+        );
+        fixture.remove("catalog/doctrina/SOURCE");
+        assert_eq!(
+            stale(fixture.root()).unwrap_err(),
+            Error::Missing("catalog/doctrina/SOURCE".to_owned())
         );
     }
 

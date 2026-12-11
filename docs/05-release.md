@@ -36,7 +36,9 @@ to rise with each change, and `cargo xtask new`, which writes a module from its 
 task M4.4 added the first module, the MCP server `doctrina`, number 39, whose tools list, read,
 and search Doctrina's rules and skills when `agenticforge mcp doctrina` runs it, and task M4.5
 added the second, the MCP server `roadmap`, number 40, whose tools read a project's roadmap tasks
-and decision records.
+and decision records. In milestone M5, task M5.1 added `cargo xtask release plan`, which decides
+whether a run of the release workflow is a dry run or a release, and refuses a tag that doesn't
+match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -102,7 +104,8 @@ Every channel ships the six binaries that one release workflow run builds
 
 ## Release pipeline
 
-Planned; tasks M5.1 to M6.5 build it, and `docs/subsystems/release.md` describes it.
+Planned, except the plan of each run, which task M5.1 built; tasks M5.2 to M6.5 build the rest,
+and `docs/subsystems/release.md` describes it.
 
 1. On every pull request, `release.yml` runs a dry run: it plans the release, builds all six
    targets, runs each binary's smoke test, writes the archives and their checksums, and reports

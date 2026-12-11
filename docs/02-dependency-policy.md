@@ -36,7 +36,7 @@ result here.
 | Snapshot tests | A helper written here, in `tests/common/` | Written, `assert_snapshot` in `tests/common/mod.rs`, M2.7 |
 | Property tests | A seeded generator written here, SplitMix64 in `src/test_rng.rs`, compiled only for the library's tests | Written, M4.1 |
 | Coverage | The `llvm-tools` component of the Rust toolchain (Platform), from a dated nightly toolchain, for branch coverage ([ADR-0017](adr/0017-coverage-on-a-pinned-nightly.md)) | Built, `cargo xtask coverage`, M1.10 |
-| Dependency, link, coverage, benchmark, and release checks | `xtask` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)) | Built for dependencies (M1.5), links (M1.6), coverage (M1.10), and the `list` benchmark (M2.8); planned for releases, M5.1 |
+| Dependency, link, coverage, benchmark, and release checks | `xtask` ([ADR-0012](adr/0012-first-party-release-and-check-tooling.md)) | Built for dependencies (M1.5), links (M1.6), coverage (M1.10), the `list` benchmark (M2.8), and the plan of a release run (M5.1); planned for the rest of the release, M5.2 to M5.5 |
 | Versions and the changelog | `cargo xtask release prepare` | Planned, M5.6 |
 | Signing and provenance | GitHub artifact attestations (Platform) | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |
 | Container base image | None: `FROM scratch` | Decided, [ADR-0011](adr/0011-targets-and-channels.md) |

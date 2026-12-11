@@ -1,8 +1,8 @@
 # Roadmap
 
-**Status:** milestones M1, M2, M3, and M4 under way, with every task of M1 and M2 ticked and their
-exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, and M4.1 to
-M4.5 are ticked:
+**Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
+their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
+to M4.5, and M5.1 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -39,8 +39,10 @@ with `--check`, holds to a new version for each change, and `cargo xtask new` wr
 its template, and the first module, the MCP server `doctrina`, number 39, lists, reads, and
 searches Doctrina's rules and skills for an agent through `agenticforge mcp doctrina`, and the
 second, the MCP server `roadmap`, number 40, reads a project's roadmap tasks and decision records
-for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project.
-(2026-12-10)
+for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project, and
+`cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
+release, and refuses a tag that doesn't match the version in `Cargo.toml`, a version with no
+section in `CHANGELOG.md`, and a catalog whose generated files are stale. (2026-12-10)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1353,7 +1355,36 @@ both servers' tools, and the agent runs in Claude Code.
 **Goal:** every pull request proves that all six targets build, and a pushed tag publishes the
 binaries on GitHub Releases, with checksums and attestations, and the crate on crates.io.
 
-- [ ] **M5.1 — xtask: `cargo xtask release plan`**
+- [x] **M5.1 — xtask: `cargo xtask release plan`**
+  - Note: the maintainer's choice on 2026-12-10. A version's section in the root `CHANGELOG.md`
+    starts with the heading `## <version>`, such as `## 0.1.0`, as each module's `CHANGELOG.md`
+    writes its sections, and holds at least one line of text before the next heading of level one
+    or two. The GitHub Release shows the date, so the heading has none.
+  - Note: built on 2026-12-10 in `xtask/src/release_plan.rs`, as "Plan" in
+    `docs/subsystems/release.md` describes. A `pull_request`, with any ref, and a `push` of
+    `refs/heads/main` get a dry run; a `push` of `refs/tags/v<version>` gets a release. Any other
+    event, such as `workflow_dispatch`, a push to another branch, and any other ref are refused,
+    so a workflow that runs on something else fails instead of guessing. The plan reads the
+    version from `package.version` in the root `Cargo.toml`, and refuses a run in every mode when
+    `catalog::stale` finds a generated file of the catalog that differs, which reads only the
+    working tree, so it needs no `origin/main`. It reports every reason to refuse at once, exits
+    with 0, 1 when refused or when a file can't be read, and 2 for a command line it can't use,
+    and writes only `mode=dry-run` or `mode=release` and `version=<version>` on standard output.
+  - Note: the module is `release_plan.rs`, at the top of `xtask/src/` like the other commands,
+    rather than `release/plan.rs`, because a test filter matches the test's whole path: with
+    `release::plan::tests::…`, the `Verify` filter `release_plan` ran no test and still passed.
+    The `release` command line is dispatched in `xtask/src/main.rs`, which rejects
+    `release build` and the other planned commands as unknown. `main.rs`'s
+    `rejects_a_planned_command_as_unknown`, which used `release`, became two tests:
+    `rejects_an_unknown_command`, with `publish`, and
+    `rejects_a_planned_release_command_as_unknown`, with `release build`.
+  - Note: the event names and the refs were checked against GitHub's variables and events pages
+    on 2026-12-10 (GHA-USES in `docs/specs.md`).
+  - Note: `cargo xtask coverage` passed on 2026-12-10, with totals of lines 99.38%, branches
+    89.49%, regions 98.80%, and functions 99.05%. Every line of `release_plan.rs` runs; its two
+    branches that no test takes are the guards of two `matches!` assertions, which only a failing
+    test takes (ADR-0017). `parse_args` takes a `dyn Iterator`, so that one copy of it is
+    compiled and counted.
   - Depends: M1.7
   - Do: build `release plan` as `docs/subsystems/release.md`, "Plan", describes.
   - Accept: each event and ref gives the expected mode, and a tag that doesn't match the version or
@@ -1366,6 +1397,9 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     `NOTICE` file reads "Cargobay" and "Copyright 2026 Joseph Anthony Abbott III"; section 4(d)
     of the Apache License 2.0 asks that a distributed Derivative Work carry those notices, so
     decide how the archives carry them (ADR-0016).
+  - Note (from M5.1): name the module `xtask/src/release_build.rs`, so that the `Verify` filter
+    `release_build` matches its tests, and add it to the `release` dispatch in
+    `xtask/src/main.rs`. The plan's `version` output is the version for the archives' names.
   - Depends: M1.9, M5.1
   - Do: set the `dist` profile (`docs/05-release.md`), and build the build, smoke test, archive,
     and size report as `docs/subsystems/release.md`, "Build", describes.
@@ -1375,6 +1409,13 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     archive in `dist/` and exit 0); `cargo test -p xtask --locked release_build` (expect pass)
 
 - [ ] **M5.3 — ci: the release dry run for six targets**
+  - Note (from M5.1): run the plan in a step with an `id`, as `cargo xtask release plan --event
+    "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"`, and give later jobs its `mode`
+    and `version` outputs. The variables keep the ref, which a tag's pusher chooses, out of a
+    `${{ }}` expression in the script. The plan refuses every event other
+    than `pull_request` and `push`, and a push of a branch other than `main`, so the workflow's
+    `on` lists only those and the tags. It needs no Git history, and only the files of the
+    checkout.
   - Depends: M5.2
   - Do: check RUNNERS in `docs/specs.md` for all six runner labels, then write
     `.github/workflows/release.yml` in dry-run mode, with the size report
@@ -1420,6 +1461,12 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     (expect `src/`, `catalog/`, and the root files, and no `docs/`, `.github/`, or `xtask/`)
 
 - [ ] **M5.6 — xtask: `cargo xtask release prepare`**
+  - Note (from M5.1): write each version's section in `CHANGELOG.md` under the heading
+    `## <version>`, with its notes below, the maintainer's choice on 2026-12-10. `release plan`
+    refuses a tag whose version has no such section, an empty one, or more than one
+    (`check_section` in `xtask/src/release_plan.rs`). Name the module
+    `xtask/src/release_prepare.rs`, so that the `Verify` filter `release_prepare` matches its
+    tests.
   - Depends: M5.1
   - Do: build `release prepare`, which reads the Conventional Commits since the last tag, chooses
     the next version as `docs/05-release.md`, "Versioning", says, and writes the new section of

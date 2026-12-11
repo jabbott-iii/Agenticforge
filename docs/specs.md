@@ -42,7 +42,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05, and the `llvm-cov` guide read again 2026-12-10; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-04 | M1.7, M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
-| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` and `doctrina-sync.yml` use, the workflow commands, and the inputs of `actions/checkout` | docs fetched 2026-12-04 and 2026-12-09; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09 | M1.5, M1.7, M3.4, M5.3 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml` and `doctrina-sync.yml` use, the workflow commands, the inputs of `actions/checkout`, and the event names and refs a run gets | docs fetched 2026-12-04, 2026-12-09, and 2026-12-10; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09; the event names and refs for M5.1 Verified, 2026-12-10 | M1.5, M1.7, M3.4, M5.1, M5.3 |
 | GHA-TOKEN | GitHub Actions: `GITHUB_TOKEN`, the events it can start, scheduled and manual runs, and the setting that lets workflows open pull requests | docs fetched 2026-12-09 | https://docs.github.com/en/actions/concepts/security/github_token | Partial, 2026-12-09 | M3.4 |
 | GH-CLI | The GitHub CLI's `pr`, `workflow run`, and `auth setup-git` commands and its variables; `git push --force-with-lease`; the commit identity in `actions/checkout`'s README | the manual fetched 2026-12-09; GitHub CLI 2.106.0 on the `ubuntu-24.04` image 20261129.29.1; Git 2.56.1 | https://cli.github.com/manual/ | Partial, 2026-12-09 | M3.4 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
@@ -1070,6 +1070,24 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
     `if` and `env` can read `steps.<step_id>.outputs.<name>`; and that `RUNNER_TEMP` is a
     temporary folder emptied at the start and end of each job. The first run on GitHub checks
     them (M3.4).
+- Read on 2026-12-10 for `cargo xtask release plan` (task M5.1) from the variables reference,
+  the events reference
+  (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
+  and the contexts reference
+  (https://docs.github.com/en/actions/reference/workflows-and-actions/contexts), none of which
+  shows a version or date. Status: Verified for the facts below, each read verbatim; the fetch
+  didn't reach the `push` section of the events reference, so nothing here comes from it.
+  - `GITHUB_EVENT_NAME` is "The name of the event that triggered the workflow", and
+    `github.event_name` is the same name in the `github` context. The events are named `push`
+    and `pull_request`, as the events reference's headings and `on:` examples write them.
+  - `GITHUB_REF` is the fully formed ref. "For workflows triggered by `push`, this is the branch or
+    tag ref that was pushed"; "for branches the format is `refs/heads/<branch_name>`", and "For
+    tags it is `refs/tags/<tag_name>`". For a `pull_request` that wasn't merged, it is
+    `refs/pull/<pr_number>/merge`, which the events reference calls the "PR merge branch". A
+    `pull_request` closed by a merge gets the branch it merged into, and `pull_request_target`
+    the base branch.
+  - `GITHUB_REF_TYPE` is "The type of ref that triggered the workflow run. Valid values are
+    `branch` or `tag`." `release plan` doesn't read it: the ref's prefix says the same.
 
 ### GHA-TOKEN: `GITHUB_TOKEN`, scheduled and manual runs, and pull requests from a workflow
 

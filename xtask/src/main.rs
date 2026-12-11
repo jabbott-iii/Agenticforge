@@ -19,11 +19,12 @@
 //! Its commands so far are `bench`, the timing of `agenticforge list` in [`bench`](mod@bench),
 //! `catalog`, the number register and the generated files in [`catalog`], `coverage`, the coverage
 //! measurement in [`coverage`], `deps`, the dependency check in [`deps`], `links`, the link check
-//! in [`links`], `new`, the module scaffold in [`new`](mod@new), and `sync-doctrina`, the Doctrina
-//! copy in [`sync_doctrina`].
+//! in [`links`], `new`, the module scaffold in [`new`](mod@new), `release plan`, the plan of a
+//! release workflow run in [`release_plan`], and `sync-doctrina`, the Doctrina copy in
+//! [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
-//! other command line is a usage error, so that a planned command such as `cargo xtask release`
-//! can't appear to pass before it exists.
+//! other command line is a usage error, so that a planned command such as
+//! `cargo xtask release build` can't appear to pass before it exists.
 
 mod bench;
 mod catalog;
@@ -32,6 +33,7 @@ mod deps;
 mod front_matter;
 mod links;
 mod new;
+mod release_plan;
 mod repo;
 mod sync_doctrina;
 
@@ -66,6 +68,13 @@ fn run(
             (Some("new"), first) => {
                 return new::run(first.into_iter().chain(args), stdout, stderr);
             }
+            (Some("release"), Some(sub)) if sub == "plan" => {
+                return release_plan::run(args, stdout, stderr);
+            }
+            (Some("release"), Some(sub)) => {
+                format!("unknown command `release {}`", sub.display())
+            }
+            (Some("release"), None) => "`release` needs a command".to_owned(),
             (Some("sync-doctrina"), first) => {
                 return sync_doctrina::run(first.into_iter().chain(args), stdout, stderr);
             }
@@ -92,6 +101,7 @@ fn run(
          \x20 deps           check the packages, actions, and base images against dependencies.md\n\
          \x20 links          check the links and anchors in the Markdown files\n\
          \x20 new            write an agent or MCP server module from its template, and number it\n\
+         \x20 release plan   decide whether a release workflow run is a dry run or a release\n\
          \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
          docs/subsystems/xtask.md lists the planned commands"
     );
@@ -122,6 +132,7 @@ mod tests {
              \x20 deps           check the packages, actions, and base images against dependencies.md\n\
              \x20 links          check the links and anchors in the Markdown files\n\
              \x20 new            write an agent or MCP server module from its template, and number it\n\
+             \x20 release plan   decide whether a release workflow run is a dry run or a release\n\
              \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
              docs/subsystems/xtask.md lists the planned commands\n"
         )
@@ -133,10 +144,39 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_planned_command_as_unknown() {
+    fn rejects_an_unknown_command() {
+        assert_eq!(
+            run_on(vec!["publish".into()]),
+            (2, message("unknown command `publish`"))
+        );
+    }
+
+    #[test]
+    fn rejects_a_planned_release_command_as_unknown() {
+        assert_eq!(
+            run_on(vec!["release".into(), "build".into(), "--target".into()]),
+            (2, message("unknown command `release build`"))
+        );
+    }
+
+    #[test]
+    fn rejects_release_without_a_command() {
         assert_eq!(
             run_on(vec!["release".into()]),
-            (2, message("unknown command `release`"))
+            (2, message("`release` needs a command"))
+        );
+    }
+
+    #[test]
+    fn passes_the_arguments_after_release_plan_to_it() {
+        assert_eq!(
+            run_on(vec!["release".into(), "plan".into(), "--event".into()]),
+            (
+                2,
+                "cargo xtask release plan: `--event` needs a value\n\
+                 usage: cargo xtask release plan --event <event> --ref <ref>\n"
+                    .to_owned()
+            )
         );
     }
 

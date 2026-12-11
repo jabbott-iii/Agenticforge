@@ -5,8 +5,8 @@ Releases, crates.io, Docker images on the GitHub Container Registry (GHCR), Home
 winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and channels). It is
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
-holds the policy: versions, the public API, and the checklist. Everything below is planned, in
-milestones M5 and M6.
+holds the policy: versions, the public API, and the checklist. The plan is built (M5.1); the rest
+is planned, in milestones M5 and M6.
 
 ## Why one build, many channels
 
@@ -18,14 +18,45 @@ needs a rerun of that job alone.
 
 ## Plan
 
-Planned in M5.1. `cargo xtask release plan --event <event> --ref <ref>` decides the run's mode and
-writes it for the workflow:
+Built in M5.1 as described here, in `xtask/src/release_plan.rs`.
+`cargo xtask release plan --event <event> --ref <ref>` decides the run's mode and writes it for
+the workflow. `<event>` is the name of the GitHub Actions event that started the run, and `<ref>`
+its fully formed Git ref, as GitHub gives them in `GITHUB_EVENT_NAME` and `GITHUB_REF` (GHA-USES
+in `docs/specs.md`):
 
 | Mode | When | Publishes |
 | --- | --- | --- |
-| dry run | every pull request and every push to `main` | nothing |
-| release | a pushed tag `v<version>` that matches the version in `Cargo.toml` and has a section in `CHANGELOG.md` | everything |
-| refuse | a tag that doesn't match, or a stale catalog index | nothing; the run fails |
+| dry run | every pull request (`pull_request`, with any ref) and every push to `main` (`push` of `refs/heads/main`) | nothing |
+| release | a pushed tag `v<version>` (`push` of `refs/tags/v<version>`) that matches the version in `Cargo.toml` and has a section in `CHANGELOG.md` | everything |
+| refuse | a tag that doesn't match, a version with no section, a stale catalog index, or any other event or ref | nothing; the run fails |
+
+It refuses what it doesn't know because a workflow that starts on an event the plan doesn't name,
+such as `workflow_dispatch`, or on a push to another branch, is misconfigured. A failed run shows
+that at once, where a guessed dry run would hide it, and only the exact tag form can ever publish.
+
+- **The version** is `package.version` in the root `Cargo.toml`. Cargo already requires SemVer
+  there, so the plan only checks that each character is one SemVer allows (ASCII letters,
+  digits, `.`, `-`, and `+`), which keeps the `version` output on one line. A pre-release, such
+  as `0.2.0-rc.1` with the tag `v0.2.0-rc.1`, is a release like any other.
+- **The changelog's section** starts with the line `## <version>`, such as `## 0.1.0`, with
+  nothing after the version but spaces, as each module's `CHANGELOG.md` writes its sections (the
+  maintainer's choice on 2026-12-10). It needs at least one line of text before the next heading
+  of level one or two, or the end of the file, because the GitHub Release will take its notes from it
+  (M5.4); a heading of level three, such as `### Fixes`, is part of it. A missing
+  `CHANGELOG.md`, no such section, an empty one, and two with the same heading are refused.
+  `cargo xtask release prepare` will write the sections (M5.6). Only a release reads the
+  changelog.
+- **The catalog index is stale** when any of the files that `cargo xtask catalog` generates, the
+  register, the index, and `src/modules.rs`, differs from what it would write. This is checked in
+  every mode. Unlike `catalog --check`, it reads only the working tree, so a tag's checkout needs
+  no Git history.
+
+It reports every reason to refuse at once. Its standard output holds only the plan, as two
+`name=value` lines, `mode` (`dry-run` or `release`) and `version`, so the workflow can append it
+to `$GITHUB_OUTPUT` whole; what it says to people goes to standard error. It exits with code 0
+when the run has a plan, 1 when the run is refused or a file can't be read, and 2 for a command
+line it can't use: a missing or repeated `--event` or `--ref`, one with no value or a value that
+isn't UTF-8, or any other argument. Like the catalog, it never reads a symbolic link.
 
 ## Build
 
@@ -85,8 +116,8 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
 
 | Invariant | Test |
 | --- | --- |
-| 1 | unit tests of `release plan` for every event and ref, and the dry run on every pull request (M5.1, M5.3) |
+| 1 | unit tests of `release plan` for every event and ref, in `xtask/src/release_plan.rs`, and the dry run on every pull request (M5.1, M5.3) |
 | 2 | a `release verify` step that compares the binary in every package with the archive's, byte for byte (M5.4, M6.1 to M6.5) |
-| 3 | unit tests of each manifest writer, and the plan's version check (M5.1, M6.2 to M6.5) |
+| 3 | unit tests of each manifest writer (M6.2 to M6.5), and of the plan's version check: a tag that isn't `v<version>`, a changelog with no usable section, and a version that SemVer doesn't allow (M5.1) |
 | 4 | unit tests of the archive and package writers that list their contents (M5.2, M6.5) |
 | 5 | an image check that lists every file in the image's layers (M6.1) |

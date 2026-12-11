@@ -26,7 +26,8 @@ listed in ADR-0012.
 | `catalog`, `--check`, `--rename <old> <new>` | Numbers the catalog's entries in the register and writes the generated index and `src/modules.rs`, or checks them, the numbers on `main`, and the modules' versions ([`catalog.md`](catalog.md)) | M2.2, M4.3 |
 | `bench` | Times `agenticforge list` and fails above the budget in `docs/00-overview.md` | M2.8 |
 | `new agent <name>`, `new mcp-server <name>` | Writes a module from its template and numbers it ([`modules.md`](modules.md)) | M4.3 |
-| `release plan`, `build`, `prepare`, and the channel commands | The release pipeline ([`release.md`](release.md)) | M5.1, M5.2, M5.6, M6.1 to M6.5 |
+| `release plan --event <event> --ref <ref>` | Decides whether a run of the release workflow is a dry run or a release, or refuses it ([`release.md`](release.md), "Plan") | M5.1 |
+| `release build`, `release prepare`, and the channel commands | The rest of the release pipeline ([`release.md`](release.md)) | M5.2, M5.6, M6.1 to M6.5 |
 
 ## `deps`
 
@@ -296,6 +297,22 @@ limit holds only on the hardware it was set for; the maintainer runs it before e
 (`docs/05-release.md`, "Release checklist"). `measure` takes the programs it runs as
 `dyn Programs`, as `coverage` does, so the tests can stand in for Cargo, the binary, and the
 clock.
+
+## `release plan`
+
+Built in M5.1, in `xtask/src/release_plan.rs`, as "Plan" in [`release.md`](release.md#plan)
+describes. It reads the root `Cargo.toml` and, for a tag, `CHANGELOG.md`, and compares the
+catalog's generated files with the catalog through `catalog::stale`, which shares the code of
+`cargo xtask catalog` but reads no Git history. It writes no file: the plan goes to standard
+output, for the workflow to append to `$GITHUB_OUTPUT`. `main.rs` sends `release plan` to it, and
+rejects any other `release` command, such as the planned `release build`, as unknown, with exit
+code 2. It exits with code 0 when the run has a plan, 1 when the run is refused or a file can't
+be read, and 2 for a command line it can't use.
+
+Each `release` command has a module of its own at the top of `xtask/src/`, named for the whole
+command, such as `release_plan.rs`, so that `cargo test -p xtask release_plan`, the filter in the
+roadmap's `Verify` line, matches its tests: a filter matches the test's whole path, such as
+`release_plan::tests::plans_a_dry_run_for_a_push_to_main`.
 
 ## Invariants
 
