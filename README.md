@@ -51,7 +51,9 @@ command that starts a new one. Task M4.4 added the first module, the MCP server 
 the binary, even ones the project hasn't installed. Task M4.5 added the second, the MCP server
 `roadmap`: `agenticforge mcp roadmap` lets a coding agent read the project's roadmap tasks and
 decision records, such as the next task it can start, without reading the whole roadmap.
-`agenticforge add` can't install a module until tasks M4.6 and M4.7.
+Task M4.6, which still needs checking with the clients themselves, lets `agenticforge add` put
+both servers in the configuration file of each client the project uses; `agenticforge add` can't
+install an agent until task M4.7.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 

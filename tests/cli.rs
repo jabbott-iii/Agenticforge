@@ -26,9 +26,9 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
-use agenticforge::catalog;
 use agenticforge::cli::{self, Context, Exit, Interaction};
 use agenticforge::install::{self, Project};
+use agenticforge::{catalog, formats};
 use common::{TempProject, assert_snapshot};
 
 /// The fixture project's `AGENTS.md`, the project's own text, which `add` keeps.
@@ -278,7 +278,8 @@ fn normalized_record(record: &str) -> String {
 }
 
 /// Checks that each hash in the record is the hash of the file it names, as the project holds it,
-/// and that a rule's file, under `.claude/rules/`, also has the hash of its general text.
+/// and that a rule's file, under `.claude/rules/`, also has the hash of its general text; and
+/// that each hash of an entry in a configuration file is that entry's hash.
 fn assert_record_hashes(project: &TempProject) {
     let record = project.read(".agenticforge/installed");
     let files = record.lines().filter_map(|line| line.strip_prefix("  "));
@@ -286,6 +287,20 @@ fn assert_record_hashes(project: &TempProject) {
     for file in files {
         let words: Vec<&str> = file.split(' ').collect();
         let text = project.read(words[0]);
+        if let [path, key, hash] = words[..]
+            && let Some(format) = install::ConfigFormat::of_name(path)
+            && key.contains('.')
+        {
+            let config = install::Config::parse(format, Some(&text)).unwrap();
+            let found = config.hash_at(&install::ConfigKey::parse(key).unwrap());
+            assert_eq!(
+                found.map(|found| format!("{found:016x}")).as_deref(),
+                Some(hash),
+                "{file}"
+            );
+            count += 1;
+            continue;
+        }
         let mut expected = vec![
             words[0].to_owned(),
             format!("{:016x}", install::fnv1a(text.as_bytes())),
@@ -435,18 +450,422 @@ fn add_with_an_unknown_number_exits_with_2_and_writes_nothing() {
     assert_eq!(project.contents(), before);
 }
 
-#[test]
-fn add_with_the_number_of_an_mcp_server_exits_with_2_and_writes_nothing() {
-    // Until tasks M4.6 and M4.7 install modules, `add` refuses their numbers.
+/// The `.mcp.json` of a project that holds two servers of the user's own, `issues` and `docs`.
+const FIXTURE_MCP_JSON: &str = include_str!("fixtures/formats/mcp.json");
+
+/// The `.codex/config.toml` of a project that holds two servers of the user's own and other
+/// settings, with comments.
+const FIXTURE_CODEX_CONFIG: &str = include_str!("fixtures/formats/codex-config.toml");
+
+/// What `add 39,40` prints for [`project_with_every_client`], before it asks or writes.
+const MCP_ADD_PLAN: &str = "Clients: claude-code, codex, cursor, gemini-cli\n\
+                            Plan:\n  \
+                            edit          .codex/config.toml\n                  \
+                            add mcp_servers.doctrina, which runs agenticforge mcp doctrina\n                  \
+                            add mcp_servers.roadmap, which runs agenticforge mcp roadmap\n  \
+                            create        .cursor/mcp.json\n                  \
+                            add mcpServers.doctrina, which runs agenticforge mcp doctrina \
+                            --root ${workspaceFolder}\n                  \
+                            add mcpServers.roadmap, which runs agenticforge mcp roadmap \
+                            --root ${workspaceFolder}\n  \
+                            create        .gemini/settings.json\n                  \
+                            add mcpServers.doctrina, which runs agenticforge mcp doctrina\n                  \
+                            add mcpServers.roadmap, which runs agenticforge mcp roadmap\n                  \
+                            add \"AGENTS.md\" to context.fileName\n  \
+                            edit          .mcp.json\n                  \
+                            add mcpServers.doctrina, which runs agenticforge mcp doctrina\n                  \
+                            add mcpServers.roadmap, which runs agenticforge mcp roadmap\n  \
+                            update block  AGENTS.md\n  \
+                            create        .agenticforge/installed\n\
+                            Written again from what they hold, with two-space indentation, which \
+                            may change how a number is spelled: .mcp.json\n";
+
+/// What `add 39` prints, before it asks or writes, for the fixture project with the `.mcp.json`
+/// and `.codex/config.toml` of [`project_with_every_client`], as `docs/cli.md` shows it.
+const MCP_ADD_ONE_PLAN: &str = "Clients: claude-code, codex\n\
+                                Plan:\n  \
+                                edit          .codex/config.toml\n                  \
+                                add mcp_servers.doctrina, which runs agenticforge mcp doctrina\n  \
+                                edit          .mcp.json\n                  \
+                                add mcpServers.doctrina, which runs agenticforge mcp doctrina\n  \
+                                update block  AGENTS.md\n  \
+                                create        .agenticforge/installed\n\
+                                Written again from what they hold, with two-space indentation, \
+                                which may change how a number is spelled: .mcp.json\n";
+
+/// What `add 39 --yes` prints to standard error when `.mcp.json` holds a server named `doctrina`
+/// that Agenticforge didn't write, as `docs/cli.md` shows it.
+const MCP_ENTRY_ERROR: &str = "error: the entry mcpServers.doctrina in \".mcp.json\" is there \
+                               already, and Agenticforge didn't write it\n\
+                               Agenticforge didn't write that entry. Pass `--force` to replace \
+                               it, or rename or remove it, then run the command again.\n";
+
+/// A copy of the fixture project that uses Claude Code, Codex, Cursor, and Gemini CLI, whose
+/// `.mcp.json` and `.codex/config.toml` hold servers and settings of the user's own, and which has
+/// no configuration file for Cursor or Gemini CLI, only their folders.
+fn project_with_every_client() -> TempProject {
     let project = TempProject::from_fixture("claude-code");
+    project.write(".mcp.json", FIXTURE_MCP_JSON);
+    project.write(".codex/config.toml", FIXTURE_CODEX_CONFIG);
+    std::fs::create_dir(project.path(".cursor")).unwrap();
+    std::fs::create_dir(project.path(".gemini")).unwrap();
+    project
+}
+
+/// The JSON entry of the MCP server `name`, at the indentation of a member of `mcpServers`, with
+/// `first` before the command, and `after` after the server's name among the arguments.
+fn json_server(name: &str, first: &str, after: &[&str]) -> String {
+    let args = ["mcp", name]
+        .iter()
+        .chain(after)
+        .map(|arg| format!("        \"{arg}\""))
+        .collect::<Vec<_>>()
+        .join(",\n");
+    format!(
+        "    \"{name}\": {{\n{first}      \"command\": \"agenticforge\",\n      \"args\": [\n\
+         {args}\n      ]\n    }}"
+    )
+}
+
+/// A JSON file that holds only `mcpServers`, with `servers`, then `rest`, the other members of the
+/// top level, each line indented and ending with a line break.
+fn json_file(servers: &[String], rest: &str) -> String {
+    let servers = if servers.is_empty() {
+        "{}".to_owned()
+    } else {
+        format!("{{\n{}\n  }}", servers.join(",\n"))
+    };
+    let rest = if rest.is_empty() {
+        String::new()
+    } else {
+        format!(",\n{rest}")
+    };
+    format!("{{\n  \"mcpServers\": {servers}{rest}\n}}\n")
+}
+
+/// The bridge that has Gemini CLI read `AGENTS.md`, as a member of the top level.
+const GEMINI_BRIDGE: &str = "  \"context\": {\n    \"fileName\": [\n      \"AGENTS.md\",\n      \
+                             \"GEMINI.md\"\n    ]\n  }";
+
+/// The TOML table of the MCP server `name`, with a blank line before it.
+fn toml_server(name: &str) -> String {
+    format!("\n[mcp_servers.{name}]\ncommand = \"agenticforge\"\nargs = [\"mcp\", \"{name}\"]\n")
+}
+
+/// The command and arguments of the server `name` in the JSON file `text`.
+fn json_command(text: &str, name: &str) -> Vec<String> {
+    let root = formats::json::parse(text.as_bytes()).unwrap();
+    let server = root.get("mcpServers").unwrap().get(name).unwrap();
+    let string = |value: &formats::json::Value| match value {
+        formats::json::Value::String(text) => text.clone(),
+        other => panic!("{other:?} isn't a string"),
+    };
+    let formats::json::Value::Array(args) = server.get("args").unwrap() else {
+        panic!("the arguments of {name} aren't an array");
+    };
+    let mut command = vec![string(server.get("command").unwrap())];
+    command.extend(args.iter().map(string));
+    command
+}
+
+/// The command and arguments of the server `name` in the TOML file `text`.
+fn toml_command(text: &str, name: &str) -> Vec<String> {
+    let document = formats::toml::Document::parse(text.as_bytes()).unwrap();
+    let string = |value: &formats::toml::Value| match &value.kind {
+        formats::toml::ValueKind::String(text) => text.clone(),
+        other => panic!("{other:?} isn't a string"),
+    };
+    let command = document.get(&["mcp_servers", name, "command"]).unwrap();
+    let args = document.get(&["mcp_servers", name, "args"]).unwrap();
+    let formats::toml::ValueKind::Array(args) = &args.kind else {
+        panic!("the arguments of {name} aren't an array");
+    };
+    let mut words = vec![string(command)];
+    words.extend(args.items().iter().map(string));
+    words
+}
+
+#[test]
+fn mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds() {
+    let project = project_with_every_client();
+    assert_output(
+        &agenticforge_in(&project, &["add", "39,40", "--yes"]),
+        Exit::Success,
+        &format!("{MCP_ADD_PLAN}Done.\n"),
+        "",
+    );
+    // `.mcp.json` keeps the user's servers, and the two servers follow them.
+    let user_servers = FIXTURE_MCP_JSON
+        .strip_prefix("{\n  \"mcpServers\": {\n")
+        .and_then(|text| text.strip_suffix("\n  }\n}\n"))
+        .unwrap();
+    let servers = [
+        user_servers.to_owned(),
+        json_server("doctrina", "", &[]),
+        json_server("roadmap", "", &[]),
+    ];
+    assert_eq!(project.read(".mcp.json"), json_file(&servers, ""));
+    // The Codex configuration changes only where the two tables go, after its other servers.
+    let tables = format!("{}{}", toml_server("doctrina"), toml_server("roadmap"));
+    assert_eq!(
+        project.read(".codex/config.toml"),
+        FIXTURE_CODEX_CONFIG.replace(
+            "\"\"\"\n\n[profiles.fast]",
+            &format!("\"\"\"\n{tables}\n[profiles.fast]")
+        )
+    );
+    let cursor = ["doctrina", "roadmap"].map(|name| {
+        json_server(
+            name,
+            "      \"type\": \"stdio\",\n",
+            &["--root", "${workspaceFolder}"],
+        )
+    });
+    assert_eq!(project.read(".cursor/mcp.json"), json_file(&cursor, ""));
+    let gemini = ["doctrina", "roadmap"].map(|name| json_server(name, "", &[]));
+    assert_eq!(
+        project.read(".gemini/settings.json"),
+        json_file(&gemini, GEMINI_BRIDGE)
+    );
+    // Each client's entry runs `agenticforge mcp <name>`.
+    for name in ["doctrina", "roadmap"] {
+        let start = ["agenticforge", "mcp", name];
+        for path in [".mcp.json", ".cursor/mcp.json", ".gemini/settings.json"] {
+            let command = json_command(&project.read(path), name);
+            assert_eq!(command[..3], start, "{path}");
+        }
+        let command = toml_command(&project.read(".codex/config.toml"), name);
+        assert_eq!(command, start, ".codex/config.toml");
+    }
+    assert!(project.read("AGENTS.md").contains(
+        "MCP servers are started with `agenticforge mcp <name>`: `doctrina`, `roadmap`.\n"
+    ),);
+    assert_record_hashes(&project);
+    let record = project.read(".agenticforge/installed");
+    assert!(
+        record.contains(
+            "39 mcp-server doctrina 0.1.1\n  \
+             .codex/config.toml mcp_servers.doctrina "
+        ),
+        "{record}"
+    );
+}
+
+#[test]
+fn mcp_entries_are_left_as_they_are_when_add_runs_again() {
+    let project = project_with_every_client();
+    let first = agenticforge_in(&project, &["add", "39", "--yes"]);
+    assert_eq!(first.status.code(), Some(0));
     let before = project.contents();
     assert_output(
-        &agenticforge_in(&project, &["add", "19", "39", "--yes"]),
-        Exit::Usage,
+        &agenticforge_in(&project, &["add", "39", "--yes"]),
+        Exit::Success,
+        "Nothing to add: every entry named is already installed.\n",
         "",
-        "error: entry 39 is the mcp-server doctrina, which this version of agenticforge can't \
-         install yet\n\
-         Leave its number out: this version installs only rules and skills.\n",
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn mcp_entries_are_removed_and_the_other_servers_and_settings_stay() {
+    let project = project_with_every_client();
+    let added = agenticforge_in(&project, &["add", "39,40", "--yes"]);
+    assert_eq!(added.status.code(), Some(0));
+    let output = agenticforge_in(&project, &["remove", "39,40", "--yes"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(project.read(".mcp.json"), FIXTURE_MCP_JSON);
+    assert_eq!(project.read(".codex/config.toml"), FIXTURE_CODEX_CONFIG);
+    // The files Agenticforge created stay, and so does the bridge, which other entries need.
+    assert_eq!(project.read(".cursor/mcp.json"), json_file(&[], ""));
+    assert_eq!(
+        project.read(".gemini/settings.json"),
+        json_file(&[], GEMINI_BRIDGE)
+    );
+    assert!(
+        !project
+            .read(".agenticforge/installed")
+            .contains("mcp-server")
+    );
+}
+
+#[test]
+fn mcp_entries_examples_in_the_reference_are_what_the_binary_prints() {
+    let project = TempProject::from_fixture("claude-code");
+    project.write(".mcp.json", FIXTURE_MCP_JSON);
+    project.write(".codex/config.toml", FIXTURE_CODEX_CONFIG);
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["add", "39"]),
+        Exit::Declined,
+        MCP_ADD_ONE_PLAN,
+        "error: nothing was written, because no one can be asked: standard input or standard \
+         output isn't a terminal\n\
+         Pass `--yes` to apply the plan without asking.\n",
+    );
+    assert_eq!(project.contents(), before);
+    let reference = include_str!("../docs/cli.md");
+    assert!(
+        reference.contains(&format!("```text\n{MCP_ADD_ONE_PLAN}```\n")),
+        "docs/cli.md lacks the plan of `add` for an MCP server"
+    );
+    assert!(
+        reference.contains(&format!("```text\n{MCP_ENTRY_ERROR}```\n")),
+        "docs/cli.md lacks the error of `add` for an entry in the way"
+    );
+}
+
+#[test]
+fn mcp_entries_exit_with_3_and_write_nothing_when_an_entry_it_did_not_write_is_in_the_way() {
+    let project = project_with_every_client();
+    let theirs = json_server("doctrina", "", &["--theirs"]);
+    let user_servers = FIXTURE_MCP_JSON
+        .strip_prefix("{\n  \"mcpServers\": {\n")
+        .and_then(|text| text.strip_suffix("\n  }\n}\n"))
+        .unwrap();
+    project.write(
+        ".mcp.json",
+        &json_file(&[user_servers.to_owned(), theirs.clone()], ""),
+    );
+    let before = project.contents();
+    let output = agenticforge_in(&project, &["add", "39", "--yes"]);
+    assert_eq!(output.status.code(), Some(3));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(
+            "  edit          .mcp.json\n                  \
+             replace mcpServers.doctrina, which runs agenticforge mcp doctrina  (Agenticforge \
+             didn't write it)\n"
+        ),
+        "{stdout}"
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), MCP_ENTRY_ERROR);
+    assert_eq!(project.contents(), before);
+
+    let output = agenticforge_in(&project, &["add", "39", "--yes", "--force"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        json_command(&project.read(".mcp.json"), "doctrina"),
+        ["agenticforge", "mcp", "doctrina"]
+    );
+    assert_record_hashes(&project);
+}
+
+#[test]
+fn mcp_entries_the_user_changed_exit_with_3_on_remove_and_go_with_force() {
+    let project = project_with_every_client();
+    let added = agenticforge_in(&project, &["add", "39", "--yes"]);
+    assert_eq!(added.status.code(), Some(0));
+    let changed = project.read(".codex/config.toml").replace(
+        "args = [\"mcp\", \"doctrina\"]",
+        "args = [\"mcp\", \"doctrina\", \"-v\"]",
+    );
+    project.write(".codex/config.toml", &changed);
+    let before = project.contents();
+    let output = agenticforge_in(&project, &["remove", "39", "--yes"]);
+    assert_eq!(output.status.code(), Some(3));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(
+            "  edit          .codex/config.toml\n                  \
+             remove mcp_servers.doctrina  (changed since Agenticforge wrote it)\n"
+        ),
+        "{stdout}"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "error: the entry mcp_servers.doctrina in \".codex/config.toml\" changed since \
+         Agenticforge wrote it\n\
+         Nothing was written. Copy what you need from the entry, then pass `--force` to remove \
+         it, or leave its entry's number out, then run the command again.\n"
+    );
+    assert_eq!(project.contents(), before);
+
+    let output = agenticforge_in(&project, &["remove", "39", "--yes", "--force"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(project.read(".codex/config.toml"), FIXTURE_CODEX_CONFIG);
+}
+
+#[test]
+fn mcp_entries_of_an_older_module_version_are_brought_to_this_one_by_update() {
+    let project = project_with_every_client();
+    let added = agenticforge_in(&project, &["add", "39", "--yes"]);
+    assert_eq!(added.status.code(), Some(0));
+    // An older version wrote other arguments in Cursor's file, and none in Gemini CLI's.
+    let record = project.read(".agenticforge/installed").replace(
+        "39 mcp-server doctrina 0.1.1",
+        "39 mcp-server doctrina 0.1.0",
+    );
+    let old_cursor = json_file(
+        &[json_server("doctrina", "      \"type\": \"stdio\",\n", &[])],
+        "",
+    );
+    let old_hash = install::Config::parse(install::ConfigFormat::Json, Some(&old_cursor))
+        .unwrap()
+        .hash_at(&install::ConfigKey::parse("mcpServers.doctrina").unwrap())
+        .unwrap();
+    let cursor_line = record
+        .lines()
+        .find(|line| line.starts_with("  .cursor/mcp.json "))
+        .unwrap();
+    let record = record.replace(
+        cursor_line,
+        &format!("  .cursor/mcp.json mcpServers.doctrina {old_hash:016x}"),
+    );
+    project.write(".agenticforge/installed", &record);
+    project.write(".cursor/mcp.json", &old_cursor);
+    project.write(".gemini/settings.json", &json_file(&[], GEMINI_BRIDGE));
+    assert_output(
+        &agenticforge_in(&project, &["update", "--yes"]),
+        Exit::Success,
+        "Clients: claude-code, codex, cursor, gemini-cli\n\
+         Plan:\n  \
+         edit          .cursor/mcp.json\n                  \
+         replace mcpServers.doctrina, which runs agenticforge mcp doctrina --root \
+         ${workspaceFolder}\n  \
+         edit          .gemini/settings.json\n                  \
+         add mcpServers.doctrina, which runs agenticforge mcp doctrina\n  \
+         update block  AGENTS.md\n  \
+         replace       .agenticforge/installed\n\
+         Written again from what they hold, with two-space indentation, which may change how a \
+         number is spelled: .cursor/mcp.json, .gemini/settings.json\n\
+         Done.\n",
+        "",
+    );
+    assert_eq!(
+        json_command(&project.read(".cursor/mcp.json"), "doctrina"),
+        [
+            "agenticforge",
+            "mcp",
+            "doctrina",
+            "--root",
+            "${workspaceFolder}"
+        ]
+    );
+    assert!(
+        project
+            .read(".agenticforge/installed")
+            .contains("39 mcp-server doctrina 0.1.1\n")
+    );
+    assert_record_hashes(&project);
+}
+
+#[test]
+fn mcp_entries_in_a_json_file_with_comments_exit_with_3_and_write_nothing() {
+    let project = project_with_every_client();
+    project.write(
+        ".mcp.json",
+        "{\n  // The project's servers\n  \"mcpServers\": {}\n}\n",
+    );
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["add", "39", "--yes"]),
+        Exit::Refused,
+        "",
+        "error: couldn't read \".mcp.json\": it isn't JSON that Agenticforge can edit: the JSON \
+         has a comment at line 2, column 3; remove the comments, which rewriting the file would \
+         lose\n\
+         Nothing was written. Fix or move what it names, then run the command again.\n",
     );
     assert_eq!(project.contents(), before);
 }

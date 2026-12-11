@@ -46,6 +46,6 @@ Each of these is checked by the tests in CI on all three operating systems, from
 | Every write stays inside the project root, and a symbolic link in any part of a path stops the operation before anything is written | M2.5 |
 | Files are written with `\n` line endings and keep the text of the catalog byte for byte | M2.7 |
 | A path that differs only in case from an existing one is reported, because macOS and Windows file systems usually ignore case | M2.5 |
-| Paths in configuration files use `/` on every platform | M4.6 |
+| Paths in configuration files use `/` on every platform | M4.6: an MCP server's entry holds no path, only `agenticforge mcp <name>` and, for Cursor, `${workspaceFolder}`, which Cursor expands; the record's paths use `/` (M2.7) |
 | `agenticforge mcp <name>` writes only `\n`-terminated messages, with no `\r` added on Windows, and reads messages ended by `\n` or `\r\n` | M4.2; through the built binary, M4.4 |
 | The binary needs no files outside itself | M5.2 |

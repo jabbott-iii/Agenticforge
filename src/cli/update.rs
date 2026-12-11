@@ -13,29 +13,29 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! `agenticforge update`, which brings installed entries to the Doctrina commit this binary holds,
-//! keeping the values each rule's **Project details** hold.
+//! `agenticforge update`, which brings installed entries to the Doctrina commit and the module
+//! versions this binary holds, keeping the values each rule's **Project details** hold.
 //!
 //! An entry from another commit gets its new files: a rule is merged with
 //! [`merge_rule`](crate::install::merge_rule), which keeps the values the project filled in, and a
 //! skill's file is replaced. A file the user changed since Agenticforge wrote it is a conflict, as
 //! is a rule whose general text the user changed; so is a file that Agenticforge didn't write,
 //! where the layout puts one. A file counts as unchanged when its hash, as it is or with each
-//! `\r\n` read as `\n`, is the one the record keeps. An entry already at this commit gets only the
-//! files it lacks, such as the bridges of a client found since, as `add` gives it. Then
+//! `\r\n` read as `\n`, is the one the record keeps. An MCP server from another version gets its
+//! entries in the clients' configuration files replaced the same way, by
+//! [`Planned::settings`]. An entry already at this commit or version gets only the files and
+//! entries it lacks, such as those of a client found since, as `add` gives it. Then
 //! [`Planned::apply`] prints, asks, and writes.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 
 use super::args::Update;
-use super::planned::{Conflict, Planned, Recorded, is_unchanged, written};
+use super::planned::{Conflict, Edits, Planned, Recorded, is_unchanged, source, written};
 use super::{Context, Error, Output};
 use crate::catalog::{self, Entry, Kind};
 use crate::clients;
 use crate::install::{
-    self, Change, Expected, Installed, Plan, Project, RelPath, Written, fnv1a, general_hash,
-    merge_rule,
+    self, Change, Expected, Installed, Project, RelPath, Written, fnv1a, general_hash, merge_rule,
 };
 
 /// What `update` prints when nothing would change.
@@ -84,28 +84,25 @@ fn plan(project: &Project, named: &[&'static Entry]) -> Result<Planned, Error> {
         left_out.extend(not.iter().map(|entry| entry.name));
         installed
     };
-    let mut planned = Planned {
-        clients: recorded.clients.clone(),
-        note: (!left_out.is_empty())
-            .then(|| format!("Not installed, left out: {}", left_out.join(", "))),
-        plan: Plan::default(),
-        conflicts: BTreeMap::new(),
-        merged: BTreeSet::new(),
-        dropped: Vec::new(),
-    };
+    let mut planned = Planned::new(
+        recorded.clients.clone(),
+        (!left_out.is_empty()).then(|| format!("Not installed, left out: {}", left_out.join(", "))),
+    );
     // With no entry to update, a client found since isn't recorded either: a project with nothing
     // installed gets no record.
     if selected.is_empty() {
         return Ok(planned);
     }
     let mut next = recorded.next(&planned.clients);
+    let mut edits = Edits::default();
     for entry in selected {
         // Each entry selected comes from `recorded.entries`, which holds an entry for each one in
         // the record and no other, so this skips none.
         let Some(previous) = recorded.record.entries.get(&entry.number) else {
             continue;
         };
-        let behind = previous.commit != catalog::DOCTRINA_COMMIT;
+        let source = source(entry)?;
+        let behind = previous.source != source;
         let mut files = previous.files.clone();
         for (path, text) in clients::files(entry, &planned.clients).map_err(Error::Clients)? {
             match files.get(path.as_str()).copied() {
@@ -128,19 +125,23 @@ fn plan(project: &Project, named: &[&'static Entry]) -> Result<Planned, Error> {
                 }
             }
         }
+        let settings = planned.settings(&mut edits, project, entry, &previous.settings, behind)?;
         next.entries.insert(
             entry.number,
             Installed {
                 kind: entry.kind.name().to_owned(),
                 name: entry.name.to_owned(),
-                commit: catalog::DOCTRINA_COMMIT.to_owned(),
+                source: source.to_owned(),
                 files,
+                settings,
             },
         );
     }
-    if planned.plan.changes.is_empty() && next == recorded.record {
+    if planned.plan.changes.is_empty() && edits.is_empty() && next == recorded.record {
         return Ok(planned);
     }
+    edits.bridge(project, &planned.clients)?;
+    edits.finish(&mut planned);
     let closing = recorded.closing(&recorded.entries, &next)?;
     planned.plan.changes.extend(closing);
     Ok(planned)
@@ -221,6 +222,7 @@ fn update_file(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
     use std::io::BufRead;
 
     use super::super::{Exit, Interaction, run};
@@ -320,8 +322,8 @@ mod tests {
         }
     }
 
-    /// An entry of a record in these tests: its number, its commit, and each of its files' paths
-    /// with what the record keeps of it.
+    /// An entry of a record in these tests: its number, its Doctrina commit, and each of its
+    /// files' paths with what the record keeps of it.
     type RecordedEntry<'a> = (u32, &'a str, &'a [(&'a str, Written)]);
 
     /// The record of `entries`, for a project that uses no client.
@@ -334,11 +336,12 @@ mod tests {
                     let installed = Installed {
                         kind: entry(number).kind.name().to_owned(),
                         name: entry(number).name.to_owned(),
-                        commit: commit.to_owned(),
+                        source: commit.to_owned(),
                         files: files
                             .iter()
                             .map(|&(path, written)| (path.to_owned(), written))
                             .collect(),
+                        settings: BTreeMap::new(),
                     };
                     (number, installed)
                 })
@@ -792,7 +795,7 @@ mod tests {
         assert_eq!(read(&project, "AGENTS.md"), agents_md(&[RUST, NEXT_TASK]));
         let after = recorded(&project);
         assert_eq!(after.entries[&RUST], before.entries[&RUST]);
-        assert_eq!(after.entries[&NEXT_TASK].commit, catalog::DOCTRINA_COMMIT);
+        assert_eq!(after.entries[&NEXT_TASK].source, catalog::DOCTRINA_COMMIT);
     }
 
     const NOTHING_PLAN: &str = "Nothing to update: the installed entries are up to date.\n";

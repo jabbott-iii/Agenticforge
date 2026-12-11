@@ -26,8 +26,9 @@ make a contribution that can be merged.
   `catalog/mcp-servers/`, compiled into the binary
   ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md), agents and MCP servers as modules).
   Propose one with the "Module request" form first, so the maintainer can say whether it fits.
-  Then write it as "Adding an agent or MCP server" below describes. Until tasks M4.6 and M4.7,
-  `agenticforge add` lists modules but can't install them.
+  Then write it as "Adding an agent or MCP server" below describes. `agenticforge add` installs
+  an MCP server in each client's configuration file (task M4.6), but can't install an agent
+  until task M4.7.
 - **Docs** that are wrong, missing, or hard to follow.
 
 Two kinds of change don't belong here:

@@ -45,8 +45,11 @@ M4.2 added `to_string_compact`, for MCP messages.
   the codec's compact writer, for MCP messages: no whitespace between tokens, and no line
   break, so a line break inside a string is written as `\n` and the message stays on one line.
 - **Comments:** a file with comments, such as JSONC, is refused, with the position of the first
-  comment, because rewriting it would drop them. Which client files allow comments is to check in
-  M4.6.
+  comment, because rewriting it would drop them. M4.6 checked the client files it edits on
+  2026-12-10: no client documents comments in `.mcp.json`, `.cursor/mcp.json`, or
+  `.gemini/settings.json`, though an example in Gemini CLI's MCP page has a `//` line
+  (GEMINI-SETTINGS in [`docs/specs.md`](../specs.md)), so a user who adds one gets that refusal,
+  with exit code 3.
 - **Limits:** files up to 1 MiB, nesting up to 64 levels, and strings up to 1 MiB, the constants
   `MAX_INPUT_BYTES`, `MAX_DEPTH`, and `MAX_STRING_BYTES` in `src/formats/mod.rs`, passed to the
   codec in its `Limits`, never `Limits::DEFAULT`. The text of one number is limited to 1,024

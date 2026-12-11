@@ -943,7 +943,7 @@ const ROADMAP_TOOLS: &str = concat!(
 
 /// The `_meta` of a 2026-07-28 result from `roadmap`.
 const ROADMAP_META: &str =
-    r#""_meta":{"io.modelcontextprotocol/serverInfo":{"name":"roadmap","version":"0.1.0"}}"#;
+    r#""_meta":{"io.modelcontextprotocol/serverInfo":{"name":"roadmap","version":"0.1.1"}}"#;
 
 /// The folder of the fixture project `name`, in `tests/fixtures/projects/`.
 fn fixture_project(name: &str) -> PathBuf {
@@ -992,7 +992,7 @@ fn roadmap_answers_a_2025_11_25_conversation_on_the_project_that_root_names() {
     assert_eq!(
         converse_with(&mut roadmap_at(&fixture_project("roadmap")), &input),
         [
-            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"roadmap","version":"0.1.0"}}}"#.to_owned(),
+            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"roadmap","version":"0.1.1"}}}"#.to_owned(),
             result(1, &format!(r#"{{"tools":{ROADMAP_TOOLS}}}"#)),
             result(
                 2,

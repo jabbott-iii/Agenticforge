@@ -5,7 +5,9 @@ project it works in, kept as Doctrina's `roadmap-and-docs.md` rule describes. An
 which task is next, read one task or a list of them, and read a decision record, without loading
 the whole roadmap into its context. Agenticforge carries the server as a module, and
 `agenticforge mcp roadmap` runs it on the project in the current folder, or
-`agenticforge mcp roadmap --root <dir>` on the project in `<dir>`.
+`agenticforge mcp roadmap --root <dir>` on the project in `<dir>`. `agenticforge add 40` adds it
+to the MCP configuration of each client the project uses; Cursor's entry passes
+`--root ${workspaceFolder}`, and the other clients' entries pass no folder.
 
 ## Tools
 

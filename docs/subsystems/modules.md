@@ -5,8 +5,11 @@ first-party Rust under `catalog/agents/` or `catalog/mcp-servers/`, compiled int
 ([ADR-0007](../adr/0007-agent-and-mcp-server-modules.md)). Modules are how Agenticforge grows:
 adding a capability is adding a folder. Task M4.3 built the format, its scaffold, and the version
 check. Task M4.4 added the first module, the MCP server `doctrina`, and task M4.5 the second, the
-MCP server `roadmap`; task M4.8 adds the third, and tasks M4.6 and M4.7 install them in a project. Until then, `agenticforge list` and `show` show modules, and `agenticforge add` refuses
-their numbers with exit code 2 (the maintainer's choice on 2026-12-09).
+MCP server `roadmap`; task M4.8 adds the third. Task M4.6 installs MCP servers in a project, as
+entries in each client's configuration file ([`clients.md`](clients.md), "MCP server entries"),
+and task M4.7 installs agents. Until then, `agenticforge list` and `show` show agents, and
+`agenticforge add` refuses their numbers with exit code 2 (the maintainer's choice on
+2026-12-09).
 
 ## Why modules in one binary
 

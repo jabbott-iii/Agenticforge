@@ -25,7 +25,9 @@ use std::path::Path;
 
 use super::block::{self, Misplaced};
 use super::hash::Fnv1a;
-use super::{Action, Change, Error, Expected, Plan, RelPath};
+use super::{
+    Action, Change, Config, ConfigEdit, ConfigError, ConfigFormat, Error, Expected, Plan, RelPath,
+};
 
 /// The largest file that Agenticforge reads whole: 1 MiB. That is a shared file, such as
 /// `AGENTS.md`, whose block it edits, and the record of installed entries. A larger one is
@@ -91,6 +93,10 @@ fn check_change(root: &Path, change: &Change) -> Result<(), Error> {
             walk(root, path)?;
             spliced(root, path, block).map(drop)
         }
+        Change::EditConfig { path, edits } => {
+            walk(root, path)?;
+            edited(root, path, edits).map(drop)
+        }
     }
 }
 
@@ -120,6 +126,36 @@ fn check_expected(root: &Path, path: &RelPath, expected: Expected) -> Result<(),
 pub(crate) fn spliced(root: &Path, path: &RelPath, block: &str) -> Result<String, Error> {
     let text = read_text(root, path)?;
     block::splice(text.as_deref(), block).map_err(|Misplaced| Error::Markers(path.clone()))
+}
+
+/// Returns the text of the configuration file at `path` with `edits` made to it, reading the file
+/// again first, as [`spliced`] does for a block.
+pub(crate) fn edited(root: &Path, path: &RelPath, edits: &[ConfigEdit]) -> Result<String, Error> {
+    let mut config = parse_config(path, read_text(root, path)?.as_deref())?;
+    for edit in edits {
+        config.edit(edit).map_err(|problem| Error::Entry {
+            path: path.clone(),
+            key: edit.key().clone(),
+            problem,
+        })?;
+    }
+    Ok(config.into_text())
+}
+
+/// Reads the configuration file at `path`, after checking each part of its path as the checks
+/// before writing do. A missing file reads as an empty one.
+pub(crate) fn read_config(root: &Path, path: &RelPath) -> Result<Config, Error> {
+    parse_config(path, read(root, path)?.as_deref())
+}
+
+/// Reads `text`, the configuration file at `path`, in the format its extension gives.
+fn parse_config(path: &RelPath, text: Option<&str>) -> Result<Config, Error> {
+    let config_error = |source| Error::Config {
+        path: path.clone(),
+        source,
+    };
+    let format = ConfigFormat::of(path).ok_or_else(|| config_error(ConfigError::UnknownFormat))?;
+    Config::parse(format, text).map_err(config_error)
 }
 
 /// Reads the text file at `path`, such as `AGENTS.md` or the record of installed entries, after

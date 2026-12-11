@@ -21,13 +21,13 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | ID | Spec or source | Version checked | Primary URL | Status | Checked again in |
 | --- | --- | --- | --- | --- | --- |
 | DOCTRINA | Doctrina's layout, license, and conventions | commit `1f21b083548f1e26b11ade42908654e72549abd6` (2026-12-06); its `rules/<name>.mdc` files read again at `d1320e92b6bf63779973fa5b3fa13af11029bd3a` on 2026-12-09 | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-06 and 2026-12-09 | M2.2, M3.4 |
-| CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, settings, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327; memory, settings, and skills pages read again 2026-12-06, when the changelog's newest version was 2.1.337 | https://code.claude.com/docs/en/ | CC-MEM Verified 2026-12-06; CC-SKILL Partial, 2026-12-06; CC-AGENT and CC-MCP Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
+| CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, settings, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327; memory, settings, and skills pages read again 2026-12-06, when the changelog's newest version was 2.1.337; the MCP page read again 2026-12-10, with no version of its own shown | https://code.claude.com/docs/en/ | CC-MEM Verified 2026-12-06; CC-SKILL Partial, 2026-12-06; CC-MCP Partial, 2026-12-10; CC-AGENT Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
 | SKILLS | Agent Skills specification and its guide for clients | unversioned; spec file at `217be54873` (2026-08-04); the specification and the guide read again 2026-12-06 | https://agentskills.io/specification | Verified 2026-12-06 | M2.6 |
 | AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10), unchanged on 2026-12-06 | https://agents.md | Verified 2026-12-06 | M2.6 |
-| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04); the docs read again 2026-12-06, when the newest release was the pre-release `rust-v0.176.0-alpha.27` | https://github.com/openai/codex | CODEX-AGENTS Verified 2026-12-06; CODEX-CONFIG and CODEX-SKILLS Partial, 2026-12-06; CODEX-SUBAGENTS Carried over, 2026-11-16 | M2.6, M4.6, M4.7 |
-| CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP and CURSOR-AGENTS Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
-| GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10); context, settings, and skills read again for v0.72.0 (2026-12-02) | https://github.com/google-gemini/gemini-cli | GEMINI-CONTEXT and GEMINI-SKILLS Verified 2026-12-06; GEMINI-SETTINGS Partial, 2026-12-06; GEMINI-AGENTS Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
-| COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04) | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-06; COPILOT-MCP Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
+| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04); the docs read again 2026-12-06, when the newest release was the pre-release `rust-v0.176.0-alpha.27`; the MCP docs and `codex-rs/config/src/mcp_types.rs` on `main` read 2026-12-10, when the latest release was `rust-v0.177.0` | https://github.com/openai/codex | CODEX-AGENTS Verified 2026-12-06; CODEX-CONFIG Partial, 2026-12-10; CODEX-SKILLS Partial, 2026-12-06; CODEX-SUBAGENTS Carried over, 2026-11-16 | M2.6, M4.6, M4.7 |
+| CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, and the MCP page 2026-12-10, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP Partial, 2026-12-10; CURSOR-AGENTS Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
+| GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10); context, settings, and skills read again for v0.72.0 (2026-12-02); context, settings, and MCP servers read again on `main` 2026-12-10, when v0.73.0 was the latest release | https://github.com/google-gemini/gemini-cli | GEMINI-CONTEXT Verified 2026-12-10; GEMINI-SKILLS Verified 2026-12-06; GEMINI-SETTINGS Partial, 2026-12-10; GEMINI-AGENTS Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
+| COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04); the CLI's and VS Code's MCP pages read 2026-12-10, the VS Code pages dated 2026-12-09 | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-06; COPILOT-MCP Partial, 2026-12-10 | M2.6, M4.6, M4.7 |
 | MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05; both `server/tools` pages read again 2026-12-09 and 2026-12-10 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05; tools Verified 2026-12-10 | M4.2, M4.4, M4.5 |
 | MCP-CLIENTS | The MCP versions that Codex, Gemini CLI, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Gemini CLI v0.72.0; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05 | M4.2 |
 | JSONRPC | JSON-RPC 2.0 | the specification page, undated, fetched 2026-12-05 | https://www.jsonrpc.org/specification | Verified 2026-12-05 | M4.2 |
@@ -121,7 +121,8 @@ its README. The rules and `LICENSE` didn't change.
 Read from the live docs for Claude Code CLI 2.1.326 on 2026-11-16, with `.mcp.json` checked again
 for 2.1.327 on 2026-11-17. For task M2.6, the memory, settings, and skills pages were read again on
 2026-12-06 (https://code.claude.com/docs/en/memory, `settings`, and `skills`), when the newest
-version in the changelog was 2.1.337. CC-AGENT and CC-MCP are still carried over.
+version in the changelog was 2.1.337. For task M4.6, the MCP page was read again on 2026-12-10.
+CC-AGENT is still carried over.
 
 ### CC-MEM: memory, rules, and settings
 
@@ -163,13 +164,26 @@ Partial, 2026-12-06.
 
 ### CC-MCP: project MCP configuration
 
-- `.mcp.json` at the repository root: `{"mcpServers": {"<name>": {…}}}`. A stdio entry has
-  `command`, `args`, and `env`, and `type` defaults to `stdio`.
-- `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`, `url`, and `headers`.
-- Claude Code sets `CLAUDE_PROJECT_DIR` in a stdio server's environment, not in its own, so an
-  argument that uses it needs a default, such as `${CLAUDE_PROJECT_DIR:-.}`. A stdio server's
-  working directory isn't documented (UNVERIFIED).
-- Interactive sessions ask before using a project's `.mcp.json` servers.
+Partial, 2026-12-10, at https://code.claude.com/docs/en/mcp and
+https://code.claude.com/docs/en/settings. The MCP page was read in full up to about 80,000
+characters; the rest was read only as a summary, and its last part not at all.
+
+- `.mcp.json` in the project root, with a top-level `mcpServers` object keyed by server name. A
+  stdio entry has `command`, `args`, and `env`, and may have `timeout` in milliseconds. An entry
+  with no `type` is read as a stdio server.
+- `${VAR}` and `${VAR:-default}` expand in `command`, `args`, `env`, `url`, and `headers`. A
+  `${VAR}` with no default and no value stays as its text.
+- Claude Code sets `CLAUDE_PROJECT_DIR` in a stdio server's environment, not in its own, so a
+  project's `.mcp.json` can use it in `command` or `args` only with a default, such as
+  `${CLAUDE_PROJECT_DIR:-.}`.
+- A stdio server's working directory isn't documented (UNVERIFIED). Agenticforge's entry passes no
+  `--root`, so its server serves the folder Claude Code starts it in, which task M4.6's check by
+  hand confirms.
+- Interactive sessions ask before using a project's `.mcp.json` servers, and a cloned repository
+  can't approve its own servers; `claude -p` loads them without asking.
+- Server names added with `claude mcp` use only letters, digits, `-`, and `_`. Claude Code
+  reserves the names of its built-in servers, such as `workspace`, `claude-in-chrome`, and
+  `computer-use`. A maximum length isn't documented.
 
 ## Agent Skills and `AGENTS.md`
 
@@ -208,7 +222,9 @@ Read for `rust-v0.169.0` on 2026-11-16. For task M2.6, on 2026-12-06, the docs a
 developers.openai.com answered with permanent redirects to the same pages at learn.chatgpt.com,
 which were read. The newest release then was the pre-release `rust-v0.176.0-alpha.27`, of
 December 6; the first page of releases showed only pre-releases, and none marked as the latest.
-CODEX-SUBAGENTS is still carried over.
+For task M4.6, on 2026-12-10, the MCP docs and the `main` branch's `codex-rs/config/` were read,
+when the releases page marked `rust-v0.177.0` as the latest. CODEX-SUBAGENTS is still carried
+over.
 
 ### CODEX-AGENTS: `AGENTS.md` discovery
 
@@ -224,10 +240,22 @@ Verified 2026-12-06, at https://learn.chatgpt.com/docs/agent-configuration/agent
 
 - Project configuration is `.codex/config.toml`, and Codex loads a project's `.codex/` folder
   only when the user trusts the project (Verified 2026-12-06, at
-  https://learn.chatgpt.com/docs/config-file/config-basic). The MCP keys below are still carried
-  over.
-- A stdio server is a `[mcp_servers.<id>]` table with `command` (required), `args`, `env`,
-  `env_vars`, and `cwd`.
+  https://learn.chatgpt.com/docs/config-file/config-basic). A trusted project's file can define
+  `mcp_servers`, which isn't among the keys a project file can't set (2026-12-10, from a summary
+  of https://learn.chatgpt.com/docs/config-file/config-reference and
+  https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+- A stdio server is a `[mcp_servers.<name>]` table. `RawMcpServerConfig` in
+  https://github.com/openai/codex/blob/main/codex-rs/config/src/mcp_types.rs, read on
+  2026-12-10, makes every key optional and picks stdio when `command` is there, so `command` is
+  required for stdio. Its other stdio keys include `args`, `env`, `env_vars`, `cwd`,
+  `startup_timeout_sec`, `tool_timeout_sec`, `enabled`, `enabled_tools`, and `disabled_tools`; a
+  stdio table with `url`, `http_headers`, or another HTTP key is refused.
+- The table's name is a map key, which `mcp_types.rs` doesn't check. Unknown keys: the struct
+  denies them in its JSON schema only, not when it reads the file; `strict_config.rs` wasn't
+  read (UNVERIFIED).
+- A stdio server's working directory without `cwd`, and whether `${VAR}` expands in `command`,
+  `args`, or `cwd`, aren't documented, and the code that starts the server wasn't read
+  (UNVERIFIED). Agenticforge's entry passes no `--root` and no variable.
 - **TOML version** (read on 2026-12-04 for `rust-v0.174.0`, released December 4, from
   `codex-rs/Cargo.toml`, `codex-rs/Cargo.lock`, the first part of
   `codex-rs/core/src/config/mod.rs`, and the changelogs of the `toml` crates in
@@ -261,7 +289,8 @@ the page was cut off.
 Read on 2026-11-16, for IDE 3.27 and CLI v2026.10.22. For task M2.6, on 2026-12-06, the pages
 under cursor.com/docs/ answered with permanent redirects to docs.grok.com/build/, and Cursor's
 changelog says "Cursor is now Grok Build". The changelog names no version; its newest entry is
-dated November 6, 2026. CURSOR-MCP and CURSOR-AGENTS are still carried over.
+dated November 6, 2026. For task M4.6, the MCP page was read on 2026-12-10, again through the
+redirect, with no version shown. CURSOR-AGENTS is still carried over.
 
 ### CURSOR-RULES: rules and instruction files
 
@@ -275,8 +304,21 @@ Partial, 2026-12-06, at https://docs.grok.com/build/agents-window/rules.
 
 ### CURSOR-MCP
 
-- `.cursor/mcp.json`, with `mcpServers`; a stdio entry has `type: "stdio"`, `command`, `args`,
-  `env`, and `envFile`. Variables use `${env:NAME}`, and also `${workspaceFolder}`.
+Partial, 2026-12-10, at https://docs.grok.com/build/agents-window/mcp, which
+cursor.com/docs/context/mcp redirects to.
+
+- A project's servers are in `.cursor/mcp.json`, with a top-level `mcpServers` object, and the
+  user's in `~/.cursor/mcp.json`. The Terminal UI reads `.cursor/mcp.json` too. A root
+  `.mcp.json` isn't mentioned.
+- A stdio entry has `type`, marked required, with the value `"stdio"`; `command`, required; and
+  `args`, `env`, and `envFile`, optional. A `cwd` key isn't mentioned.
+- Variables resolve in `command`, `args`, `env`, `url`, and `headers`: `${env:NAME}`,
+  `${userHome}`, `${workspaceFolder}`, the project root ("the folder that contains
+  `.cursor/mcp.json`"), `${workspaceFolderBasename}`, and `${pathSeparator}` or `${/}`.
+  Agenticforge's entry passes `--root ${workspaceFolder}`, so its server serves the project
+  whatever folder Cursor starts it in.
+- A stdio server's working directory isn't documented (UNVERIFIED). Cursor asks before using MCP
+  tools by default; an approval step for the project file isn't mentioned.
 
 ### CURSOR-SKILLS and CURSOR-AGENTS
 
@@ -293,21 +335,42 @@ Partial, 2026-12-06, at https://docs.grok.com/build/agents-window/rules.
 Read from the v0.68.0 source and docs on 2026-11-16, and checked again on 2026-11-17. For task
 M2.6, on 2026-12-06, the docs on `main` (`docs/cli/gemini-md.md`, `docs/cli/skills.md`, and
 `docs/reference/configuration.md`) were read again, when v0.72.0, of December 2, was the latest
-release. GEMINI-AGENTS is still carried over.
+release. For task M4.6, on 2026-12-10, `docs/reference/configuration.md`,
+`docs/tools/mcp-server.md`, and `docs/cli/gemini-md.md` on `main` were read again, when v0.73.0,
+of December 8, was the latest release. GEMINI-AGENTS is still carried over.
 
 ### GEMINI-CONTEXT
 
-Verified 2026-12-06.
+Verified 2026-12-10, at
+https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md.
 
-- The context file name is `GEMINI.md` unless `context.fileName` sets a string or a list, such as
-  `["AGENTS.md", "GEMINI.md"]`.
+- The context file name is `GEMINI.md` unless `context.fileName` in `settings.json` sets a string
+  or a list, such as `["AGENTS.md", "CONTEXT.md", "GEMINI.md"]`.
+- Whether `GEMINI.md` is still read when a list leaves it out isn't documented (UNVERIFIED), so
+  where the settings have no `context.fileName`, Agenticforge writes both `AGENTS.md` and
+  `GEMINI.md`.
 
 ### GEMINI-SETTINGS
 
-- Project settings are `.gemini/settings.json`, in the project's root folder (Verified
-  2026-12-06). The rest of this entry is carried over: `mcpServers.<name>` takes `command`,
-  `args`, `env`, `cwd`, and other fields. Avoid `_` in server names, because tools are named
-  `mcp_<alias>_<tool>`. Without `cwd`, a stdio server inherits the CLI's working folder.
+Partial, 2026-12-10, at
+https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md, whose
+first 40,000 characters were read in full and the rest only as a summary, and
+https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md.
+
+- Project settings are `.gemini/settings.json`, in the project's root folder, and apply only when
+  Gemini CLI runs in that project.
+- `mcpServers.<name>` needs one of `command`, for stdio, `url`, or `httpUrl`; the optional keys
+  include `args`, `env`, `cwd`, `timeout`, `trust`, `includeTools`, and `excludeTools`.
+- Server names must not hold `_`, because a tool's full name is `mcp_<server>_<tool>`, split at the
+  first `_` after `mcp_`. Agenticforge's server names are lowercase letters, digits, and `-`.
+- String values can use `$VAR_NAME`, `${VAR_NAME}`, and `${VAR_NAME:-DEFAULT_VALUE}`. A variable
+  for the project root isn't documented, and neither is a stdio server's working directory
+  without `cwd` (UNVERIFIED; this entry said on 2026-11-16 that it inherits the CLI's working
+  folder, which the pages read on 2026-12-10 don't say). Agenticforge's entry passes no `--root`.
+- A stdio server shows as connected only in a trusted folder; `gemini trust` trusts it.
+- Whether the file may hold comments isn't documented: an example in `mcp-server.md` has a `//`
+  line, but no page says comments are allowed. Agenticforge refuses to edit a JSON file with
+  comments, which rewriting it would lose.
 
 ### GEMINI-SKILLS and GEMINI-AGENTS
 
@@ -320,7 +383,8 @@ Verified 2026-12-06.
 
 Read on 2026-11-16, for Copilot CLI v1.0.112 and VS Code 1.146.0. For task M2.6, on 2026-12-06,
 the pages on instructions, skills, and agents were read again, when Copilot CLI v1.0.121, of
-December 4, was the latest release. COPILOT-MCP is still carried over.
+December 4, was the latest release. For task M4.6, on 2026-12-10, the MCP pages of the CLI and of
+VS Code were read.
 
 ### COPILOT-INSTR: instructions
 
@@ -343,9 +407,27 @@ and https://docs.github.com/en/copilot/reference/custom-instructions-support.
 
 ### COPILOT-MCP
 
-- VS Code's Copilot harness and the Copilot CLI read `.mcp.json`, with `mcpServers`, `${NAME}`,
-  and `${NAME:-default}`. The CLI loads it only after the folder is trusted. The cloud agent is
-  configured in the repository's settings, not in a file.
+Partial, 2026-12-10, at
+https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers, with no
+date or version shown, and https://code.visualstudio.com/docs/copilot/customization/mcp-servers
+and https://code.visualstudio.com/docs/copilot/reference/mcp-configuration, dated 2026-12-09.
+
+- The Copilot CLI reads `.mcp.json` in any folder from the working folder up to the repository
+  root, and `.github/mcp.json`; `.mcp.json` wins when both are in one folder. A project file uses
+  a top-level `mcpServers` object, or server names at the top level. The CLI doesn't read
+  `.vscode/mcp.json`.
+- The CLI's stdio entry has `command`, `args`, `env`, `tools`, and `timeout`; its example uses
+  `"type": "local"`, and its `--transport` option defaults to `stdio`. Whether `type` is required
+  isn't documented (UNVERIFIED); Agenticforge's entry in `.mcp.json` has none, as Claude Code
+  reads an entry with no `type` as stdio.
+- The CLI loads a project's servers only after the user confirms that the folder is trusted.
+  Credentials are referenced as `${VAR}`; other forms, and the working directory, aren't
+  documented.
+- VS Code reads a top-level `mcpServers` object in a workspace-root `.mcp.json`, with `${NAME}`
+  and `${NAME:-default}`, and its guided setup offers that file only while the experimental
+  setting `chat.mcp.workspaceRootConfig.enabled` is on. `.vscode/mcp.json` uses `servers`
+  instead. The cloud agent is configured in the repository's settings, not in a file (carried
+  over from 2026-11-16).
 
 ## Model Context Protocol
 

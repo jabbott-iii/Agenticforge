@@ -53,6 +53,7 @@
 
 mod block;
 mod check;
+mod config;
 mod hash;
 mod merge;
 mod path;
@@ -65,6 +66,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub(crate) use check::MAX_SHARED_FILE;
+pub use config::{
+    Config, ConfigEdit, ConfigError, ConfigFormat, ConfigKey, EntryProblem, Field, Fields, Holds,
+};
 pub use hash::fnv1a;
 pub use merge::{Dropped, MergeError, Merged, RuleText, general_hash, merge_rule};
 pub use path::{PathError, PathProblem, RelPath};
@@ -157,6 +161,18 @@ impl Project {
         check::read(&self.root, path)
     }
 
+    /// Reads the client's configuration file at `path`, as [`Project::read`] reads a file, in the
+    /// format its extension gives ([`ConfigFormat::of`]). A missing file reads as an empty one.
+    /// Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Project::read`] returns, and [`Error::Config`] when the file's name ends
+    /// with neither `.json` nor `.toml`, or the file isn't in that format.
+    pub fn read_config(&self, path: &RelPath) -> Result<Config, Error> {
+        check::read_config(&self.root, path)
+    }
+
     /// The paths of the entries in the folder at `folder` whose names `keep` accepts, sorted, or
     /// `None` when nothing is there. Each part of `folder` is checked first, as
     /// [`Project::read`] checks the folders of a file, and the last part must be a folder too.
@@ -215,6 +231,22 @@ pub enum Error {
     /// The shared file whose block the plan edits has its marker lines out of order, only one of
     /// them, or either one more than once, so Agenticforge can't tell which lines are its own.
     Markers(RelPath),
+    /// A client's configuration file that the plan reads or edits can't be read in its format.
+    Config {
+        /// The file.
+        path: RelPath,
+        /// Why it can't be read.
+        source: ConfigError,
+    },
+    /// An entry in a client's configuration file isn't what the plan's edit expects.
+    Entry {
+        /// The file.
+        path: RelPath,
+        /// The entry's key.
+        key: ConfigKey,
+        /// What is wrong with it.
+        problem: EntryProblem,
+    },
     /// Two changes in the plan write the same path, or one writes a file where the other needs a
     /// folder, compared without regard to case.
     Overlap(RelPath, RelPath),
@@ -274,6 +306,10 @@ impl fmt::Display for Error {
                 block::BEGIN,
                 block::END
             ),
+            Self::Config { path, .. } => write!(f, "couldn't read \"{path}\""),
+            Self::Entry { path, key, problem } => {
+                write!(f, "the entry {key} in \"{path}\" {problem}")
+            }
             Self::Overlap(first, second) => write!(
                 f,
                 "the plan writes both \"{first}\" and \"{second}\", which can't both be written"
@@ -293,6 +329,8 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
+            Self::Config { source, .. } => Some(source),
+            Self::Entry { problem, .. } => problem.source(),
             Self::SymbolicLink(_)
             | Self::NotAFolder(_)
             | Self::NotAFile(_)
@@ -1032,6 +1070,219 @@ mod tests {
             ),
             "{error:?}"
         );
+    }
+
+    /// The edit that adds the server `name`, which runs `agenticforge mcp <name>`, under
+    /// `mcpServers`, if the entry there holds what `holds` says.
+    /// The fields of the entry that starts the MCP server `name`.
+    fn server_fields(name: &str) -> Fields {
+        Fields::new(vec![
+            ("command", Field::Text("agenticforge".to_owned())),
+            ("args", Field::List(vec!["mcp".to_owned(), name.to_owned()])),
+        ])
+    }
+
+    fn set_server(name: &str, holds: Holds) -> ConfigEdit {
+        ConfigEdit::Set {
+            key: ConfigKey::new(&["mcpServers", name]).unwrap(),
+            fields: server_fields(name),
+            holds,
+        }
+    }
+
+    fn edit_config(text: &'static str, edits: Vec<ConfigEdit>) -> Change {
+        Change::EditConfig {
+            path: path(text),
+            edits,
+        }
+    }
+
+    /// `.cursor/mcp.json` with the server `docs` alone, as [`set_server`] writes it.
+    const DOCS_JSON: &str = "{\n  \"mcpServers\": {\n    \"docs\": {\n      \
+                             \"command\": \"agenticforge\",\n      \"args\": [\n        \
+                             \"mcp\",\n        \"docs\"\n      ]\n    }\n  }\n}\n";
+
+    #[test]
+    fn install_creates_a_configuration_file_and_its_folders_for_an_edit() {
+        let project = TempProject::new();
+        let plan = Plan {
+            changes: vec![edit_config(
+                ".cursor/mcp.json",
+                vec![set_server("docs", Holds::Nothing)],
+            )],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            project.tree(),
+            [
+                ".cursor/".to_owned(),
+                format!(".cursor/mcp.json: {DOCS_JSON}")
+            ]
+        );
+    }
+
+    #[test]
+    fn install_makes_each_edit_in_order_and_keeps_the_rest_of_a_toml_file() {
+        let project = TempProject::new();
+        let before = "# Settings\nmodel = \"x\" # kept\n";
+        project.write(".codex/config.toml", before);
+        let key = |name| ConfigKey::new(&["mcp_servers", name]).unwrap();
+        let fields =
+            |command: &str| Fields::new(vec![("command", Field::Text(command.to_owned()))]);
+        let first = fields("one").hash();
+        let plan = Plan {
+            changes: vec![edit_config(
+                ".codex/config.toml",
+                vec![
+                    ConfigEdit::Set {
+                        key: key("a"),
+                        fields: fields("one"),
+                        holds: Holds::Nothing,
+                    },
+                    ConfigEdit::Set {
+                        key: key("a"),
+                        fields: fields("two"),
+                        holds: Holds::Hash(first),
+                    },
+                ],
+            )],
+        };
+        Project::new(project.root()).apply(&plan).unwrap();
+        assert_eq!(
+            fs::read_to_string(project.path(".codex/config.toml")).unwrap(),
+            format!("{before}\n[mcp_servers.a]\ncommand = \"two\"\n")
+        );
+    }
+
+    #[test]
+    fn install_refuses_an_edit_to_an_entry_that_is_not_what_it_expects() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        project.write(".cursor/mcp.json", DOCS_JSON);
+        for (holds, expected) in [
+            (Holds::Nothing, EntryProblem::Exists),
+            (Holds::Hash(1), EntryProblem::Changed),
+        ] {
+            let plan = plan_after_a_good_change(edit_config(
+                ".cursor/mcp.json",
+                vec![set_server("docs", holds)],
+            ));
+            let error = refuse(&project, &outside, &plan);
+            assert!(
+                matches!(
+                    &error,
+                    Error::Entry { path, key, problem }
+                        if path.as_str() == ".cursor/mcp.json"
+                            && key.to_string() == "mcpServers.docs"
+                            && *problem == expected
+                ),
+                "{error:?}"
+            );
+        }
+        let plan = plan_after_a_good_change(edit_config(
+            ".cursor/mcp.json",
+            vec![set_server("docs", Holds::Nothing)],
+        ));
+        let error = refuse(&project, &outside, &plan);
+        assert_eq!(
+            error.to_string(),
+            "the entry mcpServers.docs in \".cursor/mcp.json\" is there already, and Agenticforge \
+             didn't write it"
+        );
+        assert!(error.source().is_none());
+    }
+
+    #[test]
+    fn install_refuses_a_configuration_file_it_can_not_read_as_its_format() {
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        project.write(".mcp.json", "{ // a comment\n}\n");
+        project.write("settings.yaml", "a: 1\n");
+        let plan = plan_after_a_good_change(edit_config(
+            ".mcp.json",
+            vec![set_server("docs", Holds::Nothing)],
+        ));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(
+                &error,
+                Error::Config { path, source: ConfigError::Json(_) } if path.as_str() == ".mcp.json"
+            ),
+            "{error:?}"
+        );
+        assert_eq!(error.to_string(), "couldn't read \".mcp.json\"");
+        assert_eq!(
+            error.source().unwrap().to_string(),
+            "it isn't JSON that Agenticforge can edit"
+        );
+        let plan = plan_after_a_good_change(edit_config(
+            "settings.yaml",
+            vec![set_server("docs", Holds::Nothing)],
+        ));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(
+                &error,
+                Error::Config { path, source: ConfigError::UnknownFormat }
+                    if path.as_str() == "settings.yaml"
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_refuses_an_edit_through_a_symbolic_link_or_at_a_folder() {
+        let plan = plan_after_a_good_change(edit_config(
+            ".cursor/mcp.json",
+            vec![set_server("docs", Holds::Nothing)],
+        ));
+        let project = TempProject::new();
+        let outside = TempProject::new();
+        outside.write("mcp.json", "{}");
+        project.folder(".cursor");
+        project.link_file(".cursor/mcp.json", &outside.path("mcp.json"));
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == ".cursor/mcp.json"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.link_folder(".cursor", outside.root());
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::SymbolicLink(path) if path.as_str() == ".cursor"),
+            "{error:?}"
+        );
+
+        let project = TempProject::new();
+        project.folder(".cursor/mcp.json");
+        let error = refuse(&project, &outside, &plan);
+        assert!(
+            matches!(&error, Error::NotAFile(path) if path.as_str() == ".cursor/mcp.json"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn install_reads_a_configuration_file_and_a_missing_one_as_empty() {
+        let project = TempProject::new();
+        project.write(".cursor/mcp.json", DOCS_JSON);
+        let key = ConfigKey::new(&["mcpServers", "docs"]).unwrap();
+        let read = |text| Project::new(project.root()).read_config(&path(text));
+        assert_eq!(
+            read(".cursor/mcp.json").unwrap().hash_at(&key),
+            Some(server_fields("docs").hash())
+        );
+        assert_eq!(read(".gemini/settings.json").unwrap().into_text(), "{}\n");
+        let outside = TempProject::new();
+        outside.write("settings.json", "{}");
+        project.folder(".gemini");
+        project.link_file(".gemini/settings.json", &outside.path("settings.json"));
+        assert!(matches!(
+            read(".gemini/settings.json"),
+            Err(Error::SymbolicLink(path)) if path.as_str() == ".gemini/settings.json"
+        ));
     }
 
     #[test]

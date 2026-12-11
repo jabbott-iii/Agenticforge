@@ -4,7 +4,8 @@ The `doctrina` MCP server lets an AI coding agent list, read, and search the rul
 [Doctrina](https://github.com/jabbott-iii/Doctrina) that this Agenticforge binary carries, at
 the commit that `agenticforge --version` names. An agent can look up a rule or a skill this way
 without it being installed in the project. Agenticforge carries the server as a module, and
-`agenticforge mcp doctrina` runs it.
+`agenticforge mcp doctrina` runs it. `agenticforge add 39` adds it to the MCP configuration of
+each client the project uses.
 
 The tools cover Doctrina's rules and skills only. Agenticforge's own agents and MCP servers, this
 one included, are left out; `agenticforge list` shows them.

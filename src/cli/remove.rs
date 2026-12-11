@@ -14,26 +14,29 @@
 // limitations under the License.
 
 //! `agenticforge remove`, which removes installed entries from a project: the files the record of
-//! installed entries lists for them, their lines in the record, and their rows in the `AGENTS.md`
-//! block.
+//! installed entries lists for them, the entries it lists for them in clients' configuration
+//! files, their lines in the record, and their rows in the `AGENTS.md` block.
 //!
 //! It knows an entry's files from the record alone, so it removes an entry that this binary's
 //! catalog doesn't have, such as one whose number was retired since, as it removes any other. A
-//! recorded file that is missing is left out of the plan. A file the user changed since
-//! Agenticforge wrote it is a conflict, and for a rule that includes the values filled in under
-//! its **Project details**, which removing the file deletes. A file counts as unchanged when its
+//! recorded file or entry that is missing is left out of the plan. A file or an entry the user
+//! changed since Agenticforge wrote it is a conflict, and for a rule that includes the values
+//! filled in under its **Project details**, which removing the file deletes. A file counts as unchanged when its
 //! hash, as it is or with each `\r\n` read as `\n`, is the one the record keeps. The folders the
-//! files were in stay, even when the removal leaves them empty. Then [`Planned::apply`] prints,
-//! asks, and writes.
+//! files were in stay, even when the removal leaves them empty, and so does a configuration file
+//! that the removal leaves with no entries, and, in JSON, the objects that held the entry. Then
+//! [`Planned::apply`] prints, asks, and writes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 
 use super::args::Remove;
-use super::planned::{Conflict, Planned, Recorded, is_unchanged};
+use super::planned::{Conflict, Edits, Planned, Recorded, is_unchanged};
 use super::{Context, Error, Output};
 use crate::catalog;
-use crate::install::{self, Change, Expected, Plan, Project, RelPath, Written, fnv1a};
+use crate::install::{
+    self, Change, ConfigEdit, ConfigKey, Expected, Holds, Project, RelPath, Written, fnv1a,
+};
 
 /// What `remove` prints when no entry named is installed.
 const NOTHING: &str = "Nothing to remove: no entry named is installed.\n";
@@ -75,23 +78,23 @@ fn plan(project: &Project, numbers: &BTreeSet<u32>) -> Result<Planned, Error> {
             None => left_out.push(catalog::find(number).map_err(Error::Catalog)?.name),
         }
     }
-    let mut planned = Planned {
-        clients: recorded.clients.clone(),
-        note: (!left_out.is_empty())
-            .then(|| format!("Not installed, left out: {}", left_out.join(", "))),
-        plan: Plan::default(),
-        conflicts: BTreeMap::new(),
-        merged: BTreeSet::new(),
-        dropped: Vec::new(),
-    };
+    let mut planned = Planned::new(
+        recorded.clients.clone(),
+        (!left_out.is_empty()).then(|| format!("Not installed, left out: {}", left_out.join(", "))),
+    );
     if removed.is_empty() {
         return Ok(planned);
     }
+    let mut edits = Edits::default();
     for installed in &removed {
         for (path, &was) in &installed.files {
             remove_file(&mut planned, project, path, was)?;
         }
+        for ((path, key), &was) in &installed.settings {
+            remove_setting(&mut planned, &mut edits, project, path, key, was)?;
+        }
     }
+    edits.finish(&mut planned);
     // The block lists the entries left, so each of them must be one the catalog has.
     let mut entries = BTreeMap::new();
     for (&number, installed) in &next.entries {
@@ -102,6 +105,32 @@ fn plan(project: &Project, numbers: &BTreeSet<u32>) -> Result<Planned, Error> {
         .changes
         .extend(recorded.closing(&entries, &next)?);
     Ok(planned)
+}
+
+/// Plans removing the entry at `key` in the configuration file at `path`, which the record lists
+/// as `was`. An entry that is missing needs no change, and an entry the user changed is a
+/// conflict.
+fn remove_setting(
+    planned: &mut Planned,
+    edits: &mut Edits,
+    project: &Project,
+    path: &str,
+    key: &ConfigKey,
+    was: u64,
+) -> Result<(), Error> {
+    let path = RelPath::recorded(path).map_err(Error::Path)?;
+    let Some(found) = edits.hash_at(project, &path, key)? else {
+        return Ok(());
+    };
+    if found != was {
+        let conflict = (path.clone(), key.clone());
+        planned.entry_conflicts.insert(conflict, Conflict::Changed);
+    }
+    let edit = ConfigEdit::Remove {
+        key: key.clone(),
+        holds: Holds::Hash(was),
+    };
+    edits.push(project, &path, edit)
 }
 
 /// Plans removing the file at `path`, which the record lists as `was`. A file that is missing
@@ -434,6 +463,31 @@ mod tests {
                 String::new()
             )
         );
+        let record = Record::parse(&read(&project, RECORD)).unwrap();
+        assert!(record.entries.is_empty(), "{record:?}");
+    }
+
+    #[test]
+    fn a_missing_configuration_entry_needs_no_change_and_the_others_are_removed() {
+        let project = installed(Some(".codex/config.toml"), "39");
+        std::fs::write(project.path(".mcp.json"), "{\"mcpServers\": {}}").unwrap();
+        assert_eq!(
+            script(&project, &["remove", "39", "--yes"]),
+            (
+                Exit::Success,
+                "Clients: codex\n\
+                 Plan:\n  \
+                 edit          .codex/config.toml\n                  \
+                 remove mcp_servers.doctrina\n  \
+                 update block  AGENTS.md\n  \
+                 replace       .agenticforge/installed\n\
+                 Done.\n"
+                    .to_owned(),
+                String::new()
+            )
+        );
+        assert_eq!(read(&project, ".codex/config.toml"), "# The project\n");
+        assert_eq!(read(&project, ".mcp.json"), "{\"mcpServers\": {}}");
         let record = Record::parse(&read(&project, RECORD)).unwrap();
         assert!(record.entries.is_empty(), "{record:?}");
     }

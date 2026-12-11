@@ -15,7 +15,7 @@
 
 //! [`Plan`], the list of every change a command will make, which is shown before any is made.
 
-use super::RelPath;
+use super::{ConfigEdit, RelPath};
 
 /// Every change one command makes to a project, in the order it makes them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -61,8 +61,6 @@ fn is_inside(inner: &str, outer: &str) -> bool {
 }
 
 /// One change a plan makes to a project.
-///
-/// The variant that edits a client's configuration joins with the task that builds it, M4.6.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Change {
@@ -100,6 +98,15 @@ pub enum Change {
         /// What it must hold now.
         expected: Expected,
     },
+    /// Makes `edits`, in order, to a client's configuration file, such as `.mcp.json`, in the
+    /// format its extension gives, and keeps every other entry in it. A file that doesn't exist
+    /// yet is created with the edits alone.
+    EditConfig {
+        /// The configuration file.
+        path: RelPath,
+        /// The edits, each to a different entry.
+        edits: Vec<ConfigEdit>,
+    },
 }
 
 impl Change {
@@ -110,7 +117,8 @@ impl Change {
             Self::CreateFile { path, .. }
             | Self::ReplaceFile { path, .. }
             | Self::UpdateBlock { path, .. }
-            | Self::RemoveFile { path, .. } => path,
+            | Self::RemoveFile { path, .. }
+            | Self::EditConfig { path, .. } => path,
         }
     }
 }
@@ -210,6 +218,10 @@ mod tests {
             Change::RemoveFile {
                 path: path(),
                 expected: Expected::Hash(0),
+            },
+            Change::EditConfig {
+                path: path(),
+                edits: Vec::new(),
             },
         ];
         for change in changes {

@@ -150,14 +150,22 @@ M2.7 added `agenticforge add` and the prompt, the first commands that read or wr
   are usage errors.
 - **What `add` does,** in `add` in `src/cli/add.rs`, in this order: it looks up every number in
   the catalog, so an unknown or retired one exits with code 2 before the project is read; refuses
-  the number of an agent or an MCP server with `Error::NotInstallable`, exit code 2, and the
-  advice to leave it out, until tasks M4.6 and M4.7 plan them (the maintainer's choice on
-  2026-12-09, task M4.3); plans,
+  the number of an agent with `Error::NotInstallable`, exit code 2, and the advice to leave it
+  out, until task M4.7 plans agents (the maintainer's choice on 2026-12-09, task M4.3; MCP servers
+  pass since M4.6, in `refuse_agents`); plans,
   as "The record of installed entries" in [`install.md`](install.md) describes; prints the plan;
   checks the plan, with consent to replace the conflicts, so a plan that can't be applied is
   refused before anyone is asked; asks, or takes `--yes`; checks the plan it will apply again;
   applies it; and prints `Done.`. Without consent, a conflict is still a `CreateFile`, which the
   second check refuses with exit code 3.
+- **MCP servers** (M4.6). `Planned::settings` plans each entry that `clients::server_entries`
+  gives an MCP server and the record doesn't list, as an edit of its file: `Holds::Nothing`, or,
+  when the file already has an entry at that key, a conflict, `Conflict::NotWritten`, kept for
+  each entry in `entry_conflicts`, which consent turns into `Holds::Anything`. `Edits` gathers the
+  edits of each file into one `Change::EditConfig`, reading each file once through
+  `Project::read_config`, and leaves out an edit that changes nothing. Gemini CLI's bridge to
+  `AGENTS.md` joins a plan that has other changes, so it never makes a plan by itself. The record
+  keeps each entry's hash and the module's version.
 - **The question.** `Apply this plan? [y/N] `, or, when the plan has conflicts and `--force` wasn't
   given, `Apply this plan, replacing the files Agenticforge didn't write? [y/N] `. The answer is
   `y` or `yes` in any case, with spaces around it or not; anything else, and the end of input,
@@ -182,6 +190,10 @@ the closing changes, the block and the record; `written`, a file's line in the r
   record lacks, as with `add`. When the plan has no changes, `update` prints the note, if any, and
   `Nothing to update: the installed entries are up to date.`, and exits with code 0. Otherwise
   `Planned::apply` goes on as for `add`.
+- **MCP servers in `update`** (M4.6). An MCP server whose recorded version isn't this binary's
+  module's gets each entry planned again, with `Holds::Hash` of the recorded entry, so an entry
+  the user changed is a conflict, `Conflict::Changed`; an entry that already holds what the new
+  version writes is left out of the plan, and one that is missing is added.
 - **What needs consent.** Three things: a file Agenticforge didn't write where the plan creates
   one, as for `add`; a file the user changed since Agenticforge wrote it; and a value the new rule
   has no name for, which the merge would drop. `--force`, or `y` to the question, agrees to all
@@ -213,7 +225,9 @@ M3.3 added `agenticforge remove`, in `src/cli/remove.rs`, which shares `Recorded
   number the record lists is removed, whatever the catalog holds; a number it doesn't list is
   looked up in the catalog, so one that no entry has exits with code 2, and one that names an
   entry goes into the note `Not installed, left out:`. For each file the record lists for an
-  entry removed, it plans a `RemoveFile`, and leaves out a file that is already missing. The block
+  entry removed, it plans a `RemoveFile`, and leaves out a file that is already missing; and for
+  each configuration entry it lists, a `ConfigEdit::Remove` with `Holds::Hash` of the record's
+  hash, leaving out an entry that is missing (M4.6). The block
   then lists the entries left, each of which must be one the catalog has, or the plan is refused
   with `Error::RecordedEntry` and exit code 3, and the record drops the entries removed. When no
   entry named is installed, `remove` prints the note, if any, and
@@ -227,7 +241,11 @@ M3.3 added `agenticforge remove`, in `src/cli/remove.rs`, which shares `Recorded
 - **The question.** `Apply this plan, removing the files marked? [y/N] ` when a file is marked,
   and `Apply this plan? [y/N] ` otherwise. `Planned::question` builds each question from what the
   plan needs consent for, in the order replacing, removing, and dropping, so a plan that needs
-  more than one names each; no command makes such a plan with a removal today.
+  more than one names each; no command makes such a plan with a removal today. Since M4.6 it names
+  what is marked: `the files`, `the entries`, or `the files and entries`, as in
+  `Apply this plan, removing the entries marked? [y/N] `. A changed configuration entry, with
+  `--yes` alone, refuses the plan with `Error::RemovesEntry`, and one in the way of `add` with
+  `install::Error::Entry`, both with exit code 3.
 - **What stays.** The folders the files were in, even when empty, the maintainer's choice on
   2026-12-08, and the clients the record lists, with those the project's markers show, as for
   `update`.
@@ -281,8 +299,8 @@ Built in M2.7 as `prompt` in `src/cli/mod.rs`, which settled these details:
 - Results go to standard output, as plain text. Errors go to standard error, starting with
   `error: ` and ending with what the user can do.
 - The plan lists each path with what will happen to it: `create`, `replace`, `merge`,
-  `update block`, `remove`, or `add entry`, and for each MCP server the exact command a client will run, as
-  MCP's security guidance asks of installers. Built in M2.7 for `create`, `replace`, and
+  `update block`, `remove`, or `edit`, and for each MCP server the exact command a client will
+  run, as MCP's security guidance asks of installers. Built in M2.7 for `create`, `replace`, and
   `update block`: the plan opens with `Clients: ` and the clients' names, or `none`; then, when
   any entry named is installed, `Already installed, left as they are: ` and their names; then
   `Plan:`, and one line for each change, in the order it is applied: two spaces, the action padded
@@ -295,7 +313,13 @@ Built in M2.7 as `prompt` in `src/cli/mod.rs`, which settled these details:
   project, so each character that Rust's `{:?}` escapes, other than a line break, a tab, a quote,
   or a backslash, is escaped as `{:?}` escapes it, and a value can't move the cursor or recolor
   the terminal. M3.3 added `remove`, which deletes a file, with the same mark for a file the user
-  changed. `add entry` comes with MCP servers in M4.6.
+  changed. M4.6 added `edit`, a change to entries in a configuration file that exists, or
+  `create` when it doesn't, followed by a line for each entry, indented by 18 spaces: `add`,
+  `replace`, or `remove`, the key, and for an entry set, `, which runs ` and the command with its
+  arguments; or `add "AGENTS.md" to context.fileName`. Each line takes the marks a file takes.
+  After the changes, a note names each JSON file that exists and that the plan writes again:
+  `Written again from what they hold, with two-space indentation, which may change how a number
+  is spelled: ` and the paths, separated by `, `.
 - Library code never prints; the CLI writes through one output type, so tests can capture it.
   Built in M2.3: `Output` in `src/cli/output.rs` holds the writers for standard output and
   standard error, which `main` takes from the process and tests replace with byte vectors. It
@@ -315,8 +339,8 @@ same codes.
 | --- | --- |
 | 0 | Success, including a prompt the user left empty |
 | 1 | The operation failed while running, for example a file couldn't be written, `agenticforge mcp` couldn't read standard input, or a rule in the catalog can't be merged, which is a bug |
-| 2 | The command line or the typed numbers were invalid, including an unknown kind, a number that no entry has or that is retired, the number of an agent or an MCP server given to `add`, and an unknown MCP server |
-| 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, a file Agenticforge didn't write, a record that lists an entry or a client the binary doesn't have, except for an entry that `remove` removes, or, for `update` and `remove`, a file the user changed, and, for `update`, a value the plan drops or a rule whose **Project details** can't be read |
+| 2 | The command line or the typed numbers were invalid, including an unknown kind, a number that no entry has or that is retired, the number of an agent given to `add`, and an unknown MCP server |
+| 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, a file or a configuration entry Agenticforge didn't write, a configuration file that can't be read as JSON or TOML, a record that lists an entry or a client the binary doesn't have, except for an entry that `remove` removes, or, for `update` and `remove`, a file or a configuration entry the user changed, and, for `update`, a value the plan drops or a rule whose **Project details** can't be read |
 | 4 | The user declined the plan, or input wasn't a terminal and `--yes` was missing |
 
 ## Invariants
@@ -336,7 +360,7 @@ same codes.
 | 4, for the command line | unit tests in `src/cli/args.rs` for each form of argument and each error, including an empty argument, one that isn't UTF-8, and one with control characters; end-to-end tests in `tests/cli.rs` of `--help`, `--version`, an unknown flag, and a standard output that fails (M2.3) |
 | `list` and `show` | unit tests in `src/cli/args.rs` for `--kind` and the number of `show`, each with every error, and in `src/cli/mod.rs` for the layout of `list` with fixture entries, the shortening of a summary, every entry of the catalog within 100 characters, the text `show` prints for a rule and a skill, and each error with its exit code; end-to-end tests in `tests/cli.rs` of `list`, `list --kind`, `show`, and their errors (M2.4); in `src/cli/mod.rs`, `list_shows_agents_then_mcp_servers_after_the_skills`, and in `src/catalog/mod.rs`, `finds_a_module_s_readme_as_its_main_file` (M4.3) |
 | number parsing | unit tests in `src/cli/numbers.rs` for every form, every error, and the 1,000-number limit, and in `src/cli/args.rs` for the arguments of `add`, each with every error (M2.7) |
-| `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7); in `src/cli/add.rs`, `refuses_the_first_agent_or_mcp_server_among_the_entries`, and in `src/cli/mod.rs`, the error and the exit code of a module's number (M4.3) |
+| `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7); in `src/cli/add.rs`, `refuses_the_first_agent_among_the_entries` (named `refuses_the_first_agent_or_mcp_server_among_the_entries` until M4.6), and in `src/cli/mod.rs`, the error and the exit code of an agent's number and of a module the binary lacks (M4.3, M4.6); for MCP servers (M4.6), in `src/cli/planned.rs`, the `settings_…` tests, the bridge, each edit's line and mark, and each question, and the end-to-end tests in `tests/cli.rs` whose names start with `mcp_entries_`: entries added beside the user's servers and settings in all four files, `add` run again, an entry in the way refused and replaced with `--force`, a JSON file with comments refused, an older module's entries updated, entries removed, a changed one refused and removed with `--force`, and the plan and the error in `docs/cli.md` checked against the binary |
 | `update` | unit tests in `src/cli/args.rs` for the arguments of `update`, each with every error; in `src/cli/planned.rs` for the plan's actions, marks, and dropped values, the escaping of a value, the plan applied with and without consent, each question, the hashes the record keeps of a rule and a skill, and a new rule whose **Project details** can't be read, with exit code 1; in `src/cli/update.rs` on temporary projects: an older rule updated with its values kept, a rule edited outside its values, a rule recorded without its general hash, Windows line endings, a dropped value with and without consent, a rule whose **Project details** can't be read and one too large to read, a skill replaced, changed, and not text, a file that already holds the new text, the bridges an older entry lacks, a file Agenticforge didn't write, entries named and not installed, nothing to update, and an unknown number; end-to-end tests in `tests/cli.rs` whose names start with `update_`: the older `rust` rule as Doctrina first added it, with its 14 values filled in, updated with each value kept and the new text around them, a changed skill refused with exit code 3 and replaced with `--force`, exit code 4 without `--yes`, nothing to update after `add`, and the plan and the error in `docs/cli.md` checked against the binary (M3.2) |
 | `remove` | unit tests in `src/cli/args.rs` for the arguments of `remove`, each with every error; in `src/cli/planned.rs` for the `remove` action and its mark, a changed file removed with and without consent, and each question, alone and with the others; in `src/cli/remove.rs` on temporary projects: a skill removed, leaving what adding the rest alone writes and the skill's folders, every entry removed, a rule with its values filled in refused, removed with `--force`, and asked about with each answer, one changed copy of a skill, Windows line endings, a file that isn't text, a missing file, an entry the catalog doesn't have removed and one left refused, entries named and not installed, nothing to remove, an unknown number, no one to ask, a recorded file through a symbolic link, and a record that lists `AGENTS.md` as an entry's file; end-to-end tests in `tests/cli.rs` whose names start with `remove_`: a skill removed with the block and the record left as adding the rule alone leaves them, a rule with its values filled in refused with exit code 3 and removed with `--force`, exit code 4 without `--yes`, exit code 2 for an unknown number, and the plan and the error in `docs/cli.md` checked against the binary (M3.3) |
 | 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2); and, for `--root`, unit tests in `src/cli/args.rs` for each order, a folder that looks like a flag, a missing or empty folder, and a second `--root`, and in `src/cli/mod.rs` for the root a server is given with and without it (M4.5) |

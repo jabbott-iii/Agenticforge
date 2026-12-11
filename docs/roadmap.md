@@ -1265,6 +1265,31 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked roadmap` (expect pass)
 
 - [ ] **M4.6 — clients: register MCP servers with each client**
+  - Note: the maintainer's choices on 2026-12-10. Only Cursor's entry passes `--root`, as
+    `${workspaceFolder}`, for every server; no other client documents a project-root variable it
+    expands in `args`, so the others pass none, and the server serves the folder the client
+    starts it in. The record keeps a module's version in place of a Doctrina commit, and a line
+    `<path> <key> <hash>` for each configuration entry. Gemini CLI's bridge to `AGENTS.md` is
+    added whenever a plan has other changes and never removed, a missing `context.fileName`
+    becomes `["AGENTS.md", "GEMINI.md"]`, and the record doesn't list it.
+    `docs/subsystems/clients.md`, "MCP server entries", and `docs/subsystems/install.md`,
+    "Configuration files" and "The record of installed entries", say the rest.
+  - Note: the six register entries were checked again on 2026-12-10, when the latest releases were
+    Codex `rust-v0.177.0` and Gemini CLI v0.73.0; Cursor's and Copilot's pages show no version.
+    Still UNVERIFIED there: the working directory of a stdio server in every client, and whether
+    Copilot needs `type`. `.mcp.json`'s entry has no `type`, and Cursor's has `"stdio"`.
+  - Note: a plan edits each configuration file in one `Change::EditConfig { path, edits }`, a list
+    of edits, since a plan writes each path once; a file that doesn't exist yet shows as `create`.
+    JSON files are written again with two-space indentation, which the plan says, and a JSON file
+    with comments is refused; TOML files are edited in place. `roadmap` went to 0.1.1, because its
+    message for an unreadable file lists the two new `install` errors.
+  - Note: `add_with_the_number_of_an_mcp_server_exits_with_2_and_writes_nothing` became the
+    `mcp_entries_` tests in `tests/cli.rs`, and the example under "Numbers" in `docs/cli.md` now
+    says that only agents are refused. `refuse_modules` became `refuse_agents`.
+  - ⏳ needs the clients: the maintainer checks that `roadmap`'s `next_task`, started by Claude
+    Code and by Codex from the entries `add` wrote, answers from the project, not from another
+    folder.
+  - ⏳ needs the clients: the maintainer checks that Claude Code and Codex list the servers' tools.
   - Note (from M4.5): `roadmap` reads the project in the folder that `--root <dir>` names, or the
     folder the client starts it in. Give its entry `--root` with the client's own way to name
     the project root, as `docs/subsystems/clients.md` says, and check that `next_task` answers
@@ -1288,7 +1313,6 @@ with each client a project uses, and runs the servers from its own binary.
   - Do: check CC-MCP, COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, GEMINI-SETTINGS, and GEMINI-CONTEXT in
     `docs/specs.md`; build the MCP rows of the layout, the way each client passes the project
     root, and Gemini CLI's `context.fileName` bridge, as `docs/subsystems/clients.md` describes.
-  - ⏳ needs the clients: the maintainer checks that Claude Code and Codex list the servers' tools.
   - Accept: configuration files that already hold other servers and settings keep them; each
     client's entry starts `agenticforge mcp <name>`.
   - Verify: `cargo test --workspace --locked --test cli mcp_entries` (expect pass); by hand, after

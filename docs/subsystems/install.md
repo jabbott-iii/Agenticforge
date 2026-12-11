@@ -7,8 +7,9 @@ project is hostile input ([ADR-0010](../adr/0010-writes-confined-to-the-project-
 this module is the only one that touches it. Task M2.5 built its paths, plans, checks, and
 writer in `src/install/`, task M2.6 the managed block and the look for a client's markers, task
 M2.7 the record of installed entries, task M3.1 the merge of a rule's **Project details**, task
-M3.2 the hash of a rule's general text, which `update` uses, task M3.3 the removal of files, and
-task M4.5 the listing of a folder, for the `roadmap` MCP server.
+M3.2 the hash of a rule's general text, which `update` uses, task M3.3 the removal of files,
+task M4.5 the listing of a folder, for the `roadmap` MCP server, and task M4.6 the edits to
+entries in clients' configuration files.
 
 ## Why plans, checks before writing, and no `openat`
 
@@ -50,7 +51,7 @@ digits, `.`, `_`, and `-`.
 ## Plans
 
 Built in M2.5 in `src/install/plan.rs`, with the first two kinds of change, `UpdateBlock` in
-M2.6, and `RemoveFile` in M3.3. The last joins with the task that builds what it needs:
+M2.6, `RemoveFile` in M3.3, and `EditConfig` in M4.6:
 
 ```rust
 #[non_exhaustive]
@@ -59,7 +60,7 @@ pub enum Change {
     ReplaceFile { path: RelPath, content: String, expected: Expected },
     UpdateBlock { path: RelPath, block: String }, // the managed block in AGENTS.md (M2.6)
     RemoveFile { path: RelPath, expected: Expected }, // (M3.3)
-    // Planned: EditConfig { path: RelPath, edit: ConfigEdit }, an MCP server entry (M4.6)
+    EditConfig { path: RelPath, edits: Vec<ConfigEdit> }, // entries in a configuration file (M4.6)
 }
 pub enum Expected {
     Hash(u64), // the FNV-1a hash of what Agenticforge wrote
@@ -72,7 +73,10 @@ pub struct Plan { pub changes: Vec<Change> }
 `Project::check(&plan)` runs the checks below, and `Project::apply(&plan)` runs them again and
 then writes. The design's `expected: Option<u64>` became `Expected`, because `None` hid what it
 meant: replace whatever the file holds. The design's `RemoveFile { expected: u64 }` took
-`Expected` too, so that a file the user agreed to remove is removed whatever it holds.
+`Expected` too, so that a file the user agreed to remove is removed whatever it holds. The
+design's `EditConfig { edit: ConfigEdit }` became a list of edits, made in order, because a plan
+writes each path once (`Overlap`) and one file can need several edits, such as two servers and
+the bridge to `AGENTS.md` in `.gemini/settings.json`.
 
 ## Checks before writing
 
@@ -110,6 +114,9 @@ refuses the whole plan with its own `Error` variant:
    file is hashed as it is read, so a large one isn't held in memory.
 5. `UpdateBlock` finds nothing at its path, or a file that is at most 1 MiB (`TooLarge`), is UTF-8
    text (`NotUtf8`), and has its markers in place (`Markers`), as "Managed blocks" describes.
+6. `EditConfig` (M4.6) finds nothing at its path, or a file that is at most 1 MiB and UTF-8 text,
+   as for a block, that reads as its format (`Config`); and each edit, made in order on what the
+   file holds, finds what it expects at its key (`Entry`), as "Configuration files" describes.
 
 The root itself and the folders above it aren't checked: the user chose to run there, and on
 macOS the system's temporary folder is itself reached through a symbolic link. A folder or file
@@ -184,6 +191,47 @@ details:
   into the text it holds then. A symbolic link or a folder that appears at the path after the
   checks is refused, as for any other write.
 
+## Configuration files
+
+Agenticforge owns entries, not files, in a client's configuration file, such as the server
+`doctrina` under `mcpServers` in `.mcp.json`: the user's own servers and settings sit in the same
+file. Built in M4.6 as `Config` and `ConfigEdit` in `src/install/config.rs`, with the
+maintainer's choices on 2026-12-10, and used through `Change::EditConfig`:
+
+- **The format** comes from the file's extension, `.json` or `.toml`, in any case
+  (`ConfigFormat`). Any other extension is refused with `ConfigError::UnknownFormat`.
+- **A key** (`ConfigKey`) names the tables or objects from the top of the file down to the entry,
+  such as `mcpServers.doctrina`: at least two names, each of the ASCII letters, the digits, `_`,
+  and `-`, written with `.` between them.
+- **An edit** is `Set`, which puts the entry's fields at its key and makes each object or table
+  above it that is missing; `Remove`; or `AddItem`, which adds a string to a list of strings in a
+  JSON file, as the bridge to `AGENTS.md` does. A `Set` puts a JSON entry where the old one was,
+  or last among its siblings. A `Remove` leaves the JSON objects above the entry, even when they
+  are left empty; in TOML, it takes out the entry's table, header and all.
+- **What the entry must hold** (`Holds`): nothing, for an entry Agenticforge adds; the hash of
+  what Agenticforge wrote, for one it replaces or removes; or anything, once the user agreed at
+  the prompt or with `--force`. Otherwise the edit is refused with `EntryProblem::Exists`,
+  `Missing`, or `Changed`, and the file is unchanged.
+- **An entry's hash** is the 64-bit FNV-1a of its value written as compact JSON, with members in
+  their order. A TOML table is converted first: a date or time becomes the string TOML writes for
+  it, and a float that JSON can't hold, such as `nan`, the string Rust writes for it. So an entry
+  hashes the same in either format, and the record keeps one hash for it.
+- **JSON is written again** from what it holds, with two spaces of indentation and a line break
+  at the end, so the rest of the file keeps every member and value but not its spacing, and a
+  number may be written another way. The plan says so for each JSON file it edits that exists. A
+  JSON file with comments is refused (`ConfigError::Json`), because writing it again would lose
+  them; no client documents comments in these files (`docs/specs.md`). A file whose top level
+  isn't an object is refused with `NotAnObject`.
+- **TOML is edited in place** with `formats::toml`, so only the bytes of the edited table change,
+  and comments and the other tables stay as they are. `AddItem` isn't offered in TOML
+  (`EntryProblem::Unsupported`), and an edit the TOML writer refuses, such as a table under an
+  inline table, is `EntryProblem::Toml`.
+- **Reading.** `Project::read_config(path)` reads a configuration file, after checking each part
+  of its path as `Project::read` does, and reads a missing file as an empty one; the commands use
+  it to plan. The checks read the file again and make every edit, and the writer reads it once
+  more and makes them on what it holds then, so a change between the plan and the write is
+  caught.
+
 ## Looking for a client's markers
 
 `Project::contains(path)` tells `clients` whether a project has a client's marker, without writing
@@ -215,19 +263,30 @@ last, after the files it lists, so the record never lists a file that wasn't wri
 
 ```text
 # The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
-clients claude-code
+clients claude-code codex
 19 rule rust 1f21b083548f1e26b11ade42908654e72549abd6
   .claude/rules/rust.md 040715ddfd0ab622 4b2c96bf75d9b248
 33 skill next-task 1f21b083548f1e26b11ade42908654e72549abd6
   .agents/skills/next-task/SKILL.md 86dbedb5bd66f3ee
   .claude/skills/next-task/SKILL.md 86dbedb5bd66f3ee
+39 mcp-server doctrina 0.1.1
+  .codex/config.toml mcp_servers.doctrina 1fd0b1859a0b888b
+  .mcp.json mcpServers.doctrina 1fd0b1859a0b888b
 ```
 
 - **The lines.** A comment; `clients` and the names of the clients the project uses, from
   `Client::name`; then each entry, in the order of the numbers, as its number, kind, name, and
-  the Doctrina commit it came from, followed by its files, each indented by two spaces, in the
-  order of their paths, with the hash of the bytes Agenticforge wrote as 16 lowercase
-  hexadecimal digits. Words are separated by one space, and lines end with `\n`.
+  source, followed by its files, each indented by two spaces, in the order of their paths, with
+  the hash of the bytes Agenticforge wrote as 16 lowercase hexadecimal digits. Words are
+  separated by one space, and lines end with `\n`.
+- **The source** is the Doctrina commit a rule or a skill came from, or the version of the module
+  an agent or an MCP server came from, such as `0.1.1` (M4.6, the maintainer's choice on
+  2026-12-10). `add` and `update` compare it with this binary's to tell an entry that is behind.
+- **Configuration entries** (M4.6, the maintainer's choice on 2026-12-10). After its files, an
+  entry lists each entry it has in a client's configuration file, indented by two spaces, in the
+  order of the file's path and the key: the path, the key, and the entry's hash ("Configuration
+  files"). An MCP server has no files, only these lines. The bridge to `AGENTS.md` in Gemini
+  CLI's settings isn't listed, since no entry owns it.
 - **A rule's second hash.** Since M3.2, a rule's file has a second hash, `general_hash` of what
   Agenticforge wrote: the hash of the rule without its **Project details** values, which
   `update` compares to tell a rule whose values the user filled in from one the user edited
@@ -237,13 +296,16 @@ clients claude-code
   and `update` counts such a rule as edited unless its whole hash matches.
 - **Each entry keeps its own commit,** the user's choice on 2026-12-06, so a record can hold
   entries from two Doctrina commits after an `add` from a newer binary, and `update` (M3.2) knows
-  which entries are behind.
+  which entries are behind. Each module's entry keeps its own version the same way.
 - **Adding an installed entry again leaves it alone,** the user's choice on 2026-12-06: `add`
   never changes a file the record lists, so filled-in **Project details** stay as they are, and
   bringing entries to a newer commit is `update`'s job. `add` still creates the files an installed
   entry lacks, such as the bridges of a client found since, but only for an entry from this
   binary's commit; an entry from another commit is left as it is, bridges included, so its files
-  stay alike until `update` brings them all to one commit.
+  stay alike until `update` brings them all to one commit. The same holds for an MCP server's
+  configuration entries and its module's version (M4.6): `add` adds the entries the record
+  doesn't list, such as Cursor's after Cursor is found, and `update` replaces an older version's
+  entries, with the user's consent for one the user changed.
 - **Clients are added, never removed.** The clients line keeps every client recorded before, with
   those found by their markers and those named with `--client`. An `add` that adds only a client
   rewrites the record even when it writes no other file.
@@ -251,11 +313,13 @@ clients claude-code
   through `Project::read`, at most 1 MiB, UTF-8 only. It skips blank lines and lines that start
   with `#`, drops a `\r` before each `\n`, so a checkout with Windows line endings still reads,
   and accepts only the lines above: a number in the digits 0 to 9 up to `u32::MAX`, a kind, a
-  name, and each client of `a`–`z`, `0`–`9`, and `-`, a commit of 40 lowercase hexadecimal digits,
-  and a path whose parts pass the checks for fixed paths in "Paths". Anything else, a second
-  `clients` line, a file before the first entry, an entry or a path listed twice, and an entry
-  with no files is a `RecordError` with the number of its line, and the command exits with code 3
-  before writing.
+  name, and each client of `a`–`z`, `0`–`9`, and `-`, a source that is a commit of 40 lowercase
+  hexadecimal digits or a version of three numbers with no leading zeros, a path whose parts pass
+  the checks for fixed paths in "Paths", and a configuration entry's path that ends with `.json`
+  or `.toml`, in any case, with a key as "Configuration files" defines it. Anything else, a
+  second `clients` line, a file before the first entry, an entry, a path, or a configuration
+  entry listed twice, and an entry with no files and no configuration entries is a `RecordError`
+  with the number of its line, and the command exits with code 3 before writing.
 - **What a path in it may do.** `add` and `update` only compare the record's paths with the
   paths of the layout, to tell which files are their own; they never read, write, or remove a file
   because the record names it. A file that the layout no longer lists stays in the record and on
@@ -269,7 +333,10 @@ clients claude-code
   checks refuse a path that runs through a symbolic link, as for every change. A record that
   lists `AGENTS.md` or the record itself as an entry's file is refused, since the plan also
   writes that file (`Overlap`). What a hostile record can do is limited to the project root, whose
-  files the record's author could change anyway.
+  files the record's author could change anyway. Since M4.6, `remove` also removes the entries
+  the record lists in configuration files, each with `Holds::Hash` of what the record keeps: one
+  that is missing is left out of the plan, and one the user changed needs consent. A record can
+  name any entry in any JSON or TOML file in the project this way, and the plan shows each one.
 
 Each file's hash is a 64-bit FNV-1a of its bytes, used only to tell whether the user changed the
 file; it is not a security check ([`docs/02-dependency-policy.md`](../02-dependency-policy.md)).
@@ -347,20 +414,25 @@ this section is where it is recorded. Closing it needs a safe `openat` in Rust's
 1. Nothing is written outside the project root, and nothing is written through a symbolic link
    that existed when the checks ran.
 2. A refused plan writes nothing.
-3. A file Agenticforge didn't write is never replaced without the user's consent.
+3. A file, or an entry in a configuration file, that Agenticforge didn't write, or that the user
+   changed, is never replaced or removed without the user's consent.
 4. Text outside the managed block in `AGENTS.md` is unchanged, byte for byte.
 5. Updating a rule keeps every filled-in **Project details** value whose name the new rule still
    has.
 6. A write leaves either the old file or the new one, never a partial file.
-7. The record lists exactly the files that were written, with their hashes.
+7. The record lists exactly the files and configuration entries that were written, with their
+   hashes.
+8. An edit to a configuration file changes only the entries at its keys: in JSON, every other
+   member keeps its place and value; in TOML, every byte outside the edited table stays.
 
 ## Tests
 
 | Invariant | Test |
 | --- | --- |
 | 1, 2 | hostile fixture projects: a symbolic link at each part of each path, a file where a folder should be, a case-only clash, `..` in a name (M2.5); on Linux, macOS, and Windows. Built as the `install_refuses_…` tests in `src/install/mod.rs`, which build each project in a temporary folder and check that neither it nor a folder outside it changed, and the `rejects_…` tests in `src/install/path.rs`. For listing (M4.5): `install_refuses_to_list_through_a_symbolic_link_a_file_or_a_case_clash` and `install_lists_a_symbolic_link_in_a_folder_without_following_it` in `src/install/mod.rs`. For removal (M3.3): `install_refuses_to_remove_through_a_symbolic_link_or_a_folder`, `install_refuses_to_remove_a_file_someone_edited`, and `install_refuses_to_remove_a_file_that_is_gone` in `src/install/mod.rs`; the `refuses_to_remove_…` and `reports_…` tests in `src/install/write.rs` for a link, a file, or a folder that appears after the checks; `rejects_a_recorded_path_that_could_leave_the_root` in `src/install/path.rs`; and, in `src/cli/remove.rs`, a recorded file reached through a symbolic link and a record that lists `AGENTS.md` |
-| 3 | for a file the user changed, which `remove` deletes, `remove_exits_with_3_and_writes_nothing_when_a_file_was_changed` and `remove_with_force_deletes_a_changed_file_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/remove.rs` a rule with its values filled in, a changed copy of a skill, and a file that isn't text (M3.3); end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7); for a file the user changed, `update_exits_with_3_and_writes_nothing_when_a_skill_was_changed` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/update.rs` a changed skill, a skill that isn't text, a rule edited outside its values, and a file Agenticforge didn't write where a bridge goes (M3.2) |
+| 3 | for an entry in a configuration file (M4.6): `mcp_entries_exit_with_3_and_write_nothing_when_an_entry_it_did_not_write_is_in_the_way`, `mcp_entries_the_user_changed_exit_with_3_on_remove_and_go_with_force`, and `mcp_entries_of_an_older_module_version_are_brought_to_this_one_by_update` in `tests/cli.rs`, and the `settings_…` and `without_consent_…` tests in `src/cli/planned.rs`; for a file the user changed, which `remove` deletes, `remove_exits_with_3_and_writes_nothing_when_a_file_was_changed` and `remove_with_force_deletes_a_changed_file_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/remove.rs` a rule with its values filled in, a changed copy of a skill, and a file that isn't text (M3.3); end-to-end tests with an existing user file, with and without `--force`: `add_exits_with_3_and_writes_nothing_when_a_file_it_did_not_write_is_in_the_way` and `add_with_force_replaces_a_file_it_did_not_write_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/add.rs` the same with `--yes`, and with the question at a terminal (M2.7); for a file the user changed, `update_exits_with_3_and_writes_nothing_when_a_skill_was_changed` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` in `tests/cli.rs`, and in `src/cli/update.rs` a changed skill, a skill that isn't text, a rule edited outside its values, and a file Agenticforge didn't write where a bridge goes (M3.2) |
 | 4 | the tests in `src/install/block.rs`, on text before, after, and around the block, Windows line endings, markers sharing a line, and markers out of order, alone, or repeated; and in `src/install/mod.rs`, `install_replaces_the_block_and_keeps_every_byte_outside_it`, `install_adds_the_block_after_the_user_s_text`, `install_refuses_a_shared_file_with_misplaced_markers`, and the size limit at 1 MiB and one byte over (M2.6) |
 | 5 | tests of the merge on every Doctrina rule at the current commit and an older one, and on fixtures for an added, removed, and renamed value (M3.1). Built in `tests/merge.rs`, through the public API, because `install` may not use `catalog` (`docs/01-architecture.md`, "Layers"): `merge_of_each_rule_from_its_first_doctrina_version_keeps_every_filled_in_value` fills in every value of each rule as Doctrina first added it, from `tests/fixtures/rules/`, or of its current text for the 13 rules that haven't changed, merges it into the current text, and compares the result with the current text filled in by name; `merge_of_a_rule_from_its_first_version_adds_each_new_value_as_a_placeholder` checks the five values Doctrina added since; `merge_of_this_repository_s_own_rules_keeps_each_value_it_filled_in` merges the seven rules in `.claude/rules/`. Built in `src/install/merge.rs`, as unit tests: `merge_gives_an_added_value_its_placeholder`, `merge_drops_a_removed_value_only_from_the_text_and_lists_it`, and `merge_gives_a_renamed_value_its_placeholder_and_lists_the_old_one` on small fixtures; and `merge_keeps_every_filled_in_value_of_generated_rules`, over 512 seeds, which also merges each result again and gets it back unchanged. Through the binary (M3.2): `update_keeps_the_values_of_an_older_rule_and_exits_with_0` in `tests/cli.rs` updates `rust` as Doctrina first added it, with its 14 values filled in, and checks the file against the merge and the record's hashes against the file |
 | 6 | a unit test in which the write fails, because the folder was made read-only after the checks ran, and the target keeps its old content with no temporary file left behind; Unix only, since Windows has no read-only folders (M2.5). Built as `install_keeps_the_old_file_when_its_folder_is_read_only`, with `removes_the_temporary_file_when_the_rename_fails` in `src/install/write.rs` for every operating system |
 | 7 | end-to-end tests that read the record after `add`, `update`, and `remove` (M2.7, M3.2, M3.3). Built for `remove` in M3.3: `remove_deletes_the_files_the_record_lists_and_updates_the_block_and_the_record` checks that the files, the block, and the record left are those that adding the entries left alone writes, and each hash in the record against its file, and `remove_with_force_deletes_a_changed_file_and_exits_with_0` that a record with every entry removed keeps its clients. Built for `update` in M3.2: `update_keeps_the_values_of_an_older_rule_and_exits_with_0` and `update_with_force_replaces_a_changed_skill_and_exits_with_0` check each hash in the record, the second hash of each rule included, against the file. Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` lists every file in the project and checks each hash in the record against the file; the unit tests in `src/install/record.rs` write and read back records, 512 of them generated from seeds, and refuse each malformed line with its number; and `Project::read` is tested in `src/install/mod.rs` at the size limit, on text that isn't UTF-8, and through a symbolic link, a case clash, a folder, and a file where a folder should be |
+| 8 | built in M4.6: the tests in `src/install/config.rs`, such as `set_replaces_a_json_entry_in_its_place_and_keeps_the_other_members`, `set_adds_a_toml_table_after_the_others_under_its_parent`, and `each_edit_checks_what_the_entry_holds_and_leaves_the_file_as_it_was_on_a_refusal`; `install_makes_each_edit_in_order_and_keeps_the_rest_of_a_toml_file` and the `install_refuses_…` tests of an edit in `src/install/mod.rs`; and the `mcp_entries_…` tests in `tests/cli.rs`, which compare `.mcp.json` and `.codex/config.toml` with the fixtures they started from |

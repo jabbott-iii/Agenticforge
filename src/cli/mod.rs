@@ -72,7 +72,9 @@ use args::{Request, UsageError};
 
 use crate::catalog::{self, Entry, Kind};
 use crate::clients;
-use crate::install::{self, MergeError, PathError, Project, RecordError, RelPath, RuleText};
+use crate::install::{
+    self, ConfigKey, EntryProblem, MergeError, PathError, Project, RecordError, RelPath, RuleText,
+};
 use crate::mcp;
 
 pub use args::{COMMANDS, Command, Flag};
@@ -392,11 +394,13 @@ enum Error {
     Usage(UsageError),
     /// The number given to `agenticforge show` has no entry.
     Catalog(catalog::Error),
-    /// `agenticforge add` was given the number of an agent or an MCP server, which it can't
-    /// install yet (tasks M4.6 and M4.7).
+    /// `agenticforge add` was given the number of an agent, which it can't install yet (task
+    /// M4.7).
     NotInstallable(&'static Entry),
     /// The catalog's index lacks the main file of the entry with this number.
     Index(u32),
+    /// The catalog lists the entry with this number as a module that the binary doesn't have.
+    Module(u32),
     /// Standard input couldn't be read.
     Input(io::Error),
     /// Standard output couldn't be written.
@@ -442,6 +446,14 @@ enum Error {
     /// Removing this file deletes changes the user made since Agenticforge wrote it, and the user
     /// didn't agree.
     Removes(RelPath),
+    /// Removing this entry from a client's configuration file deletes changes the user made since
+    /// Agenticforge wrote it, and the user didn't agree.
+    RemovesEntry {
+        /// The configuration file.
+        path: RelPath,
+        /// The entry's key.
+        key: ConfigKey,
+    },
     /// No one could be asked to approve the plan, and `--yes` was missing.
     NeedsYes,
     /// The user didn't agree to the plan.
@@ -470,6 +482,7 @@ impl Error {
             | Self::Output(_)
             | Self::Server(_)
             | Self::Index(_)
+            | Self::Module(_)
             | Self::Prompt(_)
             | Self::Apply(_)
             | Self::Clients(_)
@@ -495,7 +508,8 @@ impl Error {
                 ..
             }
             | Self::Drops(_)
-            | Self::Removes(_) => Exit::Refused,
+            | Self::Removes(_)
+            | Self::RemovesEntry { .. } => Exit::Refused,
             Self::NeedsYes | Self::Declined => Exit::Declined,
         }
     }
@@ -506,7 +520,7 @@ impl Error {
             Self::Usage(_) => "Run `agenticforge --help` to see how to use it.",
             Self::Catalog(_) => "Run `agenticforge list` to see the number of each entry.",
             Self::NotInstallable(_) => {
-                "Leave its number out: this version installs only rules and skills."
+                "Leave its number out: this version installs only rules, skills, and MCP servers."
             }
             Self::Input(_) => {
                 "Check where standard input comes from: the program that started the server may \
@@ -517,6 +531,7 @@ impl Error {
             }
             Self::Server(_)
             | Self::Index(_)
+            | Self::Module(_)
             | Self::Path(_)
             | Self::Clients(clients::Error::Path { .. })
             | Self::Merge {
@@ -540,7 +555,20 @@ impl Error {
                 "Agenticforge didn't write that file. Pass `--force` to replace it, or move it \
                  away, then run the command again."
             }
-            Self::Project(install::Error::Changed(_)) => {
+            Self::Project(install::Error::Entry {
+                problem: EntryProblem::Exists,
+                ..
+            }) => {
+                "Agenticforge didn't write that entry. Pass `--force` to replace it, or rename or \
+                 remove it, then run the command again."
+            }
+            Self::Project(
+                install::Error::Changed(_)
+                | install::Error::Entry {
+                    problem: EntryProblem::Changed,
+                    ..
+                },
+            ) => {
                 "Nothing was written. Pass `--force` to replace your changes with the new version, \
                  or leave its entry's number out, then run the command again."
             }
@@ -576,6 +604,10 @@ impl Error {
                 "Nothing was written. Copy what you need from the file, then pass `--force` to \
                  remove it, or leave its entry's number out, then run the command again."
             }
+            Self::RemovesEntry { .. } => {
+                "Nothing was written. Copy what you need from the entry, then pass `--force` to \
+                 remove it, or leave its entry's number out, then run the command again."
+            }
             Self::NeedsYes => "Pass `--yes` to apply the plan without asking.",
             Self::Declined => "Run the command again to make another plan.",
         }
@@ -587,6 +619,10 @@ impl fmt::Display for Error {
         match self {
             Self::Usage(error) => error.fmt(f),
             Self::Catalog(error) => error.fmt(f),
+            Self::Module(number) => write!(
+                f,
+                "the catalog lists entry {number} as a module that this agenticforge doesn't have"
+            ),
             Self::NotInstallable(entry) => write!(
                 f,
                 "entry {} is the {} {}, which this version of agenticforge can't install yet",
@@ -621,6 +657,10 @@ impl fmt::Display for Error {
                  name for"
             ),
             Self::Removes(path) => write!(f, "\"{path}\" changed since Agenticforge wrote it"),
+            Self::RemovesEntry { path, key } => write!(
+                f,
+                "the entry {key} in \"{path}\" changed since Agenticforge wrote it"
+            ),
             Self::NeedsYes => f.write_str(
                 "nothing was written, because no one can be asked: standard input or standard \
                  output isn't a terminal",
@@ -637,12 +677,14 @@ impl std::error::Error for Error {
             | Self::Catalog(_)
             | Self::NotInstallable(_)
             | Self::Index(_)
+            | Self::Module(_)
             | Self::LongLine
             | Self::Record(_)
             | Self::RecordedEntry { .. }
             | Self::RecordedClient(_)
             | Self::Drops(_)
             | Self::Removes(_)
+            | Self::RemovesEntry { .. }
             | Self::NeedsYes
             | Self::Declined => None,
             Self::Input(error) | Self::Output(error) | Self::Prompt(error) => Some(error),
@@ -1201,26 +1243,27 @@ MCP servers:
     }
 
     #[test]
-    fn an_agent_or_mcp_server_to_add_exits_with_2_and_names_it() {
-        static MODULE: Entry = Entry {
-            number: 39,
-            kind: Kind::McpServer,
-            name: "doctrina",
-            summary: "Serves Doctrina",
+    fn an_agent_to_add_exits_with_2_and_names_it() {
+        static AGENT: Entry = Entry {
+            number: 41,
+            kind: Kind::Agent,
+            name: "security-reviewer",
+            summary: "Reviews",
             paths: &[],
             files: &[],
         };
         assert_eq!(
-            report(&Error::NotInstallable(&MODULE)),
+            report(&Error::NotInstallable(&AGENT)),
             (
                 Exit::Usage,
-                "error: entry 39 is the mcp-server doctrina, which this version of agenticforge \
-                 can't install yet\n\
-                 Leave its number out: this version installs only rules and skills.\n"
+                "error: entry 41 is the agent security-reviewer, which this version of \
+                 agenticforge can't install yet\n\
+                 Leave its number out: this version installs only rules, skills, and MCP \
+                 servers.\n"
                     .to_owned()
             )
         );
-        assert!(std::error::Error::source(&Error::NotInstallable(&MODULE)).is_none());
+        assert!(std::error::Error::source(&Error::NotInstallable(&AGENT)).is_none());
     }
 
     #[test]
@@ -1252,6 +1295,22 @@ MCP servers:
                 format!("error: the catalog's index lacks the text of entry 1\n{BUG_ADVICE}")
             )
         );
+    }
+
+    #[test]
+    fn a_module_the_binary_lacks_exits_with_1_and_asks_for_a_bug_report() {
+        let error = Error::Module(39);
+        assert_eq!(
+            report(&error),
+            (
+                Exit::Failure,
+                format!(
+                    "error: the catalog lists entry 39 as a module that this agenticforge \
+                     doesn't have\n{BUG_ADVICE}"
+                )
+            )
+        );
+        assert!(std::error::Error::source(&error).is_none());
     }
 
     /// No path of Agenticforge's own is refused, so this builds the error from a path that is.

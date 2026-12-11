@@ -45,7 +45,7 @@ use crate::mcp::{Args, Tool, ToolError};
 /// The module's description, which `src/modules.rs` lists.
 pub(crate) const MODULE: Module = Module {
     name: "roadmap",
-    version: "0.1.0",
+    version: "0.1.1",
     summary: "Reads a project's roadmap tasks and decision records for agents",
     kind: ModuleKind::McpServer,
     tools: TOOLS,
@@ -164,6 +164,8 @@ fn unreadable(error: &install::Error) -> ToolError {
         | install::Error::Missing(_)
         | install::Error::Changed(_)
         | install::Error::Markers(_)
+        | install::Error::Config { .. }
+        | install::Error::Entry { .. }
         | install::Error::Overlap(..)
         | install::Error::TemporaryNamesTaken(_) => error.to_string(),
     })
@@ -449,7 +451,7 @@ mod tests {
     #[test]
     fn serves_its_four_tools_in_order() {
         let server = MODULE.server().unwrap();
-        assert_eq!((server.name, server.version), ("roadmap", "0.1.0"));
+        assert_eq!((server.name, server.version), ("roadmap", "0.1.1"));
         let names: Vec<&str> = server.tools.iter().map(|tool| tool.name).collect();
         assert_eq!(
             names,

@@ -19,7 +19,7 @@
 
 use std::fmt::Write as _;
 
-use super::{RULES, SKILLS, by_number};
+use super::{COMMAND, RULES, SKILLS, by_number};
 use crate::catalog::{Entry, Kind};
 
 /// The block's heading.
@@ -37,9 +37,9 @@ const RULES_HEADER: &str = "| Rule | File | Applies to |\n| --- | --- | --- |\n"
 
 /// Returns the lines that go between the block's markers for `entries`: a heading; a table of
 /// the rules, each with its file and the patterns of its `paths` front matter, or "every file";
-/// and a line that names the skills and where they are. Each entry is listed once, in the order
-/// of the numbers, and the text ends with `\n`. Agents and MCP servers aren't listed, because
-/// nothing installs them yet (tasks M4.6 and M4.7).
+/// a line that names the skills and where they are; and a line that names the MCP servers and
+/// the command that starts them. Each entry is listed once, in the order of the numbers, and the
+/// text ends with `\n`. Agents aren't listed, because nothing installs them yet (task M4.7).
 ///
 /// # Examples
 ///
@@ -63,7 +63,11 @@ pub fn block(entries: &[&Entry]) -> String {
             .filter(|entry| entry.kind == kind)
             .collect()
     };
-    let (rules, skills) = (of_kind(Kind::Rule), of_kind(Kind::Skill));
+    let (rules, skills, servers) = (
+        of_kind(Kind::Rule),
+        of_kind(Kind::Skill),
+        of_kind(Kind::McpServer),
+    );
     let mut out = format!("{HEADING}\n");
     // Writing to a `String` can't fail.
     if !rules.is_empty() {
@@ -91,7 +95,17 @@ pub fn block(entries: &[&Entry]) -> String {
         let names = listed(skills.iter().map(|skill| skill.name.to_owned()));
         let _ = writeln!(out, "Skills are in `{SKILLS}/`: {names}.");
     }
-    if rules.is_empty() && skills.is_empty() {
+    if !servers.is_empty() {
+        if !rules.is_empty() || !skills.is_empty() {
+            out.push('\n');
+        }
+        let names = listed(servers.iter().map(|server| server.name.to_owned()));
+        let _ = writeln!(
+            out,
+            "MCP servers are started with `{COMMAND} mcp <name>`: {names}."
+        );
+    }
+    if rules.is_empty() && skills.is_empty() && servers.is_empty() {
         out.push_str("Nothing is installed.\n");
     }
     out
@@ -206,25 +220,61 @@ Skills are in `.agents/skills/`: `fix-doc-drift`, `next-task`.
         );
     }
 
+    const DOCS: Entry = Entry {
+        number: 41,
+        kind: Kind::McpServer,
+        name: "docs",
+        ..NEXT_TASK
+    };
+
+    const ROADMAP: Entry = Entry {
+        number: 42,
+        name: "roadmap",
+        ..DOCS
+    };
+
     #[test]
-    fn leaves_out_agents_and_mcp_servers_which_nothing_installs_yet() {
+    fn leaves_out_agents_which_nothing_installs_yet() {
         let agent = Entry {
             number: 40,
             kind: Kind::Agent,
             name: "reviewer",
             ..NEXT_TASK
         };
-        let server = Entry {
-            number: 41,
-            kind: Kind::McpServer,
-            name: "docs",
-            ..NEXT_TASK
-        };
         assert_eq!(
-            block(&[&RUST, &agent, &NEXT_TASK, &server]),
-            block(&[&RUST, &NEXT_TASK])
+            block(&[&RUST, &agent, &NEXT_TASK, &DOCS]),
+            block(&[&RUST, &NEXT_TASK, &DOCS])
         );
-        assert_eq!(block(&[&agent, &server]), block(&[]));
+        assert_eq!(block(&[&agent]), block(&[]));
+    }
+
+    #[test]
+    fn lists_mcp_servers_last_with_the_command_that_starts_them() {
+        assert_eq!(
+            block(&[&ROADMAP, &WRITING, &DOCS, &NEXT_TASK]),
+            "## Installed by Agenticforge
+
+Read every rule below before you plan, edit, or run project checks. Follow a rule that applies to
+every file throughout the task. Follow a rule with patterns only when your work touches a file
+that one of them matches, including files added to the task later.
+
+| Rule | File | Applies to |
+| --- | --- | --- |
+| `writing` | `.claude/rules/writing.md` | every file |
+
+Skills are in `.agents/skills/`: `next-task`.
+
+MCP servers are started with `agenticforge mcp <name>`: `docs`, `roadmap`.
+"
+        );
+        assert_eq!(
+            block(&[&DOCS]),
+            "## Installed by Agenticforge\n\nMCP servers are started with `agenticforge mcp \
+             <name>`: `docs`.\n"
+        );
+        assert!(block(&[&WRITING, &DOCS]).ends_with(
+            "every file |\n\nMCP servers are started with `agenticforge mcp <name>`: `docs`.\n"
+        ));
     }
 
     #[test]

@@ -24,7 +24,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use super::check::{Entry, inspect, spliced};
+use super::check::{Entry, edited, inspect, spliced};
 use super::{Action, Change, Error, RelPath};
 
 /// How many temporary names the writer tries for one file before it gives up. A name is taken
@@ -45,6 +45,11 @@ pub(crate) fn write(root: &Path, change: &Change) -> Result<(), Error> {
             replace(&folder, path, content.as_bytes())
         }
         Change::RemoveFile { path, .. } => remove(root, path),
+        Change::EditConfig { path, edits } => {
+            let folder = make_folders(root, path)?;
+            let content = edited(root, path, edits)?;
+            replace(&folder, path, content.as_bytes())
+        }
     }
 }
 

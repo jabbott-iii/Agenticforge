@@ -17,22 +17,23 @@
 //! against the record of installed entries, then prints the plan, asks, and writes, as
 //! [`Planned::apply`] does for every command that changes a project.
 //!
-//! `add` never changes a file that the record lists, so a rule whose **Project details** the user
-//! filled in stays as it is; bringing installed entries to a newer Doctrina commit is
-//! `agenticforge update`'s job. It creates the files the record doesn't list: the new entries'
-//! files, and the bridges that a client found since then needs for the entries already installed.
-//! The `AGENTS.md` block lists every installed entry, and the record is written last, after the
-//! files it lists.
+//! `add` never changes a file or an entry in a client's configuration file that the record lists,
+//! so a rule whose **Project details** the user filled in stays as it is; bringing installed
+//! entries to a newer Doctrina commit or module version is `agenticforge update`'s job. It creates
+//! the files and entries the record doesn't list: the new entries' files, each new MCP server's
+//! entry in each client's configuration file, and the bridges and entries that a client found
+//! since then needs for the entries already installed. The `AGENTS.md` block lists every installed
+//! entry, and the record is written last, after the files it lists.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
 
 use super::args::Add;
-use super::planned::{Conflict, Planned, Recorded, written};
+use super::planned::{Conflict, Edits, Planned, Recorded, Settings, source, written};
 use super::{Context, Error, Output};
-use crate::catalog::{self, Entry};
+use crate::catalog::{self, Entry, Kind};
 use crate::clients::{self, Client};
-use crate::install::{Change, Installed, Plan, Project};
+use crate::install::{Change, Installed, Project};
 
 /// What `add` prints when every entry named is installed and nothing would change.
 const NOTHING: &str = "Nothing to add: every entry named is already installed.\n";
@@ -40,9 +41,8 @@ const NOTHING: &str = "Nothing to add: every entry named is already installed.\n
 /// Adds the entries `add` names to the project in `context`, writing what it prints to `output`.
 ///
 /// It looks up every number first, so an invalid one writes nothing, and neither does the number
-/// of an agent or an MCP server, which it can't install yet (tasks M4.6 and M4.7). It prints the
-/// plan before it writes anything, checks the plan against the project, then asks, unless `--yes`
-/// was given.
+/// of an agent, which it can't install yet (task M4.7). It prints the plan before it writes
+/// anything, checks the plan against the project, then asks, unless `--yes` was given.
 pub(super) fn add<I: BufRead, O: Write, E: Write>(
     add: &Add,
     context: Context<I>,
@@ -54,25 +54,25 @@ pub(super) fn add<I: BufRead, O: Write, E: Write>(
         .map(|&number| catalog::find(number))
         .collect::<Result<Vec<_>, _>>()
         .map_err(Error::Catalog)?;
-    refuse_modules(&requested)?;
+    refuse_agents(&requested)?;
     let Some(planned) = plan(&context.project, &requested, &add.clients)? else {
         return output.result(NOTHING).map_err(Error::Output);
     };
     planned.apply(add.yes, add.force, context, output)
 }
 
-/// Refuses the first of `requested` that is an agent or an MCP server, which `add` can't install
-/// until tasks M4.6 and M4.7 plan them.
-fn refuse_modules(requested: &[&'static Entry]) -> Result<(), Error> {
-    match requested.iter().find(|entry| entry.kind.is_module()) {
-        Some(module) => Err(Error::NotInstallable(module)),
+/// Refuses the first of `requested` that is an agent, which `add` can't install until task M4.7
+/// plans agents.
+fn refuse_agents(requested: &[&'static Entry]) -> Result<(), Error> {
+    match requested.iter().find(|entry| entry.kind == Kind::Agent) {
+        Some(agent) => Err(Error::NotInstallable(agent)),
         None => Ok(()),
     }
 }
 
 /// Plans adding `requested` to `project`, with the clients `named` added to those it uses.
-/// Returns `None` when nothing would change: every entry is installed, no file is missing, and
-/// the record would stay as it is.
+/// Returns `None` when nothing would change: every entry is installed, no file or entry in a
+/// client's configuration file is missing, and the record would stay as it is.
 fn plan(
     project: &Project,
     requested: &[&'static Entry],
@@ -90,60 +90,63 @@ fn plan(
         }
     }
     let mut next = recorded.next(&clients);
-    let mut changes = Vec::new();
-    for entry in entries.values() {
-        let previous = recorded.record.entries.get(&entry.number);
-        // An entry from another Doctrina commit keeps its files as they are, so that its copies
-        // stay alike; `update` brings it, and any bridge it lacks, to this commit.
-        if previous.is_some_and(|previous| previous.commit != catalog::DOCTRINA_COMMIT) {
-            continue;
-        }
-        let mut files = previous.map_or_else(BTreeMap::new, |previous| previous.files.clone());
-        for (path, text) in clients::files(entry, &clients).map_err(Error::Clients)? {
-            if files.contains_key(path.as_str()) {
-                continue;
-            }
-            files.insert(path.as_str().to_owned(), written(entry, &path, text)?);
-            changes.push(Change::CreateFile {
-                path,
-                content: text.to_owned(),
-            });
-        }
-        next.entries.insert(
-            entry.number,
-            Installed {
-                kind: entry.kind.name().to_owned(),
-                name: entry.name.to_owned(),
-                commit: catalog::DOCTRINA_COMMIT.to_owned(),
-                files,
-            },
-        );
-    }
-    if changes.is_empty() && next == recorded.record {
-        return Ok(None);
-    }
-
-    let mut conflicts = BTreeMap::new();
-    for change in &changes {
-        let path = change.path();
-        if project.contains(path).map_err(Error::Project)? {
-            conflicts.insert(path.clone(), Conflict::NotWritten);
-        }
-    }
-    changes.extend(recorded.closing(&entries, &next)?);
-    Ok(Some(Planned {
+    let mut planned = Planned::new(
         clients,
-        note: (!installed.is_empty()).then(|| {
+        (!installed.is_empty()).then(|| {
             format!(
                 "Already installed, left as they are: {}",
                 installed.join(", ")
             )
         }),
-        plan: Plan { changes },
-        conflicts,
-        merged: BTreeSet::new(),
-        dropped: Vec::new(),
-    }))
+    );
+    let mut edits = Edits::default();
+    for entry in entries.values() {
+        let previous = recorded.record.entries.get(&entry.number);
+        let source = source(entry)?;
+        // An entry from another Doctrina commit, or another version of its module, keeps its files
+        // and entries as they are, so that its copies stay alike; `update` brings it, and any
+        // bridge it lacks, to this binary's.
+        if previous.is_some_and(|previous| previous.source != source) {
+            continue;
+        }
+        let mut files = previous.map_or_else(BTreeMap::new, |previous| previous.files.clone());
+        for (path, text) in clients::files(entry, &planned.clients).map_err(Error::Clients)? {
+            if files.contains_key(path.as_str()) {
+                continue;
+            }
+            files.insert(path.as_str().to_owned(), written(entry, &path, text)?);
+            if project.contains(&path).map_err(Error::Project)? {
+                planned.conflicts.insert(path.clone(), Conflict::NotWritten);
+            }
+            planned.plan.changes.push(Change::CreateFile {
+                path,
+                content: text.to_owned(),
+            });
+        }
+        let recorded_settings =
+            previous.map_or_else(Settings::new, |previous| previous.settings.clone());
+        let settings = planned.settings(&mut edits, project, entry, &recorded_settings, false)?;
+        next.entries.insert(
+            entry.number,
+            Installed {
+                kind: entry.kind.name().to_owned(),
+                name: entry.name.to_owned(),
+                source: source.to_owned(),
+                files,
+                settings,
+            },
+        );
+    }
+    if planned.plan.changes.is_empty() && edits.is_empty() && next == recorded.record {
+        return Ok(None);
+    }
+    edits.bridge(project, &planned.clients)?;
+    edits.finish(&mut planned);
+    planned
+        .plan
+        .changes
+        .extend(recorded.closing(&entries, &next)?);
+    Ok(Some(planned))
 }
 
 #[cfg(test)]
@@ -253,8 +256,8 @@ mod tests {
                             Run the command again to make another plan.\n";
 
     #[test]
-    fn refuses_the_first_agent_or_mcp_server_among_the_entries() {
-        static MODULES: [Entry; 2] = [
+    fn refuses_the_first_agent_among_the_entries() {
+        static AGENTS: [Entry; 2] = [
             Entry {
                 number: 40,
                 kind: Kind::Agent,
@@ -264,24 +267,32 @@ mod tests {
                 files: &[],
             },
             Entry {
-                number: 41,
-                kind: Kind::McpServer,
-                name: "docs",
-                summary: "Serves docs",
+                number: 42,
+                kind: Kind::Agent,
+                name: "tester",
+                summary: "Tests",
                 paths: &[],
                 files: &[],
             },
         ];
+        static SERVER: Entry = Entry {
+            number: 41,
+            kind: Kind::McpServer,
+            name: "docs",
+            summary: "Serves docs",
+            paths: &[],
+            files: &[],
+        };
         let (rule, skill) = (entry(RUST), entry(NEXT_TASK));
-        assert!(refuse_modules(&[]).is_ok());
-        assert!(refuse_modules(&[rule, skill]).is_ok());
+        assert!(refuse_agents(&[]).is_ok());
+        assert!(refuse_agents(&[rule, skill, &SERVER]).is_ok());
         for (requested, refused) in [
-            (vec![rule, &MODULES[0], skill], &MODULES[0]),
-            (vec![rule, &MODULES[1], &MODULES[0]], &MODULES[1]),
+            (vec![rule, &AGENTS[0], skill], &AGENTS[0]),
+            (vec![&SERVER, &AGENTS[1], &AGENTS[0]], &AGENTS[1]),
         ] {
-            let error = refuse_modules(&requested).unwrap_err();
+            let error = refuse_agents(&requested).unwrap_err();
             assert!(
-                matches!(error, Error::NotInstallable(module) if std::ptr::eq(module, refused)),
+                matches!(error, Error::NotInstallable(agent) if std::ptr::eq(agent, refused)),
                 "{error:?}"
             );
         }

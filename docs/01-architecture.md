@@ -37,7 +37,7 @@ package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 | `src/catalog/` | Entry types, numbers, the generated index of embedded content, and the description each module exports | `formats`, `mcp` | M2.2, M4.3 |
 | `src/mcp/` | The MCP runtime: JSON-RPC over stdio, protocol versions, and the tool registry | `formats` | M4.2 |
 | `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated `src/modules.rs` | `catalog`, `mcp`, `formats`, and `install`, only to read the project a server serves (the maintainer's choice on 2026-12-10) | M4.3, M4.5 |
-| `src/install/` | Root-confined reads and writes, plans, managed blocks, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1 |
+| `src/install/` | Root-confined reads and writes, plans, managed blocks, edits to entries in configuration files, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1, M4.6 |
 | `src/clients/` | Where each kind of entry goes for each client, as a plan of writes | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
 | `src/cli/` | Arguments, prompts, commands, output, and exit codes | everything above | M2.3, M2.7 |
 | `xtask/` | Development commands: sync, catalog generation, checks, and release; and the reader of the YAML front matter subset in Doctrina's files, which only `xtask` reads | the `agenticforge` library | M1.5, M2.1 |
@@ -77,7 +77,8 @@ prompt:
    a plan: each file to create or replace, each managed block to update, and each configuration
    entry to add (M2.6, M4.6, M4.7).
 4. `install` checks the plan against the project: every path is inside the root, no part of it is
-   a symbolic link, and no file it didn't write before would be replaced (M2.5).
+   a symbolic link, and no file or configuration entry it didn't write before would be replaced
+   (M2.5, M4.6).
 5. `cli` prints the plan and asks for confirmation, unless `--yes` was given.
 6. `install` applies the plan, file by file, through a temporary file and a rename, and updates
    the record of installed entries (M2.5, M2.7).

@@ -114,7 +114,7 @@ root).
 | --- | --- |
 | `--client` | Also installs for the client named after it, even when the project has none of its markers yet: `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`. Give it once for each client |
 | `--yes` | Applies the plan without asking. Without it, `add` writes nothing unless standard input and standard output are both terminals and you answer `y` |
-| `--force` | Also replaces the files the plan lists that Agenticforge didn't write. Without it, `--yes` refuses such a plan, and the question asks about them |
+| `--force` | Also replaces the files and the configuration entries the plan lists that Agenticforge didn't write. Without it, `--yes` refuses such a plan, and the question asks about them |
 
 Flags can come before, between, or after the numbers.
 
@@ -130,14 +130,9 @@ An item that is neither a number nor a range, a range that ends before it starts
 numbers, and a number that no entry has or that is retired exit with code 2 before the project is
 read. The numbers typed at the prompt follow the same rules.
 
-This version of `add` installs only rules and skills. The number of an agent or an MCP server
-exits with code 2 before the project is read, and the error names the entry; tasks M4.6 and M4.7
-install them. For example, `agenticforge add 39` prints this to standard error:
-
-```text
-error: entry 39 is the mcp-server doctrina, which this version of agenticforge can't install yet
-Leave its number out: this version installs only rules and skills.
-```
+This version of `add` installs rules, skills, and MCP servers. The catalog has no agent yet; the
+number of one will exit with code 2 before the project is read, with an error that names the
+entry, until task M4.7 installs agents.
 
 ### The plan
 
@@ -147,6 +142,17 @@ the clients whose own locations differ. A rule goes to `.claude/rules/<name>.md`
 as used when the project has one of its markers, such as `CLAUDE.md` for Claude Code, when
 `--client` names it, or when an earlier `add` recorded it.
 [`subsystems/clients.md`](subsystems/clients.md) lists every location and marker.
+
+An MCP server gets an entry, under its name, in `.mcp.json`, which Claude Code and GitHub Copilot
+read, and in the configuration file of each other client the project uses: `.codex/config.toml`
+for Codex, `.cursor/mcp.json` for Cursor, and `.gemini/settings.json` for Gemini CLI. Each entry
+runs `agenticforge mcp <name>`, so the client must find `agenticforge` on its `PATH`. Cursor's
+entry adds `--root ${workspaceFolder}`, which Cursor replaces with the project's folder; the other
+entries pass no folder, so the server serves the folder the client starts it in. For Gemini CLI, `add` also adds `"AGENTS.md"`
+to `context.fileName` in `.gemini/settings.json`, so Gemini CLI reads the block, and never takes it
+out again. Where the file has no `context.fileName`, it becomes `["AGENTS.md", "GEMINI.md"]`, so
+Gemini CLI still reads `GEMINI.md`. Your clients may ask you to trust the project, or approve its
+servers, before they start them.
 
 The plan names the clients, the entries named that are already installed, and each file with what
 will happen to it. For example, `agenticforge add 19 33` in a project with a `CLAUDE.md` prints:
@@ -169,9 +175,36 @@ Plan:
   `add` creates it.
 - The last line writes `.agenticforge/installed`, the record of installed entries.
 
+For an MCP server, `agenticforge add 39` in a project with a `CLAUDE.md`, and with a `.mcp.json`
+and a `.codex/config.toml` that hold servers of its own, prints:
+
+```text
+Clients: claude-code, codex
+Plan:
+  edit          .codex/config.toml
+                  add mcp_servers.doctrina, which runs agenticforge mcp doctrina
+  edit          .mcp.json
+                  add mcpServers.doctrina, which runs agenticforge mcp doctrina
+  update block  AGENTS.md
+  create        .agenticforge/installed
+Written again from what they hold, with two-space indentation, which may change how a number is spelled: .mcp.json
+```
+
+- `edit` changes entries in a client's configuration file and leaves its other servers and
+  settings in it; `create` makes the file. Each line under it names one entry and what happens
+  to it: `add`, `replace`, or `remove`, with the command it runs, or the item added to a list.
+- A TOML file, such as `.codex/config.toml`, is edited in place: the lines of other tables and
+  their comments stay as they are.
+- A JSON file that exists is written again from what it holds, which the last line of the plan
+  names: every member and value stays, but the spacing becomes two-space indentation, and a
+  number may be written another way. A JSON file with comments is refused, since writing it again
+  would lose them.
+
 Without `--yes`, at a terminal, `add` then asks `Apply this plan? [y/N]`, or, when the plan
 replaces files Agenticforge didn't write and `--force` wasn't given,
-`Apply this plan, replacing the files Agenticforge didn't write? [y/N]`. `y` or `yes`, in upper or
+`Apply this plan, replacing the files Agenticforge didn't write? [y/N]`. When the plan replaces
+configuration entries too, the question names them: `replacing the entries Agenticforge didn't
+write`, or `replacing the files and entries Agenticforge didn't write`. `y` or `yes`, in upper or
 lower case, applies the plan and prints `Done.`; anything else, an empty line included, writes nothing
 and exits with code 4.
 
@@ -179,21 +212,25 @@ and exits with code 4.
 
 - **Installed files.** `add` never changes a file that the record lists, so a rule whose
   **Project details** you filled in stays as it is. Naming an installed entry again adds only the
-  files it lacks, such as the copy for a client found since. When there is nothing to add, `add`
+  files it lacks, such as the copy for a client found since. The same goes for an MCP server's
+  configuration entries: `add` adds only those the record lacks, such as Cursor's after you start
+  using Cursor. When there is nothing to add, `add`
   prints `Nothing to add: every entry named is already installed.` and exits with code 0.
 - **Entries from another Doctrina commit.** An entry installed by an `agenticforge` built from
   another commit is left as it is, without a copy for a client found since; `agenticforge update`
-  brings installed entries to this binary's commit.
-- **Files you wrote.** A file the plan would write that already exists, but that the record
-  doesn't list, is yours. `add` replaces it only with `--force` or your `y` to the question that
-  names it.
+  brings installed entries to this binary's commit. An MCP server installed from another version
+  of its module is left as it is too.
+- **Files and entries you wrote.** A file the plan would write that already exists, but that the
+  record doesn't list, is yours, and so is a server of the same name in a configuration file. `add`
+  replaces it only with `--force` or your `y` to the question that names it.
 
 ### The record
 
 `.agenticforge/installed` lists the clients and each installed entry: its number, kind, name,
-the Doctrina commit it came from, and each of its files with a hash of its content. A rule's file
-has a second hash, of the rule without its **Project details** values, so `update` can tell your
-values from other changes. `add` reads the record first and writes it last, after the files it
+the Doctrina commit or the module version it came from, each of its files with a hash of its
+content, and each of its entries in a configuration file, with the file, the key, and a hash of
+the entry. A rule's file has a second hash, of the rule without its **Project details** values, so
+`update` can tell your values from other changes. `add` reads the record first and writes it last, after the files it
 lists. Commit it with the project, so the next `add` and `update` know what is installed, and
 don't edit it.
 
@@ -201,10 +238,11 @@ don't edit it.
 
 `add` checks the whole plan against the project before it writes anything, and before it asks. It
 writes nothing and exits with code 3 when a path runs through a symbolic link, a folder stands
-where a file goes, two names differ only in case, a file it didn't write is in the way with
-`--yes` but without `--force`, `AGENTS.md` or the record is over 1 MiB or isn't UTF-8 text,
-`AGENTS.md` has its markers out of place, or the record isn't in the format Agenticforge writes
-or names an entry or a client this `agenticforge` doesn't have. For
+where a file goes, two names differ only in case, a file or a configuration entry it didn't write
+is in the way with `--yes` but without `--force`, `AGENTS.md`, a configuration file, or the record
+is over 1 MiB or isn't UTF-8 text, `AGENTS.md` has its markers out of place, a configuration file
+isn't JSON or TOML it can read, such as JSON with comments, or the record isn't in the format
+Agenticforge writes or names an entry or a client this `agenticforge` doesn't have. For
 example, with your own `.claude/rules/rust.md`, `agenticforge add 19 --yes` prints the plan to
 standard output and this to standard error:
 
@@ -213,13 +251,22 @@ error: ".claude/rules/rust.md" already exists
 Agenticforge didn't write that file. Pass `--force` to replace it, or move it away, then run the command again.
 ```
 
+With your own server named `doctrina` in `.mcp.json`, `agenticforge add 39 --yes` marks its line
+in the plan `(Agenticforge didn't write it)` and prints:
+
+```text
+error: the entry mcpServers.doctrina in ".mcp.json" is there already, and Agenticforge didn't write it
+Agenticforge didn't write that entry. Pass `--force` to replace it, or rename or remove it, then run the command again.
+```
+
 If a write fails, `add` exits with code 1. The files before that one in the plan may be written,
 each whole, and the record isn't, because it comes last.
 
 ## `agenticforge update`
 
 `agenticforge update` brings the entries installed in the project in the current folder to the
-Doctrina commit that `--version` names, and keeps the values you filled in under each rule's
+Doctrina commit that `--version` names, and each MCP server to the version of its module in this
+binary, and keeps the values you filled in under each rule's
 **Project details**. `agenticforge update <numbers>` updates only the installed entries with those
 numbers, written as for `add`. Like `add`, it prints its plan before it writes, asks unless
 `--yes` is given, and writes only inside the current folder.
@@ -227,7 +274,7 @@ numbers, written as for `add`. Like `add`, it prints its plan before it writes, 
 | Flag | What it does |
 | --- | --- |
 | `--yes` | Applies the plan without asking. Without it, `update` writes nothing unless standard input and standard output are both terminals and you answer `y` |
-| `--force` | Also replaces the files you changed and the files Agenticforge didn't write, and drops the values the plan lists. Without it, `--yes` refuses such a plan, and the question asks about them |
+| `--force` | Also replaces the files and configuration entries you changed and those Agenticforge didn't write, and drops the values the plan lists. Without it, `--yes` refuses such a plan, and the question asks about them |
 
 Flags can come before, between, or after the numbers. Numbers that aren't valid, a number that no
 entry has or that is retired, and an argument with no numbers in it, such as `""`, exit with code
@@ -242,6 +289,9 @@ For each entry from another Doctrina commit:
 - **A skill** gets its new files.
 - **A file the layout lists that is missing,** such as the copy for a client found since, is
   created.
+
+For each MCP server from another version of its module, each of its configuration entries is
+replaced with the one this version writes, and an entry that is missing is added.
 
 An entry already at this commit gets only the files it lacks, as `add` gives them. Entries named
 that aren't installed are listed as `Not installed, left out:` and left out. When nothing would
@@ -272,12 +322,15 @@ Plan:
   with `\n`.
 - **A file Agenticforge didn't write,** where the plan creates one, is marked
   `(Agenticforge didn't write it)`, as for `add`.
+- **A configuration entry** that you changed, or that Agenticforge didn't write where the plan
+  adds one, is marked the same way on its line in the plan.
 - **A value the new rule has no name for.** When Doctrina removes or renames a value, the plan
   lists what you filled in for it, under
   `Values dropped from <file>, which the new rule has no name for:`.
 
-`--force`, or your `y` to the question, replaces the marked files, a rule you changed with its
-new text and your values, and drops the values listed. Without `--yes`, at a terminal, the
+`--force`, or your `y` to the question, replaces the marked files and entries, a rule you changed
+with its new text and your values, and drops the values listed. The question names entries as it
+names files: `replacing the entries marked`, or `replacing the files and entries marked`. Without `--yes`, at a terminal, the
 question names what the plan needs: `Apply this plan, replacing the files marked? [y/N]`,
 `Apply this plan, dropping the values listed? [y/N]`, or
 `Apply this plan, replacing the files marked and dropping the values listed? [y/N]`, or, when the
@@ -287,7 +340,7 @@ only marks are on files Agenticforge didn't write, the question `add` asks.
 
 `update` checks the whole plan against the project before it writes anything, and before it
 asks. It writes nothing and exits with code 3 for every reason `add` does; when `--yes` is given
-without `--force` and the plan has a file you changed or a value it drops; and when a rule's
+without `--force` and the plan has a file or an entry you changed or a value it drops; and when a rule's
 **Project details** can't be read: the section is missing or there twice, a bullet in it isn't
 `- **Name:** value`, a name is given twice, or a code block in the rule never closes. For example,
 with `next-task` changed since an older `agenticforge` added it, `agenticforge update --yes`
@@ -303,14 +356,14 @@ If a write fails, `update` exits with code 1, as `add` does.
 ## `agenticforge remove`
 
 `agenticforge remove <numbers>` removes the installed entries with those numbers from the project
-in the current folder: the files the record lists for them, their rows in the `AGENTS.md` block,
-and their lines in the record. The numbers are written as for `add`. Like `add`, it prints its plan
+in the current folder: the files and the configuration entries the record lists for them, their
+rows in the `AGENTS.md` block, and their lines in the record. The numbers are written as for `add`. Like `add`, it prints its plan
 before it writes, asks unless `--yes` is given, and writes only inside the current folder.
 
 | Flag | What it does |
 | --- | --- |
 | `--yes` | Applies the plan without asking. Without it, `remove` writes nothing unless standard input and standard output are both terminals and you answer `y` |
-| `--force` | Also removes the files you changed since Agenticforge wrote them. Without it, `--yes` refuses such a plan, and the question asks about them |
+| `--force` | Also removes the files and configuration entries you changed since Agenticforge wrote them. Without it, `--yes` refuses such a plan, and the question asks about them |
 
 Flags can come before, between, or after the numbers. `remove` without numbers, and with numbers
 that aren't valid, exits with code 2 before the project is read.
@@ -338,6 +391,10 @@ Plan:
 
 - `remove` deletes a file the record lists. A recorded file that is already gone is left out of
   the plan.
+- `edit` takes the MCP server's entries the record lists out of a configuration file, each on a
+  line `remove <key>`, and leaves the file's other servers and settings in it. An entry that is
+  already gone is left out of the plan. The `"AGENTS.md"` that `add` put in Gemini CLI's
+  `context.fileName` stays.
 - `update block` writes the list of the entries left between the markers in `AGENTS.md`, or
   "Nothing is installed." when none is left.
 - The last line writes the record without the entries removed. It keeps the clients.
@@ -351,17 +408,20 @@ A file that no longer holds what Agenticforge wrote is marked
 `(changed since Agenticforge wrote it)`, and removing it deletes your changes. For a rule, that
 includes the values you filled in under **Project details**, unlike for `update`, which keeps
 them. A file that differs only in its line endings, `\r\n` where Agenticforge wrote `\n`, counts
-as unchanged. `--force`, or your `y` to the question, removes the marked files. Without `--yes`,
-at a terminal, the question is `Apply this plan, removing the files marked? [y/N]` when a file is
-marked, and `Apply this plan? [y/N]` when none is.
+as unchanged. A configuration entry you changed is marked the same way. `--force`, or your `y` to
+the question, removes the marked files and entries. Without `--yes`, at a terminal, the question
+is `Apply this plan, removing the files marked? [y/N]` when a file is marked, with
+`the entries marked` or `the files and entries marked` when entries are, and
+`Apply this plan? [y/N]` when nothing is.
 
 ### When `remove` refuses
 
 `remove` checks the whole plan against the project before it writes anything, and before it asks.
 It writes nothing and exits with code 3 when a path runs through a symbolic link, a folder stands
 where a file goes, or two names differ only in case; when `--yes` is given without `--force` and
-the plan has a file you changed; when `AGENTS.md` or the record is over 1 MiB or isn't UTF-8 text,
-or `AGENTS.md` has its markers out of place; when the record isn't in the format Agenticforge writes, or names a
+the plan has a file or an entry you changed; when `AGENTS.md`, a configuration file, or the record
+is over 1 MiB or isn't UTF-8 text, `AGENTS.md` has its markers out of place, or a configuration
+file isn't JSON or TOML it can read; when the record isn't in the format Agenticforge writes, or names a
 client this `agenticforge` doesn't know; and when an entry the plan leaves installed is one this
 `agenticforge` doesn't have, since the block must list it. For example, with the values of `rust`
 filled in, `agenticforge remove 19 --yes` prints the plan to standard output and this to standard
@@ -380,7 +440,7 @@ removed already, and the record isn't written, because it comes last.
 `agenticforge mcp <name>` runs the Model Context Protocol (MCP) server `<name>` on standard input
 and output. MCP is the protocol that AI coding agents use to call tools that another program
 provides. You don't run this command yourself: an agent's client, such as Claude Code or Codex,
-starts it as a child process from its MCP configuration. It takes one argument, the server's
+starts it as a child process from its MCP configuration, where `agenticforge add` puts it. It takes one argument, the server's
 name, and one flag:
 
 | Flag | What it does |
@@ -457,6 +517,6 @@ Run `agenticforge --help` to see how to use it.
 | --- | --- |
 | 0 | Success, including a prompt left empty, an `add` with nothing to add, an `update` with nothing to update, and a `remove` with nothing to remove |
 | 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add`, `update`, or `remove` couldn't read the project or write or remove a file |
-| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `add` with the number of an agent or an MCP server, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, `--root` without a folder, or an unknown MCP server |
-| 3 | `add`, `update`, or `remove` refused the plan before writing anything: a symbolic link, a file in the way that Agenticforge didn't write, a file you changed, a value the update would drop, an `AGENTS.md` it can't edit, a rule whose **Project details** it can't read, or a record it can't read or that names an entry or a client this `agenticforge` doesn't have |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `add` with the number of an agent, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, `--root` without a folder, or an unknown MCP server |
+| 3 | `add`, `update`, or `remove` refused the plan before writing anything: a symbolic link, a file or a configuration entry in the way that Agenticforge didn't write, a file or an entry you changed, a value the update would drop, an `AGENTS.md` or a configuration file it can't edit, a rule whose **Project details** it can't read, or a record it can't read or that names an entry or a client this `agenticforge` doesn't have |
 | 4 | `add`, `update`, or `remove` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |

@@ -79,6 +79,7 @@ fn changes(plan: &Plan) -> Vec<String> {
             Change::ReplaceFile { path, .. } => format!("replace {path}"),
             Change::UpdateBlock { path, .. } => format!("block {path}"),
             Change::RemoveFile { path, .. } => format!("remove {path}"),
+            Change::EditConfig { path, .. } => format!("edit {path}"),
         })
         .collect()
 }
@@ -205,6 +206,7 @@ fn plans_each_file_s_text_and_the_block_of_every_entry() {
             Change::UpdateBlock { path, block } => (path.as_str(), block.as_str()),
             Change::ReplaceFile { path, .. } => (path.as_str(), "a replacement"),
             Change::RemoveFile { path, .. } => (path.as_str(), "a removal"),
+            Change::EditConfig { path, .. } => (path.as_str(), "an edit"),
         })
         .collect();
     let block = block(&[&RUST, &NEXT_TASK]);
@@ -282,7 +284,17 @@ fn refuses_an_entry_whose_name_or_file_cannot_be_a_path() {
 
 #[test]
 fn makes_each_of_its_own_paths_and_names_one_it_can_not_make() {
-    for path in [RULES, SKILLS, CLAUDE_SKILLS, AGENTS_MD].into_iter().chain(
+    let own = [
+        RULES,
+        SKILLS,
+        CLAUDE_SKILLS,
+        AGENTS_MD,
+        MCP_JSON,
+        CODEX_CONFIG,
+        CURSOR_MCP,
+        GEMINI_SETTINGS,
+    ];
+    for path in own.into_iter().chain(
         Client::ALL
             .iter()
             .flat_map(|client| client.markers().iter().copied()),
@@ -387,4 +399,130 @@ fn errors_say_what_failed_and_keep_the_cause() {
         project.source().unwrap().to_string(),
         "\".github\" isn't a folder"
     );
+    let key = Error::Key("a.b");
+    assert_eq!(
+        key.to_string(),
+        "couldn't make a key in a client's configuration file for a.b"
+    );
+    assert!(key.source().is_none());
+}
+
+const DOCS: Entry = Entry {
+    number: 41,
+    kind: Kind::McpServer,
+    name: "docs",
+    summary: "Docs",
+    paths: &[],
+    files: &[],
+};
+
+/// The entry of `docs` in the file at `path`, under `table`, with `fields`.
+fn docs_entry(path: &'static str, table: &str, fields: Vec<(&'static str, Field)>) -> ServerEntry {
+    ServerEntry {
+        path: RelPath::fixed(path).unwrap(),
+        key: ConfigKey::new(&[table, "docs"]).unwrap(),
+        fields: Fields::new(fields),
+    }
+}
+
+/// The fields of an entry that runs `agenticforge` with `args`.
+fn runs(args: &[&str]) -> Vec<(&'static str, Field)> {
+    vec![
+        ("command", Field::Text("agenticforge".to_owned())),
+        (
+            "args",
+            Field::List(args.iter().map(|&arg| arg.to_owned()).collect()),
+        ),
+    ]
+}
+
+#[test]
+fn an_mcp_server_has_an_entry_in_mcp_json_and_in_the_file_of_each_client_that_has_one() {
+    let mut cursor = vec![("type", Field::Text("stdio".to_owned()))];
+    cursor.extend(runs(&["mcp", "docs", "--root", "${workspaceFolder}"]));
+    assert_eq!(
+        server_entries(&DOCS, &BTreeSet::from(Client::ALL)).unwrap(),
+        [
+            docs_entry(".mcp.json", "mcpServers", runs(&["mcp", "docs"])),
+            docs_entry(".codex/config.toml", "mcp_servers", runs(&["mcp", "docs"])),
+            docs_entry(".cursor/mcp.json", "mcpServers", cursor),
+            docs_entry(
+                ".gemini/settings.json",
+                "mcpServers",
+                runs(&["mcp", "docs"])
+            ),
+        ]
+    );
+}
+
+#[test]
+fn an_mcp_server_has_only_its_entry_in_mcp_json_for_claude_code_copilot_or_no_client() {
+    let only = [docs_entry(
+        ".mcp.json",
+        "mcpServers",
+        runs(&["mcp", "docs"]),
+    )];
+    for clients in [
+        BTreeSet::new(),
+        BTreeSet::from([Client::ClaudeCode]),
+        BTreeSet::from([Client::Copilot]),
+    ] {
+        assert_eq!(
+            server_entries(&DOCS, &clients).unwrap(),
+            only,
+            "{clients:?}"
+        );
+    }
+}
+
+#[test]
+fn a_rule_a_skill_and_an_agent_have_no_server_entries() {
+    const AGENT: Entry = Entry {
+        number: 42,
+        kind: Kind::Agent,
+        name: "reviewer",
+        summary: "Reviews",
+        paths: &[],
+        files: &[],
+    };
+    let clients = BTreeSet::from(Client::ALL);
+    for entry in [RUST, NEXT_TASK, AGENT] {
+        assert_eq!(
+            server_entries(&entry, &clients).unwrap(),
+            [],
+            "{}",
+            entry.name
+        );
+    }
+}
+
+#[test]
+fn an_mcp_server_whose_name_can_not_be_a_key_is_refused() {
+    let entry = Entry {
+        name: "docs.v2",
+        ..DOCS
+    };
+    let error = server_entries(&entry, &BTreeSet::new()).unwrap_err();
+    assert!(matches!(error, Error::Key("docs.v2")), "{error:?}");
+}
+
+#[test]
+fn the_bridge_adds_agents_md_to_gemini_cli_s_context_files_only_for_gemini_cli() {
+    let (path, edit) = agents_md_bridge(&BTreeSet::from([Client::GeminiCli]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(path.as_str(), ".gemini/settings.json");
+    assert_eq!(
+        edit,
+        ConfigEdit::AddItem {
+            key: ConfigKey::parse("context.fileName").unwrap(),
+            item: "AGENTS.md",
+            missing: &["AGENTS.md", "GEMINI.md"],
+        }
+    );
+    let others = Client::ALL
+        .into_iter()
+        .filter(|&client| client != Client::GeminiCli)
+        .collect();
+    assert_eq!(agents_md_bridge(&others).unwrap(), None);
 }
