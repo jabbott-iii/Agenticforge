@@ -41,7 +41,9 @@ whether a run of the release workflow is a dry run or a release, and refuses a t
 match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index, and
 task M5.2 added `cargo xtask release build`, which builds the binary for one target with the
 `dist` profile, smoke-tests it, and writes its archive, with the licenses and a `NOTICE` that it
-writes from what Cargo builds.
+writes from what Cargo builds, and task M5.6 added `cargo xtask release prepare`, which chooses
+the next version from the Conventional Commits since the last release and writes it with its
+section of `CHANGELOG.md`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;
@@ -59,11 +61,17 @@ This document says how Agenticforge will be versioned, built, packaged, and rele
 ## Versioning
 
 - The `agenticforge` package follows SemVer. While it is 0.x, a breaking change raises the minor
-  version (0.1.0 to 0.2.0) and any other change raises the patch version. From 1.0.0, a breaking
-  change raises the major version and a new feature the minor version.
+  version (0.1.0 to 0.2.0) and a feature, a fix, or a performance change raises the patch
+  version. From 1.0.0, a breaking change raises the major version, a feature the minor version,
+  and a fix or a performance change the patch version. The first release keeps the version that
+  `Cargo.toml` has.
 - `cargo xtask release prepare` (task M5.6) chooses the next version from the Conventional Commits
-  since the last tag, and writes the new section of `CHANGELOG.md`. A breaking change is marked
-  with `!` or a `BREAKING CHANGE:` footer, as `.claude/rules/commits.md` says.
+  since the last release tag, and writes it to `Cargo.toml` and `Cargo.lock` with its section of
+  `CHANGELOG.md`. Only features (`feat`), fixes (`fix`), performance changes (`perf`), and
+  breaking changes count and are listed, so a range with none of them has nothing to release.
+  Commits scoped `xtask` or `claude` never change the published package and are left out (the
+  maintainer's choices on 2026-12-11). A breaking change is marked with `!` or a
+  `BREAKING CHANGE:` footer, as `.claude/rules/commits.md` says.
 - An MSRV bump is breaking while Agenticforge is 0.x.
 - Each agent and MCP server module has its own version and `CHANGELOG.md`
   ([ADR-0007](adr/0007-agent-and-mcp-server-modules.md)). A change to what a module installs
@@ -108,9 +116,10 @@ Every channel ships the six binaries that one release workflow run builds
 ## Release pipeline
 
 Planned, except the plan of each run, which task M5.1 built, the build, smoke test, and archive
-of each target, which task M5.2 built as `cargo xtask release build`, and the dry run, which task
-M5.3 built in `release.yml` and which hasn't run on GitHub yet; tasks M5.4 to M6.5 build the
-rest, and `docs/subsystems/release.md` describes it.
+of each target, which task M5.2 built as `cargo xtask release build`, the dry run, which task
+M5.3 built in `release.yml` and which hasn't run on GitHub yet, and the preparation of a release,
+which task M5.6 built as `cargo xtask release prepare`; tasks M5.4 to M6.5 build the rest, and
+`docs/subsystems/release.md` describes it.
 
 1. On every pull request and every push to `main`, `release.yml` runs a dry run: it plans the
    release, builds all six targets, runs each binary's smoke test, writes the archives, and

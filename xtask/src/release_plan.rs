@@ -29,7 +29,8 @@
 //! to standard error.
 //!
 //! `release plan` is the first of the `release` commands. `docs/subsystems/xtask.md` lists the
-//! planned ones, `build`, `prepare`, and the channel commands, each with the task that adds it.
+//! others, `build` and `prepare`, and the planned channel commands, each with the task that adds
+//! it.
 
 use std::ffi::OsString;
 use std::fmt;
@@ -114,7 +115,7 @@ enum Refusal {
 
 /// What is wrong with a version's section in [`CHANGELOG`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SectionProblem {
+pub(crate) enum SectionProblem {
     /// No line is the section's heading.
     Missing,
     /// The section has no text before the next heading of level one or two, or the end.
@@ -433,8 +434,8 @@ pub(crate) fn read_version(root: &Path) -> Result<String, Error> {
 /// Checks that `changelog`, the text of [`CHANGELOG`], has exactly one section for `version`: a
 /// line `## <version>`, with nothing after it but spaces, then at least one line with text before
 /// the next heading of level one or two, or the end. A heading of level three or more, such as
-/// `### Fixes`, is part of the section.
-fn check_section(changelog: &str, version: &str) -> Result<(), SectionProblem> {
+/// `### Fixes`, is part of the section. `release prepare` reads the heading by the same rule.
+pub(crate) fn check_section(changelog: &str, version: &str) -> Result<(), SectionProblem> {
     let heading = format!("## {version}");
     let lines: Vec<&str> = changelog.lines().collect();
     let starts: Vec<usize> = lines

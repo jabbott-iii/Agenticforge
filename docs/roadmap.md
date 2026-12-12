@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
 their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.5, M5.1, and M5.2 are ticked:
+to M4.5, M5.1, M5.2, and M5.6 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -45,7 +45,8 @@ release, and refuses a tag that doesn't match the version in `Cargo.toml`, a ver
 section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
 `cargo xtask release build` builds the binary for one release target with the `dist` profile,
 smoke-tests it, and writes its archive, with a `NOTICE` that names each package the binary
-compiles in. (2026-12-11)
+compiles in, and `cargo xtask release prepare` chooses the next version from the Conventional
+Commits since the last release and writes it with its section of `CHANGELOG.md`. (2026-12-11)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1535,7 +1536,38 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
   - Verify: `cargo publish --dry-run --locked` (expect success); `cargo package --list --locked`
     (expect `src/`, `catalog/`, and the root files, and no `docs/`, `.github/`, or `xtask/`)
 
-- [ ] **M5.6 — xtask: `cargo xtask release prepare`**
+- [x] **M5.6 — xtask: `cargo xtask release prepare`**
+  - Note: the maintainer's choices on 2026-12-11. With no release tag yet, the version is the one
+    in `Cargo.toml`, unchanged, and its section holds one line, `- The first version.`, because
+    the commits before `700d685` are Grimoire's. Only features, fixes, performance changes, and
+    breaking changes choose the version and are listed, under `### Breaking changes`,
+    `### Features`, `### Fixes`, and `### Performance`; a range with none of them is refused as
+    nothing to release. Commits scoped `xtask` or `claude`, which never change the published
+    package, are left out. Each entry is the commit's summary as written, after its bold scope,
+    such as ``- **cli:** add `list` and `show` (M2.4)``; a breaking change uses the text of its
+    `BREAKING CHANGE:` footer when it has one.
+  - Note: built on 2026-12-11 in `xtask/src/release_prepare/`, a folder rather than the
+    `release_prepare.rs` that the note from M5.1 names; the filter `release_prepare` still matches
+    its 39 tests. `commit.rs` reads one message as a Conventional Commit: a type of ASCII letters,
+    a scope of any characters but whitespace and parentheses, and the breaking-change footers
+    only in capitals, since the specification says nothing on the case of `BREAKING-CHANGE`
+    (CONVENTIONAL-COMMITS in `docs/specs.md`). The tests run real `git` in temporary
+    repositories, with a fixed date for each commit. A first release writes only `CHANGELOG.md`,
+    which doesn't exist yet: the command creates it with a title. On 2026-12-11,
+    `cargo xtask release prepare --dry-run` in this repository proposed 0.1.0 with
+    `- The first version.` In a scratch clone with a tag `v0.1.0` at `1edb5fe` (M4.4), it chose
+    0.1.1, changed one line each in `Cargo.toml` and `Cargo.lock`, and wrote a section with the
+    features of M4.5 and M4.6; `release plan --event push --ref refs/tags/v0.1.1` then gave
+    `mode=release`, `cargo metadata --locked` passed, and a second run was refused for two
+    reasons.
+  - Note: `cargo xtask coverage` gave lines 99.39%, branches 89.60%, regions 98.78%, and
+    functions 98.92%, from 99.37%, 89.36%, 98.77%, and 98.95% after M5.2. `commit.rs` is fully
+    covered. What `mod.rs` doesn't run: a `git log` that fails after `git tag` worked, a read or
+    write that fails after the file's checks passed, and the fallback to `cargo` when `CARGO`
+    isn't set, which a test can't unset without the `unsafe` that `std::env::remove_var` needs
+    in edition 2024. Three branches of `tests.rs` are `matches!` guards that only a failing test
+    takes, which ADR-0017, coverage on a pinned nightly, counts as a cost of measuring test code. `xtask`'s test `rejects_a_planned_release_command_as_unknown` now uses
+    `release verify`, planned in M5.4, where it used `release prepare`.
   - Note (from M5.1): write each version's section in `CHANGELOG.md` under the heading
     `## <version>`, with its notes below, the maintainer's choice on 2026-12-10. `release plan`
     refuses a tag whose version has no such section, an empty one, or more than one

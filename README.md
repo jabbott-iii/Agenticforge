@@ -58,6 +58,8 @@ decides whether a run of the release workflow only checks the build or publishes
 refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the second, which
 builds the binary for one platform, checks that it runs, and packs it into the archive a release
 will publish, with the licenses and a `NOTICE` file that names the code compiled into it.
+Task M5.6 added the step before a release, which chooses its version from the commit messages
+since the last release and writes that version's section of the changelog.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
 lists every task and what is done.
 

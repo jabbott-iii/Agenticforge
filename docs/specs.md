@@ -38,10 +38,14 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | ZIP | PKWARE's .ZIP File Format Specification, `APPNOTE.TXT` | 6.3.11, revised 2026-11-06 and marked PRELIMINARY; read 2026-12-11 | https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT | Partial, 2026-12-11 | M5.2 |
 | GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
+| CONVENTIONAL-COMMITS | Conventional Commits: the first line of a commit message, breaking changes, footers, and case | 1.0.0, read 2026-12-11; the page shows no date | https://www.conventionalcommits.org/en/v1.0.0/ | Verified 2026-12-11 | M5.6 |
+| SEMVER | Semantic Versioning: normal versions, major version zero, what each raise resets, and pre-releases | 2.0.0, read 2026-12-11; the page shows no date | https://semver.org/spec/v2.0.0.html | Verified 2026-12-11 | M5.6 |
+| GIT | `git log`'s `--no-merges`, `--reverse`, `-z`, ranges, and placeholders; `git tag`'s `--list` and `--merged` | the `git-log` page as last updated in Git 2.56.0, `pretty-formats` in 2.54.0, and `git-tag` in 2.55.0, each unchanged to 2.56.1, read 2026-12-11; Git 2.43.0 | https://git-scm.com/docs/git-log | Verified 2026-12-11 | M5.6 |
 | CRATES-OWNERS | crates.io owners API | | https://crates.io/api/v1/crates/{name}/owners | Verified 2026-12-04 | M1.5, M1.9 |
 | CARGO-METADATA | `cargo metadata` output | format version 1; Cargo 1.100.0; the page read again 2026-12-11 | https://doc.rust-lang.org/cargo/commands/cargo-metadata.html | Verified 2026-12-04 and 2026-12-11 | M1.5, M5.2 |
 | CARGO-TEST | `cargo test`, Cargo's JSON messages, and the variables that pass flags to `rustc` and `rustdoc` | the Cargo Book pages, fetched 2026-12-05; Cargo 1.100.0 and 1.102.0-nightly | https://doc.rust-lang.org/cargo/reference/external-tools.html | Verified 2026-12-05 | M1.10 |
 | CARGO-PROFILES | Cargo profiles: the `release` defaults, `lto`, `codegen-units`, `strip`, `panic`, and custom profiles with `inherits`; and `cargo build`'s `--target`, `--profile`, and `--message-format` | the Cargo Book pages, fetched 2026-12-11, which name no Cargo version; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/reference/profiles.html | Verified 2026-12-11 | M5.2 |
+| CARGO-UPDATE | `cargo update`'s `--workspace` and `--offline`, and who edits `Cargo.lock` | the Cargo Book pages, read 2026-12-11, which name no Cargo version; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-update.html | Verified 2026-12-11 | M5.6 |
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05, and the `llvm-cov` guide read again 2026-12-10; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04; read again 2026-12-11, with the READMEs of the six release runners' images | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-11 | M1.7, M5.3 |
 | TAR | `tar`: GNU tar's and bsdtar's `-c`, `-x`, `-z`, `-f`, and `-C`, and which `tar` the Linux and macOS runner images have | the GNU tar manual for 1.35.90 (2026-06-11); FreeBSD 15.1's `bsdtar(1)`; the `ubuntu-24.04` and `macos-15` image READMEs, read 2026-12-11 | https://www.gnu.org/software/tar/manual/html_node/index.html | Partial, 2026-12-11 | M5.2, M5.3 |
@@ -743,6 +747,78 @@ Partial, because of the points marked UNVERIFIED.
   another branch or repository, such as `/../main/assets/images/electrocat.png`, which `links`
   can't check offline and fails. The page also says link text "should be on a single line".
 
+## Versions, commits, and Git
+
+### CONVENTIONAL-COMMITS: Conventional Commits
+
+Read on 2026-12-11 from the specification of Conventional Commits 1.0.0, which shows no date.
+`cargo xtask release prepare` (M5.6) reads commit messages by it, in
+`xtask/src/release_prepare/commit.rs`. Status: Verified.
+
+- **The first line:** a type, which the specification calls a noun, then an optional scope, an
+  optional `!`, and a required colon and space, then the description, which must follow them at
+  once. A scope is a noun that names a section of the code base, in parentheses. The
+  specification gives no other rule for the characters of a type or a scope, so
+  `release prepare` takes a type of ASCII letters and a scope of any characters but whitespace
+  and parentheses.
+- **Breaking changes:** a `!` immediately before the `:`, or a footer of the uppercase text
+  `BREAKING CHANGE`, a colon, a space, and a description. With the `!`, the footer may be left
+  out. `BREAKING-CHANGE` is a synonym when used as a footer's token. A breaking change can be part
+  of a commit of any type.
+- **Footers:** each is a word token followed by `: ` or ` #`; a token uses `-` in place of
+  whitespace, except `BREAKING CHANGE`. A footer's value may hold spaces and newlines, and
+  parsing ends at the next valid token and separator.
+- **Case:** implementations must not treat the parts of a message as case-sensitive, except
+  `BREAKING CHANGE`, which must be uppercase. The specification says nothing on the case of
+  `BREAKING-CHANGE`; `release prepare` reads it only in capitals, as it reads `BREAKING CHANGE`.
+- **SemVer:** `fix` correlates with a patch release, `feat` with a minor release, and a breaking
+  change with a major release. Other types have no implicit effect on the version unless they
+  include a breaking change.
+
+### SEMVER: Semantic Versioning
+
+Read on 2026-12-11 from Semantic Versioning 2.0.0, which shows no date. "Versioning" in
+`docs/05-release.md` follows it, `catalog::Version` (M4.3) reads its normal versions, and
+`cargo xtask release prepare` (M5.6) raises them. Status: Verified.
+
+- **Normal versions:** `X.Y.Z`, three non-negative integers with no leading zeros (rule 2).
+- **Major version zero:** `0.y.z` is for initial development: anything may change at any time,
+  and the public API shouldn't be considered stable (rule 4). Rule 6, on raising the patch
+  version, is written for `x.y.Z | x > 0`; "Versioning" in `docs/05-release.md` decides how a
+  `0.y.z` version rises for Agenticforge.
+- **Resets:** raising the minor version resets the patch version to 0 (rule 7), and raising the
+  major version resets both (rule 8).
+- **Pre-releases:** a hyphen and dot-separated identifiers after the patch version, with no
+  leading zeros in numeric identifiers (rule 9). `release prepare` doesn't count a tag with one
+  as a release.
+
+### GIT: `git log`, `git tag`, and revision ranges
+
+Read on 2026-12-11 from the `git-log` page, last updated in Git 2.56.0 (2026-09-28), its
+`pretty-formats` page, last updated in 2.54.0, and the `git-tag` page, last updated in 2.55.0,
+all unchanged to 2.56.1; and checked against Git 2.43.0, which ran the tests of
+`cargo xtask release prepare` (M5.6). Status: Verified.
+
+- **Ranges:** `<commit1>..<commit2>` is short for `^<commit1> <commit2>`: the commits that
+  `<commit2>` reaches and `<commit1>` doesn't.
+- **Order:** `git log` shows commits in reverse chronological order by default, and `--reverse`
+  outputs the commits it chose in the opposite order. The fixtures in `release prepare`'s tests
+  give each commit its own date, so the order doesn't depend on commits made in the same second.
+- **`--no-merges`:** leaves out commits with more than one parent, the same as
+  `--max-parents=1`.
+- **Placeholders:** `%H` is the commit hash, and `%B` the raw body, its subject and body
+  unwrapped. A format string that isn't a named format and holds a `%` is read as if
+  `tformat:` came before it, which appends the terminator after each commit, the last one
+  included, rather than placing a separator between commits.
+- **`-z`:** separates the commits with NULs instead of newlines. With
+  `--format=%H%n%B -z`, Git 2.43.0 printed each commit's hash, a newline, and its message, with
+  a NUL after each commit, the last one included. `release prepare` splits the output at the NULs
+  and skips empty pieces, so it reads a separator or a terminator alike.
+- **`git tag --list <pattern>`:** lists the tags that match the shell wildcard pattern, matched
+  with `fnmatch(3)`. **`--merged [<commit>]`:** lists only the tags whose commits `<commit>`,
+  `HEAD` by default, reaches. Without `--sort`, the order is `tag.sort` or lexicographic, so
+  `release prepare` compares the versions itself.
+
 ## Hashing
 
 ### FNV: RFC 9923
@@ -1070,6 +1146,25 @@ Status: Verified.
   x86_64-unknown-linux-musl --profile dist`. `--message-format` takes `json-render-diagnostics`,
   among other values. The messages are in CARGO-TEST, and `release build` takes the binary's path
   from the `executable` of its `compiler-artifact` message.
+
+### CARGO-UPDATE: `cargo update --workspace`, and `Cargo.lock`
+
+Read on 2026-12-11 from the Cargo Book's `cargo update` page and its page "Cargo.toml vs
+Cargo.lock", which name no Cargo version, and checked against Cargo 1.100.0.
+`cargo xtask release prepare` (M5.6) relies on it. Status: Verified.
+
+- **`--workspace`:** updates only the packages of the workspace; any other package is updated
+  only when the lock file doesn't have it yet. The page says the option is useful for updating
+  `Cargo.lock` after a version number in `Cargo.toml` changed.
+- **`--offline`:** keeps Cargo off the network for any reason, and limits it to the crates
+  already downloaded.
+- **`Cargo.lock`:** Cargo maintains it, and the page says it shouldn't be edited by hand. So
+  `release prepare` writes the version only in `Cargo.toml`, and has `cargo update` bring the
+  lock file along.
+- **What Cargo 1.100.0 did:** in a scratch clone of this repository, after the version in
+  `Cargo.toml` went from 0.1.0 to 0.1.1, `cargo update --workspace --offline` changed only the `version` line of the
+  `agenticforge` package in `Cargo.lock`, and `cargo metadata --locked` passed afterward
+  (2026-12-11).
 
 ### CRATES-TP: crates.io trusted publishing
 

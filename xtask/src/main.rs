@@ -21,11 +21,12 @@
 //! measurement in [`coverage`], `deps`, the dependency check in [`deps`], `links`, the link check
 //! in [`links`], `new`, the module scaffold in [`new`](mod@new), `release build`, the build,
 //! smoke test, and archive of the binary for one target in [`release_build`], `release plan`, the
-//! plan of a release workflow run in [`release_plan`], and `sync-doctrina`, the Doctrina copy in
-//! [`sync_doctrina`].
+//! plan of a release workflow run in [`release_plan`], `release prepare`, the next release's
+//! version and its section of `CHANGELOG.md` in [`release_prepare`], and `sync-doctrina`, the
+//! Doctrina copy in [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
-//! other command line is a usage error, so that a planned command such as
-//! `cargo xtask release prepare` can't appear to pass before it exists.
+//! other command line is a usage error, so that a planned command, such as one of the release
+//! channels' commands, can't appear to pass before it exists.
 
 mod bench;
 mod catalog;
@@ -36,6 +37,7 @@ mod links;
 mod new;
 mod release_build;
 mod release_plan;
+mod release_prepare;
 mod repo;
 mod sync_doctrina;
 
@@ -76,6 +78,9 @@ fn run(
             (Some("release"), Some(sub)) if sub == "plan" => {
                 return release_plan::run(args, stdout, stderr);
             }
+            (Some("release"), Some(sub)) if sub == "prepare" => {
+                return release_prepare::run(args, stdout, stderr);
+            }
             (Some("release"), Some(sub)) => {
                 format!("unknown command `release {}`", sub.display())
             }
@@ -100,15 +105,16 @@ fn run(
         "cargo xtask: {problem}\n\
          usage: cargo xtask <command>\n\
          commands:\n\
-         \x20 bench          time `agenticforge list` and fail above its budget\n\
-         \x20 catalog        number the catalog and write its index, or --check them\n\
-         \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
-         \x20 deps           check the packages, actions, and base images against dependencies.md\n\
-         \x20 links          check the links and anchors in the Markdown files\n\
-         \x20 new            write an agent or MCP server module from its template, and number it\n\
-         \x20 release build  build, smoke-test, and archive the binary for one release target\n\
-         \x20 release plan   decide whether a release workflow run is a dry run or a release\n\
-         \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
+         \x20 bench            time `agenticforge list` and fail above its budget\n\
+         \x20 catalog          number the catalog and write its index, or --check them\n\
+         \x20 coverage         measure the tests' line and branch coverage with a pinned nightly\n\
+         \x20 deps             check the packages, actions, and base images against dependencies.md\n\
+         \x20 links            check the links and anchors in the Markdown files\n\
+         \x20 new              write an agent or MCP server module from its template, and number it\n\
+         \x20 release build    build, smoke-test, and archive the binary for one release target\n\
+         \x20 release plan     decide whether a release workflow run is a dry run or a release\n\
+         \x20 release prepare  choose the next version, and write it and its CHANGELOG.md section\n\
+         \x20 sync-doctrina    copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
          docs/subsystems/xtask.md lists the planned commands"
     );
     USAGE_ERROR
@@ -132,15 +138,16 @@ mod tests {
             "cargo xtask: {problem}\n\
              usage: cargo xtask <command>\n\
              commands:\n\
-             \x20 bench          time `agenticforge list` and fail above its budget\n\
-             \x20 catalog        number the catalog and write its index, or --check them\n\
-             \x20 coverage       measure the tests' line and branch coverage with a pinned nightly\n\
-             \x20 deps           check the packages, actions, and base images against dependencies.md\n\
-             \x20 links          check the links and anchors in the Markdown files\n\
-             \x20 new            write an agent or MCP server module from its template, and number it\n\
-             \x20 release build  build, smoke-test, and archive the binary for one release target\n\
-             \x20 release plan   decide whether a release workflow run is a dry run or a release\n\
-             \x20 sync-doctrina  copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
+             \x20 bench            time `agenticforge list` and fail above its budget\n\
+             \x20 catalog          number the catalog and write its index, or --check them\n\
+             \x20 coverage         measure the tests' line and branch coverage with a pinned nightly\n\
+             \x20 deps             check the packages, actions, and base images against dependencies.md\n\
+             \x20 links            check the links and anchors in the Markdown files\n\
+             \x20 new              write an agent or MCP server module from its template, and number it\n\
+             \x20 release build    build, smoke-test, and archive the binary for one release target\n\
+             \x20 release plan     decide whether a release workflow run is a dry run or a release\n\
+             \x20 release prepare  choose the next version, and write it and its CHANGELOG.md section\n\
+             \x20 sync-doctrina    copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
              docs/subsystems/xtask.md lists the planned commands\n"
         )
     }
@@ -161,8 +168,21 @@ mod tests {
     #[test]
     fn rejects_a_planned_release_command_as_unknown() {
         assert_eq!(
-            run_on(vec!["release".into(), "prepare".into(), "--dry-run".into()]),
-            (2, message("unknown command `release prepare`"))
+            run_on(vec!["release".into(), "verify".into(), "--dry-run".into()]),
+            (2, message("unknown command `release verify`"))
+        );
+    }
+
+    #[test]
+    fn passes_the_arguments_after_release_prepare_to_it() {
+        assert_eq!(
+            run_on(vec!["release".into(), "prepare".into(), "--check".into()]),
+            (
+                2,
+                "cargo xtask release prepare: unexpected argument `--check`\n\
+                 usage: cargo xtask release prepare [--dry-run]\n"
+                    .to_owned()
+            )
         );
     }
 

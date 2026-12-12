@@ -5,9 +5,9 @@ Releases, crates.io, Docker images on the GitHub Container Registry (GHCR), Home
 winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and channels). It is
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
-holds the policy: versions, the public API, and the checklist. The plan (M5.1), the build
-(M5.2), and the workflow's dry run (M5.3, not yet run on GitHub) are built; the rest is planned,
-in milestones M5 and M6.
+holds the policy: versions, the public API, and the checklist. The preparation (M5.6), the plan
+(M5.1), the build (M5.2), and the workflow's dry run (M5.3, not yet run on GitHub) are built; the
+rest is planned, in milestones M5 and M6.
 
 ## Why one build, many channels
 
@@ -16,6 +16,66 @@ against `SHA256SUMS` and its attestation, whichever channel it came from. Channe
 manifest (Homebrew, Scoop, winget) point at the GitHub Release's archives instead of building
 again. The cost is that every channel waits for the slowest build, and a failed channel job
 needs a rerun of that job alone.
+
+## Prepare
+
+Built in M5.6 as described here, in `xtask/src/release_prepare/`. Before tagging a release, the
+maintainer runs `cargo xtask release prepare [--dry-run]`, then reviews and merges what it wrote
+("Release pipeline" in `docs/05-release.md`). It chooses the next version from the commits since the
+last release, and writes it with that version's section of the root `CHANGELOG.md`. Choosing the
+version from the commits, rather than by hand, means a release can't forget a breaking change
+whose commit was marked, and the notes list what each commit said when it was made. The cost is
+that a commit with no mark, or a summary written carelessly, goes into the notes as it is: the
+maintainer reads the section before committing it.
+
+1. **The last release** is the highest version among the tags `v<major>.<minor>.<patch>` that
+   `HEAD` reaches, from `git tag --list v* --merged HEAD` (GIT in `docs/specs.md`). A tag with a
+   pre-release part, such as `v0.2.0-rc.1`, or any other name doesn't count, and neither does a
+   release tag on another branch.
+2. **The first release.** With no release tag, the version is the one in the root `Cargo.toml`,
+   unchanged, and its section holds one line, `- The first version.`, as each module's first
+   section does. The commits before it aren't listed, because the ones before `700d685` are
+   Grimoire's (the maintainer's choice on 2026-12-11).
+3. **The commits since it**, from
+   `git log --no-merges --reverse -z --format=%H%n%B refs/tags/<tag>..HEAD --`, oldest first.
+   Each message is read as a Conventional Commit (CONVENTIONAL-COMMITS in `docs/specs.md`):
+   - `feat` goes under `### Features`, `fix` under `### Fixes`, and `perf` under
+     `### Performance`; a commit marked breaking, by a `!` before the colon or a
+     `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer, goes under `### Breaking changes`, whatever
+     its type. Types and scopes are read in any case, and the footers only in capitals.
+   - Other types, such as `docs`, `test`, and `chore`, are left out unless they are marked
+     breaking. Every commit scoped `xtask` or `claude` is left out, even a breaking one, because
+     those scopes never change the published package (the maintainer's choice on 2026-12-11).
+   - Each entry is the commit's summary as written, after its scope in bold, such as
+     ``- **cli:** add `list` and `show` (M2.4)``, or the summary alone when there is no scope. A
+     breaking change uses the text of its `BREAKING CHANGE:` footer instead, joined onto one line,
+     when it has one.
+   - A commit that isn't a Conventional Commit is left out, and named on standard error by its
+     hash and first line, so the maintainer can add it to the section by hand.
+4. **The version**, as "Versioning" in `docs/05-release.md` says (SEMVER in `docs/specs.md`):
+   in 0.x, any breaking change raises the minor number, and a feature, a fix, or a performance
+   change the patch number; from 1.0.0, a breaking change raises the major number, a feature the minor number, and a fix or a
+   performance change the patch number. The numbers after the one raised go back to 0.
+5. **The writing.** It replaces the version's string in `Cargo.toml`, leaving the rest of the
+   file as it was, and runs `cargo update --workspace --offline`, so `Cargo.lock` follows by
+   Cargo's own hand (CARGO-UPDATE in `docs/specs.md`). When that fails, it writes `Cargo.toml`
+   back as it was. Then it adds the section before the first heading of level two in
+   `CHANGELOG.md`, so the newest version comes first, or creates the file with a title and a
+   line on where its sections come from. A first release leaves `Cargo.toml` and `Cargo.lock`
+   alone. With `--dry-run`, it writes nothing.
+
+It refuses, and writes nothing, when the version in `Cargo.toml` isn't the last release's, which
+happens once it has run and its result isn't committed and tagged yet; when no commit since the
+last release goes in the notes; or when `CHANGELOG.md` has the version's section already, by the
+same reading of a heading that `release plan` uses. It reports every reason to refuse at once.
+
+Its standard output holds only the section, in both modes, so the maintainer can read it or
+paste it elsewhere. On standard error it names each commit it couldn't read, then the version
+with the tag it follows and how many commits went into each section, and what it wrote. It exits
+with code 0 when it chose a version, and wrote it unless `--dry-run` was given; 1 when it is
+refused, or a file or Git can't be read, or a file can't be written; and 2 for a command line it
+can't use: `--dry-run` given twice, or any other argument. Like the plan, it never reads a
+symbolic link.
 
 ## Plan
 
@@ -45,8 +105,8 @@ that at once, where a guessed dry run would hide it, and only the exact tag form
   of level one or two, or the end of the file, because the GitHub Release will take its notes from it
   (M5.4); a heading of level three, such as `### Fixes`, is part of it. A missing
   `CHANGELOG.md`, no such section, an empty one, and two with the same heading are refused.
-  `cargo xtask release prepare` will write the sections (M5.6). Only a release reads the
-  changelog.
+  `cargo xtask release prepare` writes the sections, under "Prepare" above. Only a release reads
+  the changelog.
 - **The catalog index is stale** when any of the files that `cargo xtask catalog` generates, the
   register, the index, and `src/modules.rs`, differs from what it would write. This is checked in
   every mode. Unlike `catalog --check`, it reads only the working tree, so a tag's checkout needs
@@ -210,6 +270,9 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
    channel's manifest.
 4. Every archive and package carries `LICENSE` and Doctrina's license.
 5. The image contains only the binary and the licenses.
+6. After the first release, each release's version follows from the Conventional Commits since
+   the last one, as "Versioning" in `docs/05-release.md` says, and `CHANGELOG.md` has exactly one
+   section for every release's version.
 
 ## Tests
 
@@ -220,3 +283,4 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
 | 3 | unit tests of each manifest writer (M6.2 to M6.5), and of the plan's version check: a tag that isn't `v<version>`, a changelog with no usable section, and a version that SemVer doesn't allow (M5.1) |
 | 4 | unit tests of `release build` in `xtask/src/release_build/tests.rs` that list every file and its contents in the staged folder and in a `.zip`, and run the system's `tar` on a staged folder and list the archive (M5.2); and unit tests of the package writer (M6.5) |
 | 5 | an image check that lists every file in the image's layers (M6.1) |
+| 6 | unit tests of `release prepare` in `xtask/src/release_prepare/tests.rs`, on real Git repositories: the version for each kind of commit in 0.x and from 1.0.0, the first release, which tags count, the exact files written, a second run refused, and `cargo update` failing; and the unit tests of the commit reader in `xtask/src/release_prepare/commit.rs` (M5.6). `release plan` refuses a release whose section is missing, empty, or repeated (M5.1) |

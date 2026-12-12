@@ -261,9 +261,10 @@ If you see a client change but can't fix it yourself, open a "Client format chan
   flags, and exit codes; the entry numbers; the files and locations Agenticforge writes in a
   project; and the MCP servers' tool names and arguments. While Agenticforge is 0.x, an MSRV bump
   is breaking too.
-- **Why the mark matters.** From task M5.6, `cargo xtask release prepare` will read the marks to
-  choose the next version, and write the root `CHANGELOG.md` from the messages. Nothing else
-  catches an unmarked break.
+- **Why the mark matters.** `cargo xtask release prepare` (task M5.6) reads the marks to choose
+  the next version, and writes the root `CHANGELOG.md` from the messages: each `feat`, `fix`, and
+  `perf` commit's summary, and each breaking change, except commits scoped `xtask` or `claude`.
+  Nothing else catches an unmarked break.
 
 ## Pull requests
 
