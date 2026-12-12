@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
 their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.5, M5.1, M5.2, and M5.6 are ticked:
+to M4.5, M5.1 to M5.3, and M5.6 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -45,7 +45,9 @@ release, and refuses a tag that doesn't match the version in `Cargo.toml`, a ver
 section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
 `cargo xtask release build` builds the binary for one release target with the `dist` profile,
 smoke-tests it, and writes its archive, with a `NOTICE` that names each package the binary
-compiles in, and `cargo xtask release prepare` chooses the next version from the Conventional
+compiles in, and the release workflow's dry run builds, smoke-tests, and archives all six targets
+on GitHub for every pull request and push to `main`, and lists each binary's size in the run's
+summary, and `cargo xtask release prepare` chooses the next version from the Conventional
 Commits since the last release and writes it with its section of `CHANGELOG.md`. (2026-12-11)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
@@ -1433,7 +1435,7 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
   - Verify: `cargo xtask release build --target x86_64-unknown-linux-musl --out dist` (expect an
     archive in `dist/` and exit 0); `cargo test -p xtask --locked release_build` (expect pass)
 
-- [ ] **M5.3 — ci: the release dry run for six targets**
+- [x] **M5.3 — ci: the release dry run for six targets**
   - Note: built on 2026-12-11, except the run on GitHub, in `.github/workflows/release.yml`, as
     "Dry run" in `docs/subsystems/release.md` describes: a `plan` job, six `build (<target>)`
     jobs, and a `size report` job. The workflow runs on pull requests to `main` and pushes to
@@ -1459,13 +1461,35 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     release yet.
   - Note: `cargo xtask deps` passed on 2026-12-11, with 18 actions, two more than before, both
     `actions/checkout` at the commit `ci.yml` pins.
-  - ⏳ needs GitHub: on the pull request that adds `release.yml`, all six `build (<target>)` jobs
-    pass, and the run's summary shows the `size report` table with six rows, each
-    `no release yet`. The run also settles what no local check could: `gzip` for GNU tar's `-z`
-    on both Ubuntu images and bsdtar's `-z` on macOS, both UNVERIFIED (TAR in `docs/specs.md`);
-    the scripts in Git for Windows' Bash, writing `$GITHUB_OUTPUT`, on both Windows images; and
-    the `dist` build and smoke test of each target, which so far ran only for
-    `x86_64-unknown-linux-musl`, on the maintainer's machine.
+  - Note: the maintainer's choice on 2026-12-11. The check on GitHub was to be the dry run of the
+    pull request that adds `release.yml`, but `release.yml` reached `main` by a direct push, so
+    the dry run of that push, run 48893375873 on commit `8832e92`, stands in for it.
+    `release plan` gives the same dry run for a `pull_request` and for a push to `main`, and no
+    job in `release.yml` reads the event, except the concurrency group's name. The next pull
+    request to `main` is the first run on the `pull_request` event.
+  - Note: run 48893375873 passed all eight jobs on 2026-12-11, in 2 min 23 s. Each build job built
+    its target with the `dist` profile, passed the smoke test, and wrote its archive, so GNU
+    tar's `-z` found a `gzip` on both Ubuntu images, bsdtar's `-z` worked on both macOS images,
+    and Git for Windows' Bash ran the scripts and wrote `$GITHUB_OUTPUT` on both Windows images.
+    The `size report` job got six rows, each `no release yet`, and passed after writing them to
+    the run's summary; its log shows the rows, not the summary page. The sizes, in bytes:
+
+    | Target | Runner's image | Binary | Archive |
+    | --- | --- | --- | --- |
+    | `x86_64-unknown-linux-musl` | `ubuntu-24.04` 20261129.29.1 | 2,500,872 | 1,014,157 |
+    | `aarch64-unknown-linux-musl` | `ubuntu-24.04-arm` 20261207.207.1 | 2,525,472 | 978,867 |
+    | `x86_64-apple-darwin` | `macos-15` 20261207.0896.2 | 2,298,752 | 942,964 |
+    | `aarch64-apple-darwin` | `macos-15-arm64` 20261207.0585.1 | 2,333,888 | 912,146 |
+    | `x86_64-pc-windows-msvc` | `windows-2025-vs2026` 20261207.335.1 | 2,127,360 | 2,151,370 |
+    | `aarch64-pc-windows-msvc` | `windows-11-vs2026-arm64` 20261207.238.1 | 2,068,480 | 2,092,500 |
+
+    The `x86_64-unknown-linux-musl` binary has the size M5.2 measured on the maintainer's
+    machine; its archive is 60 bytes larger, and a `.tar.gz` also records the owner's names and
+    the files' times, which differ between the two machines. A Windows `.zip` is larger than its binary because `release build` stores its
+    files uncompressed (M5.2). The `macos-15-intel` label ran image 20261207.0896.2 of
+    `macos-15-Readme.md`, newer than the August image whose README RUNNERS in `docs/specs.md`
+    records. With no release yet, no job downloaded or unpacked an archive; M5.4's note covers
+    the first run that does.
   - Note (from M5.1): run the plan in a step with an `id`, as `cargo xtask release plan --event
     "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"`, and give later jobs its `mode`
     and `version` outputs. The variables keep the ref, which a tag's pusher chooses, out of a

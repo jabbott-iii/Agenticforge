@@ -97,7 +97,7 @@ above also adds its job to `ci.yml`, except `cargo xtask bench` (task M2.8): its
 on the hardware it was set for, so the maintainer runs it on that machine before each release
 (`docs/05-release.md`).
 
-`.github/workflows/release.yml` (task M5.3, not yet run on GitHub) runs the release dry run on
+`.github/workflows/release.yml` (task M5.3) runs the release dry run on
 every pull request to `main` and every push to `main`: the `plan` job runs `cargo xtask release plan`, and six `build (<target>)`
 jobs, one for each release target on a runner of that target's OS and CPU, run
 `cargo xtask release build`, which builds, smoke-tests, and archives the binary. The

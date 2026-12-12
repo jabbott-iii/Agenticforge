@@ -6,7 +6,7 @@ winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and ch
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
 holds the policy: versions, the public API, and the checklist. The preparation (M5.6), the plan
-(M5.1), the build (M5.2), and the workflow's dry run (M5.3, not yet run on GitHub) are built; the
+(M5.1), the build (M5.2), and the workflow's dry run (M5.3) are built; the
 rest is planned, in milestones M5 and M6.
 
 ## Why one build, many channels
@@ -188,7 +188,8 @@ own, as chosen on 2026-12-06 (M2.1).
 
 ## Dry run
 
-Built in M5.3 as described here, in `.github/workflows/release.yml`, and not yet run on GitHub.
+Built in M5.3 as described here, in `.github/workflows/release.yml`, and first run on GitHub on
+2026-12-11, for a push to `main`.
 The workflow runs on every pull request to `main` and every push to `main`, and publishes
 nothing. Task M5.4 adds pushed tags to its events, and the jobs that publish a release. It has
 three kinds of job:

@@ -1007,6 +1007,11 @@ Read on 2026-12-11 from the GNU tar manual's index, "Option Summary", and "gzip"
   option is ignored", because bsdtar "recognizes gzip compression automatically when reading
   archives". On Linux, with GNU tar 1.35, the dry run's script unpacked the archive that
   `release build` wrote into one folder with its five files (2026-12-11).
+- **Observed on GitHub on 2026-12-11,** in the release dry run (M5.3, run 48893375873):
+  `tar -czf` wrote each target's `.tar.gz` on the `ubuntu-24.04`, `ubuntu-24.04-arm`,
+  `macos-15-intel`, and `macos-15` runners. So GNU tar found a `gzip` program on both Ubuntu
+  images, and bsdtar's `-z` worked on both macOS images, though the READMEs and the `bsdtar(1)`
+  page still don't say so. No release existed, so no job ran `tar -xzf`.
 
 ### PWSH-ARCHIVE: PowerShell's `Expand-Archive`
 
@@ -1202,7 +1207,9 @@ from 2026-11-17 and wasn't checked again. `ci.yml` (M1.7) and `release.yml` (M5.
   | `windows-2025` | `Windows2025-VS2026-Readme.md` | 20261129.326.1 | 1.29.3, 1.100.1 | 2.56.1.windows.1, 2.106.0 | Bash 5.3.15; PowerShell 7.6.10; Visual Studio Enterprise 2026 18.12 with the `VC.Tools.x86.x64` and `VC.Tools.ARM64` components |
   | `windows-11-arm` | `Windows11-VS2026-Arm64-Readme.md` | 20261127.230.1 | 1.29.3, 1.100.1 | 2.56.1.windows.1, 2.106.0 | Bash 5.3.15; PowerShell 7.6.10; Visual Studio Enterprise 2026 18.12 with the same components |
 
-  The `macos-15-intel` image's README is from August 2026, older than the others. Every job
+  The `macos-15-intel` image's README is from August 2026, older than the others; the release
+  dry run on 2026-12-11 (M5.3) got a newer image, 20261207.0896.2, and the roadmap's notes on
+  M5.3 list the image each label ran. Every job
   installs the Rust that `rust-toolchain.toml` pins with the image's Rustup, so the image's own
   Rust doesn't matter.
 - **Default shell of a `run` step:** `bash -e {0}` on Linux and macOS when no `shell` is given,

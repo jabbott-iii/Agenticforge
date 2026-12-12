@@ -41,7 +41,9 @@ whether a run of the release workflow is a dry run or a release, and refuses a t
 match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index, and
 task M5.2 added `cargo xtask release build`, which builds the binary for one target with the
 `dist` profile, smoke-tests it, and writes its archive, with the licenses and a `NOTICE` that it
-writes from what Cargo builds, and task M5.6 added `cargo xtask release prepare`, which chooses
+writes from what Cargo builds, task M5.3 added the release workflow's dry run, which builds,
+smoke-tests, and archives all six targets on GitHub for every pull request and push to `main` and
+lists each binary's size, and task M5.6 added `cargo xtask release prepare`, which chooses
 the next version from the Conventional Commits since the last release and writes it with its
 section of `CHANGELOG.md`.
 
@@ -117,7 +119,7 @@ Every channel ships the six binaries that one release workflow run builds
 
 Planned, except the plan of each run, which task M5.1 built, the build, smoke test, and archive
 of each target, which task M5.2 built as `cargo xtask release build`, the dry run, which task
-M5.3 built in `release.yml` and which hasn't run on GitHub yet, and the preparation of a release,
+M5.3 built in `release.yml`, and the preparation of a release,
 which task M5.6 built as `cargo xtask release prepare`; tasks M5.4 to M6.5 build the rest, and
 `docs/subsystems/release.md` describes it.
 
