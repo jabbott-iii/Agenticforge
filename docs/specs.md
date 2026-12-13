@@ -46,6 +46,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | CARGO-TEST | `cargo test`, Cargo's JSON messages, and the variables that pass flags to `rustc` and `rustdoc` | the Cargo Book pages, fetched 2026-12-05; Cargo 1.100.0 and 1.102.0-nightly | https://doc.rust-lang.org/cargo/reference/external-tools.html | Verified 2026-12-05 | M1.10 |
 | CARGO-PROFILES | Cargo profiles: the `release` defaults, `lto`, `codegen-units`, `strip`, `panic`, and custom profiles with `inherits`; and `cargo build`'s `--target`, `--profile`, and `--message-format` | the Cargo Book pages, fetched 2026-12-11, which name no Cargo version; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/reference/profiles.html | Verified 2026-12-11 | M5.2 |
 | CARGO-UPDATE | `cargo update`'s `--workspace` and `--offline`, and who edits `Cargo.lock` | the Cargo Book pages, read 2026-12-11, which name no Cargo version; Cargo 1.100.0 | https://doc.rust-lang.org/cargo/commands/cargo-update.html | Verified 2026-12-11 | M5.6 |
+| CARGO-PUBLISH | `cargo package` and `cargo publish`, the manifest's metadata for crates.io, and crates.io's size limits | the Cargo Book pages, read 2026-12-13, which name no Cargo version; Cargo 1.100.0; crates.io's source on `main`, read 2026-12-13 | https://doc.rust-lang.org/cargo/commands/cargo-package.html | Verified 2026-12-13; crates.io's limits in production Partial | M5.5 |
 | LLVM-COV | Rust's instrumentation-based coverage, `-Z coverage-options`, the `llvm-tools` component, and `llvm-profdata` and `llvm-cov` | the rustc book and the unstable book, fetched 2026-12-05; LLVM's command guides, fetched 2026-12-05, and the `llvm-cov` guide read again 2026-12-10; `nightly-2026-12-04` (LLVM 23.1.7) | https://doc.rust-lang.org/rustc/instrument-coverage.html | Partial, 2026-12-05 | M1.10 |
 | RUNNERS | GitHub-hosted runners and the software on their images | docs and image READMEs fetched 2026-12-04; read again 2026-12-11, with the READMEs of the six release runners' images | https://docs.github.com/en/actions/reference/runners/github-hosted-runners | Partial, 2026-12-11 | M1.7, M5.3 |
 | TAR | `tar`: GNU tar's and bsdtar's `-c`, `-x`, `-z`, `-f`, and `-C`, and which `tar` the Linux and macOS runner images have | the GNU tar manual for 1.35.90 (2026-06-11); FreeBSD 15.1's `bsdtar(1)`; the `ubuntu-24.04` and `macos-15` image READMEs, read 2026-12-11 | https://www.gnu.org/software/tar/manual/html_node/index.html | Partial, 2026-12-11 | M5.2, M5.3 |
@@ -61,7 +62,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | GH-ADVISORIES | Private vulnerability reporting, repository security advisories, CVE IDs, and the GitHub Advisory Database's ecosystems | docs fetched 2026-12-05 | https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories | Partial, 2026-12-05 | M1.8, M6.6 |
 | RUSTUP | rustup: the toolchain file, `+<toolchain>`, `rustup toolchain install`, `rustup run`, toolchain names, and the `llvm-tools` component | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21); the Toolchains and Components chapters, fetched 2026-12-05 | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-05 | M1.7, M1.10 |
 | ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2, commit `1e69f48acb82d1966a394da916b4c1698aa569d6`, its `action.yml` and README; GitHub's docs on artifact attestations and immutable releases, from their source in `github/docs`; all read 2026-12-13 | https://github.com/actions/attest | Verified 2026-12-13; this repository's immutability setting UNVERIFIED | M5.4, M6.1 |
-| CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
+| CRATES-TP | crates.io trusted publishing | the page's source at `b92b83f173d5` (2026-10-02), and `rust-lang/crates-io-auth-action` v1.0.6, commit `3268eb4`, read 2026-12-13 | https://crates.io/docs/trusted-publishing | Verified 2026-12-13; the first exchange on GitHub UNVERIFIED | M5.5 |
 | OCI-GHCR | OCI images, multi-platform builds with buildx, and GHCR | | https://github.com/opencontainers/image-spec | UNVERIFIED; Docker's version on the runners is in RUNNERS | M6.1 |
 | DOCKERFILE | The Dockerfile reference: `FROM`, comments, parser directives, and line continuation | docs fetched 2026-12-04 | https://docs.docker.com/reference/dockerfile/ | Partial, 2026-12-04 | M1.5, M6.1 |
 | BREW | Homebrew taps and formulae | brew 7.0.14 | https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap | Carried over, 2026-11-17 | M6.2 |
@@ -1172,11 +1173,73 @@ Cargo.lock", which name no Cargo version, and checked against Cargo 1.100.0.
   `agenticforge` package in `Cargo.lock`, and `cargo metadata --locked` passed afterward
   (2026-12-11).
 
+### CARGO-PUBLISH: `cargo package`, `cargo publish`, crates.io's metadata, and its limits
+
+Read on 2026-12-13 from the Cargo Book's `cargo package` and `cargo publish` pages, "The Manifest
+Format", and "Publishing on crates.io", which name no Cargo version, and checked against Cargo
+1.100.0; and from crates.io's source on `main`: `src/config/publish_limits.rs` at commit
+`eff589c465eb` (2026-09-14), `src/controllers/krate/publish.rs` at `931c6ba1722c` (2026-12-11),
+and its list of categories, `src/boot/categories.toml`, at `40e2ea5f55ed` (2026-05-18). The
+metadata in the root `Cargo.toml` and the `package` and `publish (crates.io)` jobs in `release.yml`
+(M5.5) rely on it. Status: Verified, except crates.io's limits in production, which are Partial.
+
+- **`cargo package`:** creates "a distributable, compressed .crate file with the source code of
+  the package", stored "in the target/package directory". It rewrites and normalizes
+  `Cargo.toml`, always includes `Cargo.lock`, adds `.cargo_vcs_info.json` with the commit "if
+  available", includes files by the manifest's `include` and `exclude`, and then extracts and
+  builds the file, unless `--no-verify` is given. `--list` prints the files "without making one".
+- **`cargo publish`:** creates the `.crate` file as `cargo package` does and uploads it; "The
+  server will perform additional checks on the crate". It needs a token from `cargo login` or
+  the registry's token variables. `--dry-run` performs "all checks without uploading". With no
+  package named, "a non-virtual workspace will include only the root crate itself".
+- **What Cargo 1.100.0 did** (2026-12-13): the list also names `Cargo.toml.orig`; `cargo package`
+  wrote `target/package/agenticforge-<version>.crate`, while `cargo publish --dry-run` left its
+  file in `target/package/tmp-crate/`, which no page mentions; both refused uncommitted changes to
+  a packaged file unless given `--allow-dirty`; and each test target whose file `include` leaves
+  out got a warning, `ignoring test … not included in the published package`, and no error.
+- **The metadata:** crates.io requires `description`, which is plain text, not Markdown, and its
+  source refuses one over 1,000 characters. `keywords` holds at most five, each ASCII, at most 20
+  characters, starting with a letter or digit, and holding only letters, digits, `_`, `-`, and
+  `+`. `categories` holds at most five, each matching a slug from
+  https://crates.io/category_slugs exactly; the list includes `command-line-utilities` and
+  `development-tools`. `readme` is a file in the package root, which crates.io renders as
+  Markdown, and `repository` is the source repository's URL.
+- **The limits:** the Cargo Book says "crates.io currently has a 10MB size limit on the .crate
+  file". crates.io's defaults in `publish_limits.rs` are 10 MiB (`10 * 1024 * 1024`, 10,485,760
+  bytes) for the uploaded file, 512 MiB once decompressed, 30,000 entries, 1 MiB each for
+  `Cargo.toml` and `.cargo_vcs_info.json`, 500 dependencies, and 300 features. An existing crate
+  can have a larger upload limit of its own (`max_upload_size` in `publish.rs`). UNVERIFIED:
+  that crates.io's servers run with these defaults, which are code, not documentation; only the
+  number of entries is read from the environment there.
+
 ### CRATES-TP: crates.io trusted publishing
 
-Carried over, checked 2026-11-17. The first publish of a crate needs an API token; trusted
-publishing applies only after it. The workflow needs `id-token: write`, and tokens expire after 30
-minutes.
+Read on 2026-12-13 from the source of crates.io's page, because the page renders only in a
+browser: `svelte/src/routes/docs/trusted-publishing/+page.svelte` in `rust-lang/crates.io`, at
+commit `b92b83f173d5` (2026-10-02); and from `rust-lang/crates-io-auth-action` v1.0.6, its latest
+release (2026-10-21), at commit `3268eb413133e2960fa4ae0e963ca76380c54cd9`: its `action.yml` and
+README. The `publish (crates.io)` job in `release.yml` (M5.5) relies on it. Status: Verified, but
+for the first exchange on GitHub, below.
+
+- **The first publish:** a prerequisite is that "Your crate must already be published to
+  crates.io (initial publish requires an API token)", by an owner of the crate. So a crate's
+  first version can't come through trusted publishing.
+- **The trusted publisher:** added under the crate's **Settings**, **Trusted Publishing**, with
+  **Add** and GitHub, from the repository owner, the repository name, the workflow's file name,
+  such as `release.yml`, and an optional environment.
+- **The workflow:** the page's example job has `permissions` with only `id-token: write`,
+  "Required for OIDC token exchange", checks out the repository, runs
+  `rust-lang/crates-io-auth-action@v1` with `id: auth`, and then runs `cargo publish` with
+  `CARGO_REGISTRY_TOKEN` set to `${{ steps.auth.outputs.token }}`. Its `environment: release` is
+  marked "Optional: for enhanced security".
+- **The token:** "Tokens automatically expire after 30 minutes". The action's one output,
+  `token`, is "The temporary access token", and its README says the action's `post` step
+  "automatically revokes the token when the job completes". The action runs on `node24`, and its
+  one input, `url`, defaults to `https://crates.io`.
+- **API tokens:** "Both methods can be used simultaneously during transition". The page names no
+  setting that turns API tokens off.
+- **UNVERIFIED** until the first release after the first publish: that the exchange works for a
+  job with `contents: read` beside `id-token: write`, and no environment.
 
 ### RUNNERS: GitHub-hosted runners
 

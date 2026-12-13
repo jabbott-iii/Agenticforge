@@ -120,21 +120,24 @@ Every channel ships the six binaries that one release workflow run builds
 Planned, except the plan of each run, which task M5.1 built, the build, smoke test, and archive
 of each target, which task M5.2 built as `cargo xtask release build`, the dry run, which task
 M5.3 built in `release.yml`, the preparation of a release,
-which task M5.6 built as `cargo xtask release prepare`, and the GitHub Release, which task M5.4
-built in `release.yml` and which hasn't run on GitHub yet; tasks M5.5 to M6.5 build the rest, and
-`docs/subsystems/release.md` describes it.
+which task M5.6 built as `cargo xtask release prepare`, the GitHub Release, which task M5.4
+built in `release.yml` and which hasn't run on GitHub yet, and the crate's package in the dry run
+and its publish to crates.io, which task M5.5 built in `release.yml` and which haven't run on
+GitHub yet; tasks M6.1 to M6.5 build the rest, and `docs/subsystems/release.md` describes it.
 
 1. On every pull request and every push to `main`, `release.yml` runs a dry run: it plans the
    release, builds all six targets, runs each binary's smoke test, writes the archives and their
    `SHA256SUMS`, and reports each binary's size and its change from the latest release
-   ([ADR-0014](adr/0014-binary-size-tracked.md)). It publishes nothing.
+   ([ADR-0014](adr/0014-binary-size-tracked.md)). It also packages the crate, builds it from the
+   package, and checks the package's files and size. It publishes nothing.
 2. The maintainer runs `cargo xtask release prepare`, reviews the version and the changelog, and
    merges them.
 3. The maintainer pushes the tag `v<version>`. The release workflow builds the six targets again,
    writes `SHA256SUMS`, attests every file, creates the GitHub Release as a draft, checks the
    draft's files against `SHA256SUMS` and their attestation, and publishes it.
-4. The same run publishes the crate to crates.io through trusted publishing, pushes and attests
-   the image, and updates the tap, the bucket, the apt repository, and the winget manifests.
+4. Once the GitHub Release is published, the same run publishes the crate to crates.io through
+   trusted publishing, pushes and attests the image, and updates the tap, the bucket, the apt
+   repository, and the winget manifests.
 
 A pushed tag publishes to every channel, and none of it can be undone: crates.io and GitHub's
 immutable releases never reuse a version.
@@ -155,7 +158,9 @@ in GitHub issues.
 4. `cargo xtask release prepare` wrote the version and the changelog section, and both were
    reviewed.
 5. The **Status locations** in `.claude/rules/roadmap-and-docs.md` agree with the release.
-6. The tag is pushed, and every job in the release run passed.
+6. The tag is pushed, and every job in the release run passed, except `publish (crates.io)` in
+   the first release run, which fails until the crate's first version is published by hand (see
+   "Maintainer steps").
 7. Each channel installs the new version, and `agenticforge --version` prints it.
 
 ## Maintainer steps
@@ -172,8 +177,8 @@ These need the maintainer's accounts, and no workflow can do them:
   GitHub requires only the checks the ruleset names. Task M1.10 added `coverage`, task M2.1
   `Doctrina copy`, and task M2.2 `catalog` to `ci.yml`. Task M5.3 added `plan`, the six
   `build (<target>)` jobs, such as `build (x86_64-unknown-linux-musl)`, and `size report` to
-  `release.yml`, and task M5.4 added `checksums`. Its `publish` job runs only for a tag, never
-  for a pull request.
+  `release.yml`, task M5.4 added `checksums`, and task M5.5 added `package`. Its `publish` and
+  `publish (crates.io)` jobs run only for a tag, never for a pull request.
 - Turn on **Enable release immutability** under **Settings**, "Releases", before the first
   release (task M5.4). It applies only to releases published after it is on. Then a published
   release's files and tag can't change, and its tag name can't be used again, even after the
@@ -182,8 +187,19 @@ These need the maintainer's accounts, and no workflow can do them:
   **Actions**, **General**, **Workflow permissions**, which the weekly Doctrina sync needs to open
   its pull request (task M3.4). On each sync pull request, approve the held `ci.yml` and
   `codeql.yml` runs with **Approve workflows to run**.
-- Make the first crates.io publish with an API token, then add the trusted publisher: crates.io
-  has no pending publisher (`docs/specs.md`, CRATES-TP).
+- Publish the crate's first version to crates.io by hand: crates.io lets a crate use trusted
+  publishing only after a first publish with an API token (`docs/specs.md`, CRATES-TP). The
+  first release run's `publish (crates.io)` job fails because the crate doesn't exist yet; the
+  other jobs pass, and the GitHub Release is published. Then, the maintainer's choice on
+  2026-12-13:
+  1. Create a crates.io API token, and check out the release's tag.
+  2. Run `cargo publish --locked` with the token in the environment variable
+     `CARGO_REGISTRY_TOKEN`, as the job passes its own.
+  3. On crates.io, under the crate's **Settings**, **Trusted Publishing**, add a GitHub trusted
+     publisher: owner `jabbott-iii`, repository `Agenticforge`, workflow `release.yml`, and no
+     environment.
+  4. Revoke the token. Don't rerun the failed job: crates.io never takes a version twice. The
+     next release publishes through the job.
 - Create `jabbott-iii/homebrew-tap` and `jabbott-iii/scoop-bucket`, and give the release
   workflow a way to push to them (task M6.2 and M6.3 decide which).
 - Create the GnuPG key that signs the apt repository, store it as a repository secret whose name

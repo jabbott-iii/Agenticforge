@@ -1565,6 +1565,10 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     The first dry run after a release marked **Latest** is the first to compare, and the first to
     unpack a Windows `.zip` with `Expand-Archive`; read its size report then. ADR-0014 also puts
     the sizes in the release notes, which is this task's.
+  - Note (from M5.5): the pre-release run that checks this task also runs `package` and
+    `publish (crates.io)`. Its `publish (crates.io)` job fails, because crates.io has no
+    `agenticforge` yet, and the maintainer publishes that version by hand, as "Maintainer steps"
+    in `docs/05-release.md` lists. That failure doesn't count against this task.
   - Depends: M5.3
   - Do: check ATTEST in `docs/specs.md`, then add the release mode's publish jobs, as
     `docs/subsystems/release.md`, "Publish", describes.
@@ -1573,6 +1577,40 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     `OK`); `gh attestation verify <archive> --repo jabbott-iii/Agenticforge` (expect success)
 
 - [ ] **M5.5 — release: crates.io through trusted publishing**
+  - Note: the maintainer's choices on 2026-12-13, which answer the notes from M4.1 and M4.3. The
+    library's unit tests stay a repository-only check: the package leaves out `tests/` and
+    `xtask/`, so `cargo test` doesn't compile from the published crate, which stops at the module
+    templates in `xtask/templates/` (checked on 2026-12-13). The workflow has no special case for
+    the crate's first version: the first release run's `publish (crates.io)` job fails, because
+    crates.io takes a first publish only with an API token, and the maintainer then publishes that
+    version by hand from the tag and adds the trusted publisher, as "Maintainer steps" in
+    `docs/05-release.md` lists. The manifest's `keywords` are `ai`, `llm`, `coding-agents`, `mcp`,
+    and `agent-skills`, and its `categories` are `command-line-utilities` and
+    `development-tools`.
+  - Note: built on 2026-12-13, except the runs on GitHub and crates.io. `Cargo.toml` has
+    `description`, `repository`, `readme`, `keywords`, and `categories`, which answers the note
+    from M1.3: crates.io refuses a crate with no description (CARGO-PUBLISH in `docs/specs.md`),
+    and `cargo package` no longer warns about the metadata. `src/lib.rs` has `ReadmeDoctests`,
+    though the README has no code block yet. `release.yml` has a `package` job on every run,
+    after `plan`: `cargo publish --dry-run --locked`, a check of the files that
+    `cargo package --list --locked` lists, and a check of the `.crate` file against crates.io's
+    10 MiB limit, whose result goes to the run's summary. In release mode, `publish (crates.io)`
+    runs after `publish` and `package`, with `contents: read` and `id-token: write`, and
+    publishes through `rust-lang/crates-io-auth-action` v1.0.6 (`3268eb4`), its latest release,
+    read on 2026-12-13. `cargo xtask deps` passed with 31 actions.
+  - Note: on 2026-12-13 the package held 95 files, 2.0 MiB unpacked, and its `.crate` file was
+    610,506 bytes, 5.8% of crates.io's limit of 10,485,760 bytes. A local dry run of the
+    `package` job's three shell steps, taken from `release.yml` and run under
+    `bash --noprofile --norc -eo pipefail` in a scratch clone with the change committed, passed.
+    With `docs/cli.md` added to `include`, with `LICENSE` left out of it, and with an 11 MiB file
+    of random bytes in `catalog/`, it failed at the file check, the license check, and the size
+    check, each with its own message.
+  - ⏳ needs GitHub: the `package` job passes in the dry run of this change's pull request, and
+    the maintainer adds `package` to `BestBranch`.
+  - ⏳ needs crates.io: the first release run's `publish (crates.io)` job fails as expected; the
+    maintainer publishes that version by hand and adds the trusted publisher, as "Maintainer
+    steps" in `docs/05-release.md` lists; then the next release's `publish (crates.io)` job
+    publishes its version, and crates.io lists it.
   - Note (from M5.4): only a release runs the `publish` job in `.github/workflows/release.yml`,
     and it has no checkout, so the job that holds the release's write permissions runs no code
     from the repository. `cargo publish` needs a checkout, so a job of its own, with the same
@@ -1596,7 +1634,6 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
   - Depends: M5.3
   - Do: check CRATES-TP in `docs/specs.md`; add `cargo package` to the dry run and the publish job
     to the release mode; check the crate's size against crates.io's limit.
-  - ⏳ needs crates.io: the maintainer's first publish with a token, and the trusted publisher.
   - Accept: the dry run packages the crate with `catalog/` inside it and no other folders.
   - Verify: `cargo publish --dry-run --locked` (expect success); `cargo package --list --locked`
     (expect `src/`, `catalog/`, and the root files, and no `docs/`, `.github/`, or `xtask/`)

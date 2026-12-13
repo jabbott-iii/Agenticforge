@@ -6,9 +6,9 @@ winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and ch
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
 holds the policy: versions, the public API, and the checklist. The preparation (M5.6), the plan
-(M5.1), the build (M5.2), and the workflow's dry run (M5.3) are built, and so is the job that
-publishes the GitHub Release (M5.4), which hasn't run on GitHub yet; the rest is planned, in
-milestones M5 and M6.
+(M5.1), the build (M5.2), and the workflow's dry run (M5.3) are built, and so are the job that
+publishes the GitHub Release (M5.4) and the jobs that package the crate and publish it to
+crates.io (M5.5), which haven't run on GitHub yet; the rest is planned, in milestone M6.
 
 ## Why one build, many channels
 
@@ -192,8 +192,8 @@ own, as chosen on 2026-12-06 (M2.1).
 Built in M5.3 as described here, in `.github/workflows/release.yml`, and first run on GitHub on
 2026-12-11, for a push to `main`; task M5.4 added the run's artifacts and the `checksums` job.
 The workflow runs on every pull request to `main` and every push to `main`, and publishes
-nothing. A pushed tag `v<version>` runs the same jobs, and in release mode the `publish` job
-under "Publish". The dry run has four kinds of job:
+nothing. A pushed tag `v<version>` runs the same jobs, and in release mode the `publish` and
+`publish (crates.io)` jobs under "Publish". The dry run has five kinds of job:
 
 1. **`plan`**, on `ubuntu-24.04`, runs `cargo xtask release plan` with the run's event and ref
    and appends its output to `$GITHUB_OUTPUT`, so later jobs get the `mode` and the `version`. A
@@ -219,6 +219,26 @@ under "Publish". The dry run has four kinds of job:
    archive, in the byte order of the file names. It keeps the file as the artifact `SHA256SUMS`.
    The dry run writes it too, so the collection that a release relies on runs on every pull
    request first (the maintainer's choice on 2026-12-13).
+5. **`package`**, on `ubuntu-24.04`, added in M5.5, packages the crate as crates.io would get it
+   (CARGO-PUBLISH in `docs/specs.md`), so a release isn't the first to find a crate that
+   crates.io would refuse:
+   - `cargo publish --dry-run --locked` packages the crate, builds it from the package's own
+     files, and uploads nothing.
+   - `cargo package --list --locked` must list only files in `src/` and `catalog/`, the files that
+     Cargo adds (`Cargo.toml`, `Cargo.toml.orig`, `Cargo.lock`, and `.cargo_vcs_info.json`), and
+     the two root files that `include` in `Cargo.toml` names, `LICENSE` and `README.md`
+     ([ADR-0009](../adr/0009-one-published-package.md), one published package). It must also hold
+     `Cargo.toml`, `Cargo.lock`, `LICENSE`, `README.md`, `src/lib.rs`, and Doctrina's license,
+     `catalog/doctrina/LICENSE`.
+   - `cargo package --locked --no-verify` writes `target/package/agenticforge-<version>.crate`,
+     whose size must be at most 10 MiB, crates.io's default limit. The job writes the size to the
+     run's summary.
+
+   The package leaves out `tests/` and `xtask/`, and the library's unit tests read fixtures from
+   `tests/fixtures/formats/` and the module templates from `xtask/templates/`, so the tests run
+   from the repository only: `cargo test` doesn't compile from the published crate (the
+   maintainer's choice on 2026-12-13). The integration tests in `tests/` aren't in the package
+   either, and Cargo warns about each of them, without failing.
 
 ### The change from the latest release
 
@@ -247,7 +267,7 @@ change it couldn't measure; a rerun of the job repeats the request.
 
 ## Publish
 
-Built in M5.4 as described here, in `release.yml`, except step 7, which M5.5 adds; not yet run on
+Built in M5.4 as described here, in `release.yml`, with step 7 added in M5.5; not yet run on
 GitHub. Only a release runs these steps: a push of a tag `v<version>` that `release plan`
 accepts.
 
@@ -275,9 +295,25 @@ accepts.
    `sha256sum -c SHA256SUMS`, and `gh attestation verify <file> --repo jabbott-iii/Agenticforge`
    for each file. These are the checks a user runs. Only then does
    `gh release edit v<version> --draft=false` publish the release.
-7. `cargo publish --locked` publishes the crate, with a token from
-   `rust-lang/crates-io-auth-action` (trusted publishing). The `include` list in `Cargo.toml`
-   keeps the crate under crates.io's size limit, which M5.5 checks. Planned in M5.5.
+7. Once the release is published, and the dry run's `package` job passed, the
+   `publish (crates.io)` job publishes the crate through trusted publishing (CRATES-TP in
+   `docs/specs.md`). It has the token permissions `contents: read`, for its checkout, and
+   `id-token: write`, which the token exchange needs, and nothing that writes to the repository.
+   It checks out the tag, installs the pinned toolchain, gets a token from
+   `rust-lang/crates-io-auth-action`, and runs `cargo publish --locked` with the token in
+   `CARGO_REGISTRY_TOKEN`. The token lasts 30 minutes, and the action revokes it when the job
+   ends. The trusted publisher that the maintainer adds on crates.io names
+   `jabbott-iii/Agenticforge` and `release.yml`, with no environment.
+
+crates.io lets a crate use trusted publishing only after its first version was published with an
+API token. So no special case in the job handles the first version, and the first release run's
+`publish (crates.io)` job fails. The maintainer then publishes that version by hand, from the
+tag, with an API token, adds the trusted publisher, and revokes the token; every later release
+publishes through the job (the maintainer's choice on 2026-12-13; "Maintainer steps" in
+`docs/05-release.md`). crates.io never takes a version twice, so the failed job isn't rerun. The
+crate is published after the GitHub Release, so a release whose files fail their checks leaves no
+crate behind; a crate that fails to publish leaves the GitHub Release in place, and a rerun of the
+job publishes it.
 
 The release starts as a draft because GitHub's immutable releases lock a release's files and tag
 once it is published, and GitHub recommends a draft that gets every file before it is published
@@ -315,6 +351,8 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
 6. After the first release, each release's version follows from the Conventional Commits since
    the last one, as "Versioning" in `docs/05-release.md` says, and `CHANGELOG.md` has exactly one
    section for every release's version.
+7. The published crate holds only `src/`, `catalog/`, `LICENSE`, `README.md`, and the files that
+   Cargo adds, with both licenses among them, and is at most 10 MiB.
 
 ## Tests
 
@@ -326,3 +364,4 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
 | 4 | unit tests of `release build` in `xtask/src/release_build/tests.rs` that list every file and its contents in the staged folder and in a `.zip`, and run the system's `tar` on a staged folder and list the archive (M5.2); and unit tests of the package writer (M6.5) |
 | 5 | an image check that lists every file in the image's layers (M6.1) |
 | 6 | unit tests of `release prepare` in `xtask/src/release_prepare/tests.rs`, on real Git repositories: the version for each kind of commit in 0.x and from 1.0.0, the first release, which tags count, the exact files written, a second run refused, and `cargo update` failing; and the unit tests of the commit reader in `xtask/src/release_prepare/commit.rs` (M5.6). `release plan` refuses a release whose section is missing, empty, or repeated (M5.1) |
+| 7 | the dry run's `package` job, on every pull request and push to `main`, which also builds the crate from its package (M5.5) |

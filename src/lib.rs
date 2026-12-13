@@ -111,3 +111,9 @@ mod modules;
 mod temp_project;
 #[cfg(test)]
 mod test_rng;
+
+// The README is the crate's page on crates.io, and any Rust example in it is compiled and run as a
+// doc test too.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

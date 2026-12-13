@@ -63,6 +63,11 @@ build, check, and pack the binary for all six platforms, and report each binary'
 Task M5.4, which still needs a first release on GitHub to check it, publishes a release when the
 maintainer pushes a version tag: the six archives, a `SHA256SUMS` file of their checksums, and a
 signed attestation of the workflow run that built them, which `gh attestation verify` checks.
+Task M5.5, which still needs its first runs on GitHub and crates.io to check it, packages the crate
+on every pull request, checks that it holds only the source, the catalog, the README, and the
+licenses, and
+publishes it on crates.io after each release's GitHub Release; the maintainer publishes the first
+version by hand, because crates.io needs that before it accepts the workflow.
 Task M5.6 added the step before a release, which chooses its version from the commit messages
 since the last release and writes that version's section of the changelog.
 The [roadmap](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/roadmap.md)
