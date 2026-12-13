@@ -50,7 +50,7 @@ const USAGE: &str = "usage: cargo xtask release plan --event <event> --ref <ref>
 const MANIFEST: &str = "Cargo.toml";
 
 /// The changelog that needs a section for each released version, from the repository root.
-const CHANGELOG: &str = "CHANGELOG.md";
+pub(crate) const CHANGELOG: &str = "CHANGELOG.md";
 
 /// The ref of a push to `main`, which gets a dry run.
 const MAIN: &str = "refs/heads/main";
@@ -431,11 +431,21 @@ pub(crate) fn read_version(root: &Path) -> Result<String, Error> {
     Ok(version.clone())
 }
 
-/// Checks that `changelog`, the text of [`CHANGELOG`], has exactly one section for `version`: a
-/// line `## <version>`, with nothing after it but spaces, then at least one line with text before
-/// the next heading of level one or two, or the end. A heading of level three or more, such as
-/// `### Fixes`, is part of the section. `release prepare` reads the heading by the same rule.
+/// Checks that `changelog`, the text of [`CHANGELOG`], has exactly one section for `version`, as
+/// [`section`] reads it. `release prepare` reads the heading by the same rule.
 pub(crate) fn check_section(changelog: &str, version: &str) -> Result<(), SectionProblem> {
+    section(changelog, version).map(|_| ())
+}
+
+/// Returns the lines of `version`'s one section in `changelog`, the text of [`CHANGELOG`], without
+/// its heading and without the blank lines that open and close it. The section is a line
+/// `## <version>`, with nothing after it but spaces, then every line before the next heading of
+/// level one or two, or the end, and needs at least one line with text. A heading of level three
+/// or more, such as `### Fixes`, is part of the section. `release notes` prints what it returns.
+pub(crate) fn section<'a>(
+    changelog: &'a str,
+    version: &str,
+) -> Result<Vec<&'a str>, SectionProblem> {
     let heading = format!("## {version}");
     let lines: Vec<&str> = changelog.lines().collect();
     let starts: Vec<usize> = lines
@@ -447,15 +457,28 @@ pub(crate) fn check_section(changelog: &str, version: &str) -> Result<(), Sectio
     match starts.as_slice() {
         [] => Err(SectionProblem::Missing),
         [start] => {
-            let has_text = lines
+            let body: Vec<&str> = lines
                 .iter()
                 .skip(start + 1)
                 .take_while(|line| !ends_section(line))
-                .any(|line| !line.trim().is_empty());
-            if has_text {
-                Ok(())
-            } else {
+                .copied()
+                .collect();
+            let blank = |line: &str| line.trim().is_empty();
+            let mut text = body.as_slice();
+            while let [first, rest @ ..] = text
+                && blank(first)
+            {
+                text = rest;
+            }
+            while let [rest @ .., last] = text
+                && blank(last)
+            {
+                text = rest;
+            }
+            if text.is_empty() {
                 Err(SectionProblem::Empty)
+            } else {
+                Ok(text.to_vec())
             }
         }
         many => Err(SectionProblem::Repeated(many.len())),
@@ -471,7 +494,7 @@ fn ends_section(line: &str) -> bool {
 
 /// Reads `file`, from `root`, or returns `None` when it doesn't exist. It refuses a symbolic link
 /// instead of following it.
-fn read_text(root: &Path, file: &'static str) -> Result<Option<String>, Error> {
+pub(crate) fn read_text(root: &Path, file: &'static str) -> Result<Option<String>, Error> {
     let path = root.join(file);
     let read_error = |source| Error::Read { file, source };
     match fs::symlink_metadata(&path) {
@@ -764,6 +787,25 @@ mod tests {
         for changelog in cases {
             assert_eq!(check_section(changelog, "0.2.0"), Ok(()), "{changelog:?}");
         }
+    }
+
+    #[test]
+    fn returns_a_section_s_lines_without_its_heading_or_the_blank_lines_around_them() {
+        // `section` alone names this module's helper that builds a refusal.
+        let changelog = "# Changelog\n\n## 0.2.0\n\n \t\n### Features\n\n- One.\n  \n\
+                         - Two.\n\n\n## 0.1.0\n\n- Old.\n";
+        assert_eq!(
+            super::section(changelog, "0.2.0"),
+            Ok(vec!["### Features", "", "- One.", "  ", "- Two."])
+        );
+        assert_eq!(
+            super::section("## 0.2.0\n- Only.", "0.2.0"),
+            Ok(vec!["- Only."])
+        );
+        assert_eq!(
+            super::section("## 0.2.0\n\n\n", "0.2.0"),
+            Err(SectionProblem::Empty)
+        );
     }
 
     #[test]

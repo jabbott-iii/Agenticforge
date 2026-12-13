@@ -51,15 +51,16 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | TAR | `tar`: GNU tar's and bsdtar's `-c`, `-x`, `-z`, `-f`, and `-C`, and which `tar` the Linux and macOS runner images have | the GNU tar manual for 1.35.90 (2026-06-11); FreeBSD 15.1's `bsdtar(1)`; the `ubuntu-24.04` and `macos-15` image READMEs, read 2026-12-11 | https://www.gnu.org/software/tar/manual/html_node/index.html | Partial, 2026-12-11 | M5.2, M5.3 |
 | PWSH-ARCHIVE | PowerShell's `Expand-Archive`: its parameters, and the archives it reads | the reference page for PowerShell 7.6, read 2026-12-11; PowerShell 7.6.10 on the `windows-2025` and `windows-11-arm` images | https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.archive/expand-archive?view=powershell-7.6 | Verified 2026-12-11 | M5.3 |
 | GHA-SEC | GitHub Actions hardening, pinning, and workflow lockfiles | docs fetched 2026-12-04 | https://docs.github.com/en/actions/reference/security/secure-use | Verified 2026-12-04 | M1.5, M1.7 |
-| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml`, `doctrina-sync.yml`, and `release.yml` use, the workflow commands, job summaries, the inputs of `actions/checkout`, and the event names and refs a run gets | docs fetched 2026-12-04, 2026-12-09, 2026-12-10, and 2026-12-11; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09; the event names and refs for M5.1 Verified, 2026-12-10; the keys for M5.3 Verified, 2026-12-11 | M1.5, M1.7, M3.4, M5.1, M5.3 |
+| GHA-USES | GitHub Actions workflow syntax: workflow files, `uses`, the keys `ci.yml`, `doctrina-sync.yml`, and `release.yml` use, the workflow commands, job summaries, the inputs of `actions/checkout`, the event names and refs a run gets, tag filters, the contexts of `if`, and the token's permissions | docs fetched 2026-12-04, 2026-12-09, 2026-12-10, and 2026-12-11, and their source in `github/docs` read 2026-12-13; `actions/checkout` v7.0.1, read 2026-12-06 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | Verified 2026-12-04 and 2026-12-06; the keys for M3.4 Partial, 2026-12-09; the event names and refs for M5.1 Verified, 2026-12-10; the keys for M5.3 Verified, 2026-12-11; the keys for M5.4 Verified, 2026-12-13 | M1.5, M1.7, M3.4, M5.1, M5.3, M5.4 |
 | GHA-TOKEN | GitHub Actions: `GITHUB_TOKEN`, the events it can start, scheduled and manual runs, and the setting that lets workflows open pull requests | docs fetched 2026-12-09 | https://docs.github.com/en/actions/concepts/security/github_token | Partial, 2026-12-09 | M3.4 |
-| GH-CLI | The GitHub CLI's `pr`, `release`, `workflow run`, and `auth setup-git` commands and its variables; GitHub's latest release; `git push --force-with-lease`; the commit identity in `actions/checkout`'s README | the manual fetched 2026-12-09, and its `release` pages 2026-12-11; GitHub CLI 2.106.0 on the `ubuntu-24.04` image 20261129.29.1; Git 2.56.1 | https://cli.github.com/manual/ | Partial, 2026-12-09; the `release` commands Verified, 2026-12-11 | M3.4, M5.3 |
+| GHA-ARTIFACTS | `actions/upload-artifact` and `actions/download-artifact`: names, paths, retention, overwriting, patterns, and merging | upload-artifact v7.0.2 and download-artifact v8.0.2, their `action.yml` files and READMEs at the tagged commits, read 2026-12-13 | https://github.com/actions/upload-artifact | Verified 2026-12-13; the token permissions they need Partial | M5.4 |
+| GH-CLI | The GitHub CLI's `pr`, `release`, `attestation verify`, `workflow run`, and `auth setup-git` commands and its variables; GitHub's latest release; `git push --force-with-lease`; the commit identity in `actions/checkout`'s README | the manual fetched 2026-12-09, and its `release` pages 2026-12-11; the source of `release create`, `edit`, and `download`, of the release lookup, and of `attestation verify`, at v2.107.0 and v2.106.0, read 2026-12-13; GitHub CLI 2.106.0 on the `ubuntu-24.04` image 20261129.29.1; Git 2.56.1 | https://cli.github.com/manual/ | Partial, 2026-12-09; the `release` commands Verified, 2026-12-11; the commands for M5.4 Verified, 2026-12-13, but for whether the run's token lists drafts | M3.4, M5.3, M5.4 |
 | CODEQL | CodeQL code scanning: language identifiers, build modes, and what Rust analysis needs | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/reference/code-scanning/codeql/build-options-for-compiled-languages | Verified 2026-12-04 | M1.7 |
 | DEPENDABOT | Dependabot's `dependabot.yml`: ecosystems, `schedule`, `cooldown`, and `commit-message` | docs fetched 2026-12-04 | https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference | Verified 2026-12-04; Cargo's files Partial | M1.7, M4.1 |
 | GH-COMMUNITY | GitHub's issue forms and their `config.yml`, the pull request template, and `CODEOWNERS` | docs fetched 2026-12-05 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms | Partial, 2026-12-05 | M1.8 |
 | GH-ADVISORIES | Private vulnerability reporting, repository security advisories, CVE IDs, and the GitHub Advisory Database's ecosystems | docs fetched 2026-12-05 | https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/about-repository-security-advisories | Partial, 2026-12-05 | M1.8, M6.6 |
 | RUSTUP | rustup: the toolchain file, `+<toolchain>`, `rustup toolchain install`, `rustup run`, toolchain names, and the `llvm-tools` component | rustup 1.29.3; `overrides.md` at `268f3cc257` (2026-08-21); the Toolchains and Components chapters, fetched 2026-12-05 | https://rust-lang.github.io/rustup/overrides.html | Verified 2026-12-05 | M1.7, M1.10 |
-| ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2 | https://github.com/actions/attest | Carried over, 2026-11-17 | M5.4, M6.1 |
+| ATTEST | Artifact attestations and immutable releases | `actions/attest` v4.2.2, commit `1e69f48acb82d1966a394da916b4c1698aa569d6`, its `action.yml` and README; GitHub's docs on artifact attestations and immutable releases, from their source in `github/docs`; all read 2026-12-13 | https://github.com/actions/attest | Verified 2026-12-13; this repository's immutability setting UNVERIFIED | M5.4, M6.1 |
 | CRATES-TP | crates.io trusted publishing | `rust-lang/crates-io-auth-action` v1.0.6 | https://crates.io/docs/trusted-publishing | Carried over, 2026-11-17 | M5.5 |
 | OCI-GHCR | OCI images, multi-platform builds with buildx, and GHCR | | https://github.com/opencontainers/image-spec | UNVERIFIED; Docker's version on the runners is in RUNNERS | M6.1 |
 | DOCKERFILE | The Dockerfile reference: `FROM`, comments, parser directives, and line continuation | docs fetched 2026-12-04 | https://docs.docker.com/reference/dockerfile/ | Partial, 2026-12-04 | M1.5, M6.1 |
@@ -1362,7 +1363,7 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
     skipped and that the `github` context is available in a job's `if`; that a later step's
     `if` and `env` can read `steps.<step_id>.outputs.<name>`; and that `RUNNER_TEMP` is a
     temporary folder emptied at the start and end of each job. The first run on GitHub checks
-    them (M3.4).
+    them (M3.4). All but `RUNNER_TEMP` were read on 2026-12-13, below.
 - Read on 2026-12-10 for `cargo xtask release plan` (task M5.1) from the variables reference,
   the events reference
   (https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
@@ -1406,6 +1407,24 @@ Verified. `cargo xtask deps` (M1.5) and `ci.yml` (M1.7) rely on it.
     are grouped into one, shown on the run's summary page, and "If multiple jobs generate
     summaries, the job summaries are ordered by job completion time." The environment files need
     UTF-8.
+- Read on 2026-12-13 for the publish job in `release.yml` (task M5.4) from the source of the
+  workflow syntax reference and the contexts reference in `github/docs`, with the reusable parts
+  in `data/reusables/actions/` that they include, on its `main` branch, which shows no version. Status: Verified for the facts below,
+  each read verbatim.
+  - `on.push` takes `branches` and `tags`: "The patterns defined in `branches` and `tags` are
+    evaluated against the Git ref's name", and "If you define only `tags`/`tags-ignore` or only
+    `branches`/`branches-ignore`, the workflow won't run for events affecting the undefined Git
+    ref." The page's example lists `v1.*` under `tags` for "A tag whose name starts with `v1.`".
+  - `jobs.<job_id>.if` can read the contexts `github, needs, vars, inputs`, and a job whose
+    condition fails "will be marked as _skipped_". A step's `if` can read `github, needs,
+    strategy, matrix, job, runner, env, vars, steps, inputs`, and a step's `env` the same with
+    `secrets`. An expression that starts with `!` needs `${{ }}`.
+  - The token's permissions: "`write` includes `read`", and once any is given, the others are
+    `none`. `contents: write` "allows the action to create a release"; `id-token` lets a job
+    "Fetch an OpenID Connect (OIDC) token. This requires `id-token: write`"; `attestations: write`
+    "permits an action to generate an artifact attestation for a build"; and
+    `artifact-metadata: write` "permits an action to create storage records on behalf of a build
+    artifact".
 
 ### GHA-TOKEN: `GITHUB_TOKEN`, scheduled and manual runs, and pull requests from a workflow
 
@@ -1441,6 +1460,40 @@ none of which shows a version or date. Status: Partial. `doctrina-sync.yml` (M3.
 - **Required status checks:** the rulesets page doesn't say how a required check is matched to a
   run, or whether checks from a `workflow_dispatch` run count (UNVERIFIED). This is why the sync
   pull request uses the held `pull_request` runs (task M3.4).
+
+### GHA-ARTIFACTS: `actions/upload-artifact` and `actions/download-artifact`
+
+Read on 2026-12-13 from each action's `action.yml` and README at its latest release's tag:
+`upload-artifact` v7.0.2, commit `cf430e030ddbb5b0abf93d22962f4752f3646cd9` (2026-10-07), and
+`download-artifact` v8.0.2, commit `9000827ccba6bdab643e8b6fd33ac0654aef8333` (2026-10-07), each
+tag read from the action's own repository with `gh api`. Status: Verified for the facts below.
+`release.yml` (M5.4) relies on it.
+
+- **Upload:** `name` (default `artifact`), `path`, "A file, directory or wildcard pattern";
+  `if-no-files-found`, `warn` by default, with `error` to "Fail the action"; `retention-days`,
+  "Minimum 1 day. Maximum 90 days unless changed from the repository settings page";
+  `compression-level` from 0 to 9, 6 by default, where 0 is "recommended for significantly faster
+  uploads" of files that don't compress; and `overwrite`: "If false, the action will fail if an
+  artifact for the given name already exists", and if true, the artifact of that name "will be
+  deleted before a new one is uploaded".
+- **Names:** "Artifact names must be unique", and "multiple jobs cannot modify the same
+  artifact", so a matrix names each job's artifact after its matrix values. "Artifacts created by
+  upload-artifact@v4 are immutable."
+- **Permissions of files:** a zipped artifact loses them, so the README suggests a `tar` file for
+  files that must stay executable. The release archives keep their binary's mode inside the
+  archive.
+- **Download:** without `name`, every artifact of the run; `pattern`, "A glob pattern matching
+  the artifacts that should be downloaded"; `path`, the destination, `$GITHUB_WORKSPACE` by
+  default; and `merge-multiple`, "If true, the downloaded artifacts will be in the same directory
+  specified by path". "When downloading a single artifact (by name or ID), it will always be
+  extracted directly to the specified path." `digest-mismatch` is `error` by default, which "will
+  fail the action" when the downloaded artifact's digest differs from the one the server holds.
+- **Token:** "By default, the permissions are scoped so they can only download Artifacts within
+  the current workflow run", and `github-token` is needed only for another run or repository.
+  Neither README says which `GITHUB_TOKEN` permissions, if any, an upload or a download in the
+  same run needs (UNVERIFIED). `release.yml` uploads from jobs with `contents: read` and with no
+  permissions, and downloads in a job with no permissions, so each pull request's dry run shows
+  whether that is enough.
 
 ### GH-CLI: the GitHub CLI, `git push --force-with-lease`, and the workflow's commit identity
 
@@ -1488,6 +1541,37 @@ Partial. `doctrina-sync.yml` (M3.4) and `release.yml` (M5.3) rely on it.
     printed nothing and exited with 0 for `jabbott-iii/Agenticforge`, which has no release, and
     printed the tag marked Latest for `cli/cli`; `gh release view <tag> --json assets --jq '.assets[].name'`
     printed one asset name to a line.
+- Read on 2026-12-13 for the publish job in `release.yml` (task M5.4) from the source in
+  `cli/cli` at the tag v2.107.0, the latest release (2026-12-10): the help text and flags of
+  `pkg/cmd/release/create/create.go`, `edit/edit.go`, and `download/download.go`, the release
+  lookup in `pkg/cmd/release/shared/fetch.go`, and the help text of
+  `pkg/cmd/attestation/verify/verify.go`. The same files at v2.106.0, the version on the
+  `ubuntu-24.04` image 20261129.29.1, declare the same flags and have the same draft lookup.
+  Status: Verified for the facts below, except the last one.
+  - `gh release create <tag> [<files>...]`: `--draft` "Save the release as a draft instead of
+    publishing it"; `--prerelease` "Mark the release as a prerelease"; `--title`; `--notes-file`;
+    and `--verify-tag` "Abort in case the git tag doesn't already exist in the remote
+    repository". Without it, a missing tag "will automatically get created from the latest state
+    of the default branch". "When you attach assets, `gh release create` creates a draft release,
+    uploads each asset, and then publishes the release", in separate requests, and "If you specify
+    `--draft`, the command leaves the release unpublished." With immutable releases, the
+    protections "take effect only when the release is published".
+  - Without `--repo`, `create` reads the local tag's annotation with Git and discards any error,
+    so it runs without a checkout; `GH_REPO` doesn't count as `--repo` there.
+  - `gh release download` and `gh release edit` find a release with `FetchRelease`, which "finds a
+    published repository release by its tagName, or a draft release by its pending tag name"; the
+    draft lookup "returns the first draft release that has tagName as its pending tag".
+    `gh release create` doesn't use it.
+  - `gh release download <tag>` without `--pattern` or `--archive` downloads every asset of the
+    release, into `--dir`, `.` by default; it fails with "no assets to download" when there are
+    none.
+  - `gh release edit` sends only the fields its flags give: `--draft=false` sends `draft`, and
+    `make_latest` goes only with `--latest`.
+  - `gh attestation verify <file>` needs `--owner` or `--repo`, and "By default, this command will
+    attempt to fetch relevant attestations via the GitHub API" for that owner or repository.
+  - `gh release list` has `--exclude-drafts`, so it lists drafts unless told not to. That the
+    run's `GITHUB_TOKEN` with `contents: write` sees drafts is UNVERIFIED; the first release
+    shows it, and the publish job's check for an earlier draft relies on it.
 
 ### CODEQL: CodeQL code scanning
 
@@ -1612,12 +1696,39 @@ again when it writes the supported versions.
   RubyGems, Rust, and Swift. None covers container images, Homebrew, Scoop, winget, Debian
   packages, or files attached to a GitHub Release.
 
-### ATTEST: artifact attestations
+### ATTEST: artifact attestations and immutable releases
 
-Carried over, checked 2026-11-17. `actions/attest` v4.2.2 (commit `1e69f48acb82d1966a394da916b4c1698aa569d6`)
-needs `id-token: write` and `attestations: write`, and `packages: write` to attest an image in a
-registry. It can't run on fork or Dependabot pull requests. Verify with
-`gh attestation verify <file> --repo OWNER/REPO`.
+Read on 2026-12-13 from `actions/attest`'s `action.yml` and README at v4.2.2, commit
+`1e69f48acb82d1966a394da916b4c1698aa569d6` (2026-08-04), its latest release, read from the
+action's own repository with `gh api`; and from the source in `github/docs` of "Using artifact
+attestations to establish provenance for builds", "Immutable releases", and "Preventing changes to
+your releases", which show no version. Status: Verified for the facts below.
+`release.yml` (M5.4) relies on it.
+
+- **The action:** with no `sbom-path` or predicate inputs it makes "SLSA build provenance".
+  `subject-path` "May contain a glob pattern or list of paths (total subject count cannot exceed
+  1024)", as "a comma or newline delimited list", and "If multiple subjects are being attested at
+  the same time, a single attestation will be created with references to each of the supplied
+  subjects."
+- **Signing:** "If the repository initiating the GitHub Actions workflow is public, the public-good
+  instance of Sigstore will be used to generate the attestation signature", and the attestation
+  is then "uploaded to the GH attestations API". Attestations "are available in public
+  repositories for all current GitHub plans".
+- **Permissions:** the README lists `id-token: write`, `attestations: write`, and
+  `artifact-metadata: write`, the last one "to create the artifact storage record". A storage
+  record needs `push-to-registry`, and "can only be created for artifacts built from
+  organization-owned repositories". GitHub's guide gives a binary `id-token: write`,
+  `contents: read`, and `attestations: write`, and an image also `packages: write`.
+- **Verifying:** `gh attestation verify PATH/TO/YOUR/BUILD/ARTIFACT-BINARY -R
+  ORGANIZATION_NAME/REPOSITORY_NAME`, and for an image `oci://` before its name.
+- **Immutable releases:** once one is published, its tag "cannot be changed, and cannot be
+  deleted while the release exists", the tag name can't be reused, and "Release assets cannot be
+  modified or deleted"; the title, the notes, and the pre-release and Latest marks still can.
+  Publishing one "automatically generates a release attestation". GitHub recommends creating the
+  release as a draft, attaching every asset, then publishing it. A repository turns them on under
+  **Settings**, "Releases", **Enable release immutability**, which applies "only to future
+  releases". Whether this repository has it on is UNVERIFIED: the API that reports it refused the
+  maintainer's token on 2026-12-13.
 
 ### BREW, SCOOP, and WINGET
 

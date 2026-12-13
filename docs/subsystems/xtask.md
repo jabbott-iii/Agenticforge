@@ -29,7 +29,8 @@ listed in ADR-0012.
 | `release plan --event <event> --ref <ref>` | Decides whether a run of the release workflow is a dry run or a release, or refuses it ([`release.md`](release.md), "Plan") | M5.1 |
 | `release build --target <target> --out <dir>` | Builds the binary for one release target with the `dist` profile, smoke-tests it, and writes its archive in `<dir>` ([`release.md`](release.md), "Build") | M5.2 |
 | `release prepare [--dry-run]` | Chooses the next version from the Conventional Commits since the last release, and writes it to `Cargo.toml` and `Cargo.lock` with its section of `CHANGELOG.md`, or with `--dry-run` only prints the section ([`release.md`](release.md), "Prepare") | M5.6 |
-| The channel commands, such as `release verify` | The rest of the release pipeline ([`release.md`](release.md)) | M5.4, M6.1 to M6.5 |
+| `release notes` | Prints the release's notes: the section of `CHANGELOG.md` for the version in `Cargo.toml` ([`release.md`](release.md), "Publish") | M5.4 |
+| The channel commands, such as `release verify` | The rest of the release pipeline ([`release.md`](release.md)) | M6.1 to M6.5 |
 
 ## `deps`
 
@@ -349,6 +350,20 @@ as written. It reads the changelog's headings with `check_section` from `release
 two commands always agree on whether a version has a section. Cargo is the one in `CARGO`, as for
 `bench`. It exits with code 0 when it chose a version, 1 when it is refused or fails, and 2 for a
 command line it can't use.
+
+## `release notes`
+
+Built in M5.4, in `xtask/src/release_notes.rs`, for step 1 of "Publish" in
+[`release.md`](release.md#publish). It reads the version from the root `Cargo.toml` with
+`read_version`, and `CHANGELOG.md` with `read_text`, both from `release_plan.rs`, so it refuses
+what `release plan` refuses, a symbolic link included. It finds the section with `section`, also
+from `release_plan.rs`, the reading that `check_section` gives `release plan` and
+`release prepare`. So the notes are the section that the plan accepted. It writes no file: the
+notes go to standard output, without the section's heading and without the blank lines that open
+and close it, with each line ended by a newline, whatever line endings the changelog uses. It
+exits with code 0 when it printed the notes; 1 when `Cargo.toml` or `CHANGELOG.md` can't be read,
+`CHANGELOG.md` doesn't exist, or the version's section is missing, empty, or repeated; and 2 for
+any argument.
 
 ## Invariants
 

@@ -20,10 +20,11 @@
 //! `catalog`, the number register and the generated files in [`catalog`], `coverage`, the coverage
 //! measurement in [`coverage`], `deps`, the dependency check in [`deps`], `links`, the link check
 //! in [`links`], `new`, the module scaffold in [`new`](mod@new), `release build`, the build,
-//! smoke test, and archive of the binary for one target in [`release_build`], `release plan`, the
-//! plan of a release workflow run in [`release_plan`], `release prepare`, the next release's
-//! version and its section of `CHANGELOG.md` in [`release_prepare`], and `sync-doctrina`, the
-//! Doctrina copy in [`sync_doctrina`].
+//! smoke test, and archive of the binary for one target in [`release_build`],
+//! `release notes`, the notes of a release from its section of `CHANGELOG.md` in
+//! [`release_notes`], `release plan`, the plan of a release workflow run in [`release_plan`],
+//! `release prepare`, the next release's version and its section of `CHANGELOG.md` in
+//! [`release_prepare`], and `sync-doctrina`, the Doctrina copy in [`sync_doctrina`].
 //! `docs/subsystems/xtask.md` lists the planned commands, each with the task that adds it. Any
 //! other command line is a usage error, so that a planned command, such as one of the release
 //! channels' commands, can't appear to pass before it exists.
@@ -36,6 +37,7 @@ mod front_matter;
 mod links;
 mod new;
 mod release_build;
+mod release_notes;
 mod release_plan;
 mod release_prepare;
 mod repo;
@@ -75,6 +77,9 @@ fn run(
             (Some("release"), Some(sub)) if sub == "build" => {
                 return release_build::run(args, stdout, stderr);
             }
+            (Some("release"), Some(sub)) if sub == "notes" => {
+                return release_notes::run(args, stdout, stderr);
+            }
             (Some("release"), Some(sub)) if sub == "plan" => {
                 return release_plan::run(args, stdout, stderr);
             }
@@ -112,6 +117,7 @@ fn run(
          \x20 links            check the links and anchors in the Markdown files\n\
          \x20 new              write an agent or MCP server module from its template, and number it\n\
          \x20 release build    build, smoke-test, and archive the binary for one release target\n\
+         \x20 release notes    print the release's notes, its version's section of CHANGELOG.md\n\
          \x20 release plan     decide whether a release workflow run is a dry run or a release\n\
          \x20 release prepare  choose the next version, and write it and its CHANGELOG.md section\n\
          \x20 sync-doctrina    copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
@@ -145,6 +151,7 @@ mod tests {
              \x20 links            check the links and anchors in the Markdown files\n\
              \x20 new              write an agent or MCP server module from its template, and number it\n\
              \x20 release build    build, smoke-test, and archive the binary for one release target\n\
+             \x20 release notes    print the release's notes, its version's section of CHANGELOG.md\n\
              \x20 release plan     decide whether a release workflow run is a dry run or a release\n\
              \x20 release prepare  choose the next version, and write it and its CHANGELOG.md section\n\
              \x20 sync-doctrina    copy a Doctrina checkout into catalog/doctrina/, or --check the copy\n\
@@ -194,6 +201,19 @@ mod tests {
                 2,
                 "cargo xtask release build: `--target` needs a value\n\
                  usage: cargo xtask release build --target <target> --out <dir>\n"
+                    .to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn passes_the_arguments_after_release_notes_to_it() {
+        assert_eq!(
+            run_on(vec!["release".into(), "notes".into(), "--check".into()]),
+            (
+                2,
+                "cargo xtask release notes: unexpected argument `--check`\n\
+                 usage: cargo xtask release notes\n"
                     .to_owned()
             )
         );

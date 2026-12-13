@@ -6,8 +6,9 @@ winget, and apt ([ADR-0011](../adr/0011-targets-and-channels.md), targets and ch
 made of `cargo xtask release` commands and `.github/workflows/release.yml`, with no third-party
 tools ([ADR-0012](../adr/0012-first-party-release-and-check-tooling.md)). `docs/05-release.md`
 holds the policy: versions, the public API, and the checklist. The preparation (M5.6), the plan
-(M5.1), the build (M5.2), and the workflow's dry run (M5.3) are built; the
-rest is planned, in milestones M5 and M6.
+(M5.1), the build (M5.2), and the workflow's dry run (M5.3) are built, and so is the job that
+publishes the GitHub Release (M5.4), which hasn't run on GitHub yet; the rest is planned, in
+milestones M5 and M6.
 
 ## Why one build, many channels
 
@@ -189,10 +190,10 @@ own, as chosen on 2026-12-06 (M2.1).
 ## Dry run
 
 Built in M5.3 as described here, in `.github/workflows/release.yml`, and first run on GitHub on
-2026-12-11, for a push to `main`.
+2026-12-11, for a push to `main`; task M5.4 added the run's artifacts and the `checksums` job.
 The workflow runs on every pull request to `main` and every push to `main`, and publishes
-nothing. Task M5.4 adds pushed tags to its events, and the jobs that publish a release. It has
-three kinds of job:
+nothing. A pushed tag `v<version>` runs the same jobs, and in release mode the `publish` job
+under "Publish". The dry run has four kinds of job:
 
 1. **`plan`**, on `ubuntu-24.04`, runs `cargo xtask release plan` with the run's event and ref
    and appends its output to `$GITHUB_OUTPUT`, so later jobs get the `mode` and the `version`. A
@@ -201,14 +202,23 @@ three kinds of job:
    [`docs/03-platforms.md`](../03-platforms.md) names for it. Each runner has the target's OS and
    CPU, so the smoke test runs the binary natively. Each job installs the pinned toolchain and
    its target with rustup, runs `cargo xtask release build --target <target> --out dist`, and
-   appends the three lines it prints to `$GITHUB_OUTPUT`. A failed target doesn't stop the
-   others. Every step runs in Bash, which on Windows is the Bash of Git for Windows (GHA-USES in
-   `docs/specs.md`), so one script serves all six targets.
+   appends the three lines it prints to `$GITHUB_OUTPUT`. It keeps the archive as the run's
+   artifact `archive-<target>`, with `actions/upload-artifact`, for seven days (GHA-ARTIFACTS in
+   `docs/specs.md`). A failed target doesn't stop the others. Every step runs in Bash, which on
+   Windows is the Bash of Git for Windows (GHA-USES in `docs/specs.md`), so one script serves all
+   six targets.
 3. **`size report`**, on `ubuntu-24.04`, writes one table to the run's summary: each target's
    binary and archive sizes in bytes, and the change in the binary's size from the latest
    release. Each build job sets an output named after its target, holding its row of the table,
    because a matrix's jobs overwrite an output that they share. The job fails when a row is
-   missing, so the report never leaves a target out without saying so.
+   missing, so the report never leaves a target out without saying so. It keeps the report as
+   the artifact `size-report`, which a release's notes end with.
+4. **`checksums`**, on `ubuntu-24.04`, with no token permissions, collects the six archives from
+   the run's artifacts with `actions/download-artifact`, checks that they are six and that
+   nothing else came with them, and writes `SHA256SUMS` with `sha256sum`, one line for each
+   archive, in the byte order of the file names. It keeps the file as the artifact `SHA256SUMS`.
+   The dry run writes it too, so the collection that a release relies on runs on every pull
+   request first (the maintainer's choice on 2026-12-13).
 
 ### The change from the latest release
 
@@ -237,15 +247,46 @@ change it couldn't measure; a rerun of the job repeats the request.
 
 ## Publish
 
-Planned in M5.4 and M5.5, only in release mode:
+Built in M5.4 as described here, in `release.yml`, except step 7, which M5.5 adds; not yet run on
+GitHub. Only a release runs these steps: a push of a tag `v<version>` that `release plan`
+accepts.
 
-1. One Linux job collects every archive and writes `SHA256SUMS` with `sha256sum`.
-2. `actions/attest` attests every archive and `SHA256SUMS`.
-3. The GitHub CLI creates the GitHub Release as a draft, uploads the files, and publishes it, with
-   notes from the version's section of `CHANGELOG.md`.
-4. `cargo publish --locked` publishes the crate, with a token from
+1. The `plan` job runs `cargo xtask release notes` (`docs/subsystems/xtask.md`), which prints the
+   version's section of `CHANGELOG.md` without its heading, and keeps the text as the artifact
+   `release-notes`. It reads the section by the rule that the plan has just checked.
+2. The `publish` job runs on `ubuntu-24.04` once `checksums` and `size report` passed, with the
+   token permissions `contents: write`, which creates the release, `id-token: write`, which
+   Sigstore's signature needs, and `attestations: write`, which stores the attestation and reads
+   it back (ATTEST in `docs/specs.md`). It has no checkout, so it runs no code from the
+   repository. It collects the six archives, `SHA256SUMS`, the notes, and the size report, checks
+   that the archives and `SHA256SUMS` are seven files, and runs `sha256sum -c SHA256SUMS`.
+3. `actions/attest` makes one SLSA build provenance attestation (a signed statement of which
+   workflow run built which files) that names all seven files. The repository is public, so
+   Sigstore's public instance signs it.
+4. The notes are the changelog's section, then the size report
+   ([ADR-0014](../adr/0014-binary-size-tracked.md)).
+5. The GitHub CLI creates the release as a draft, with
+   `gh release create v<version> --verify-tag --draft`, the title `Agenticforge v<version>`, the
+   notes, and the seven files (GH-CLI in `docs/specs.md`). A version with a pre-release part,
+   such as `0.2.0-rc.1`, gets `--prerelease`, so GitHub never marks it **Latest**, and the next
+   dry run's size report doesn't compare with it.
+6. It downloads the draft's files into a new folder, and checks them: the same seven names,
+   a `SHA256SUMS` identical byte for byte to the one the `checksums` job wrote,
+   `sha256sum -c SHA256SUMS`, and `gh attestation verify <file> --repo jabbott-iii/Agenticforge`
+   for each file. These are the checks a user runs. Only then does
+   `gh release edit v<version> --draft=false` publish the release.
+7. `cargo publish --locked` publishes the crate, with a token from
    `rust-lang/crates-io-auth-action` (trusted publishing). The `include` list in `Cargo.toml`
-   keeps the crate under crates.io's size limit, which M5.5 checks.
+   keeps the crate under crates.io's size limit, which M5.5 checks. Planned in M5.5.
+
+The release starts as a draft because GitHub's immutable releases lock a release's files and tag
+once it is published, and GitHub recommends a draft that gets every file before it is published
+(ATTEST). A draft's files can still change, so step 6 checks them as GitHub serves them, and a
+draft that fails stays a draft. `gh release download` and `gh release edit` find a draft by its
+tag and take the first one they find, so step 5 refuses to make a draft while a release or a
+draft for the tag exists. After a failed run, the maintainer deletes the draft it left, then
+reruns the `publish` job. The run's artifacts last seven days, so a rerun within that time needs
+no new build.
 
 ## Channels
 
@@ -279,8 +320,8 @@ access to the other repository, with the maintainer, as `docs/05-release.md` lis
 
 | Invariant | Test |
 | --- | --- |
-| 1 | unit tests of `release plan` for every event and ref, in `xtask/src/release_plan.rs`, and the dry run on every pull request (M5.1, M5.3) |
-| 2 | a `release verify` step that compares the binary in every package with the archive's, byte for byte (M5.4, M6.1 to M6.5) |
+| 1 | unit tests of `release plan` for every event and ref, in `xtask/src/release_plan.rs`, the dry run on every pull request, and the `publish` job's condition, the plan's `mode` of `release` (M5.1, M5.3, M5.4) |
+| 2 | step 6 of "Publish", which checks every file of the draft against `SHA256SUMS` and its attestation before the release is published (M5.4), and a `release verify` step that compares the binary in every package with the archive's, byte for byte (M6.1 to M6.5) |
 | 3 | unit tests of each manifest writer (M6.2 to M6.5), and of the plan's version check: a tag that isn't `v<version>`, a changelog with no usable section, and a version that SemVer doesn't allow (M5.1) |
 | 4 | unit tests of `release build` in `xtask/src/release_build/tests.rs` that list every file and its contents in the staged folder and in a `.zip`, and run the system's `tar` on a staged folder and list the archive (M5.2); and unit tests of the package writer (M6.5) |
 | 5 | an image check that lists every file in the image's layers (M6.1) |

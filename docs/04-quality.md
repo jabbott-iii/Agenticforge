@@ -103,7 +103,10 @@ jobs, one for each release target on a runner of that target's OS and CPU, run
 `cargo xtask release build`, which builds, smoke-tests, and archives the binary. The
 `size report` job writes each binary's size, and its change from the latest release, to the
 run's summary ([ADR-0014](adr/0014-binary-size-tracked.md): the size is tracked, and no check
-fails because of it). `docs/subsystems/release.md`, "Dry run", says how.
+fails because of it). The `checksums` job (task M5.4) collects the six archives and writes their
+`SHA256SUMS`. `docs/subsystems/release.md`, "Dry run", says how. For a pushed tag, the same run
+also publishes the GitHub Release, once the files of its draft pass `sha256sum -c` and
+`gh attestation verify` ("Publish" there).
 
 The branch ruleset requires every job of `ci.yml` and `codeql.yml` to pass, as reported by GitHub
 Actions, before a pull request merges. It names each job, so a new job is required only once the
@@ -111,12 +114,15 @@ maintainer adds it (`docs/05-release.md`, "Maintainer steps"). The repository ad
 GitHub Apps, Dependabot among them, can bypass the ruleset.
 
 Every action is pinned to a full commit hash and comes from the organizations that
-`dependencies.md`'s **Platform** names; `ci.yml` and `release.yml` use only `actions/checkout`.
+`dependencies.md`'s **Platform** names; `ci.yml` uses only `actions/checkout`, and `release.yml`
+also `actions/upload-artifact`, `actions/download-artifact`, and `actions/attest`.
 Each workflow gives `GITHUB_TOKEN` no permissions at the top level and read access to the
 repository contents in each job, which the analysis in `codeql.yml` extends with permission to
 upload its results, and the Doctrina sync with permission to push its branch and open its pull
-request. The release dry run's `size report` job, which only reads the other jobs' outputs, gets
-none.
+request. The release dry run's `size report` and `checksums` jobs, which only read the other jobs'
+outputs and artifacts, get none. The release's `publish` job gets permission to create the
+release, to request the token that Sigstore signs with, and to write attestations, and runs no
+code from the repository.
 `codeql.yml` scans the workflows and the Rust code on the same events and weekly. Dependabot
 proposes updates to the actions, the crates, and the pinned toolchain each week
 (`.github/dependabot.yml`), and each of its pull requests runs CI like any other.

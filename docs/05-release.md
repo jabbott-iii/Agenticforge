@@ -119,18 +119,20 @@ Every channel ships the six binaries that one release workflow run builds
 
 Planned, except the plan of each run, which task M5.1 built, the build, smoke test, and archive
 of each target, which task M5.2 built as `cargo xtask release build`, the dry run, which task
-M5.3 built in `release.yml`, and the preparation of a release,
-which task M5.6 built as `cargo xtask release prepare`; tasks M5.4 to M6.5 build the rest, and
+M5.3 built in `release.yml`, the preparation of a release,
+which task M5.6 built as `cargo xtask release prepare`, and the GitHub Release, which task M5.4
+built in `release.yml` and which hasn't run on GitHub yet; tasks M5.5 to M6.5 build the rest, and
 `docs/subsystems/release.md` describes it.
 
 1. On every pull request and every push to `main`, `release.yml` runs a dry run: it plans the
-   release, builds all six targets, runs each binary's smoke test, writes the archives, and
-   reports each binary's size and its change from the latest release
+   release, builds all six targets, runs each binary's smoke test, writes the archives and their
+   `SHA256SUMS`, and reports each binary's size and its change from the latest release
    ([ADR-0014](adr/0014-binary-size-tracked.md)). It publishes nothing.
 2. The maintainer runs `cargo xtask release prepare`, reviews the version and the changelog, and
    merges them.
 3. The maintainer pushes the tag `v<version>`. The release workflow builds the six targets again,
-   attests every file, and creates the GitHub Release.
+   writes `SHA256SUMS`, attests every file, creates the GitHub Release as a draft, checks the
+   draft's files against `SHA256SUMS` and their attestation, and publishes it.
 4. The same run publishes the crate to crates.io through trusted publishing, pushes and attests
    the image, and updates the tap, the bucket, the apt repository, and the winget manifests.
 
@@ -170,7 +172,12 @@ These need the maintainer's accounts, and no workflow can do them:
   GitHub requires only the checks the ruleset names. Task M1.10 added `coverage`, task M2.1
   `Doctrina copy`, and task M2.2 `catalog` to `ci.yml`. Task M5.3 added `plan`, the six
   `build (<target>)` jobs, such as `build (x86_64-unknown-linux-musl)`, and `size report` to
-  `release.yml`.
+  `release.yml`, and task M5.4 added `checksums`. Its `publish` job runs only for a tag, never
+  for a pull request.
+- Turn on **Enable release immutability** under **Settings**, "Releases", before the first
+  release (task M5.4). It applies only to releases published after it is on. Then a published
+  release's files and tag can't change, and its tag name can't be used again, even after the
+  release is deleted, so a pre-release that tests the pipeline uses up its tag.
 - Turn on "Allow GitHub Actions to create and approve pull requests" under **Settings**,
   **Actions**, **General**, **Workflow permissions**, which the weekly Doctrina sync needs to open
   its pull request (task M3.4). On each sync pull request, approve the held `ci.yml` and

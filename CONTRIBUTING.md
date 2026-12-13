@@ -303,12 +303,14 @@ These workflows run on every pull request to `main` and every push to `main`:
   the Rust code, as `Analyze (rust)`. It also runs every week.
 - **Release** ([`release.yml`](.github/workflows/release.yml)), the release dry run: `plan`,
   then a `build (<target>)` job for each of the six release targets, such as
-  `build (x86_64-unknown-linux-musl)`, which builds, smoke-tests, and archives the binary, and
-  `size report`, which lists each binary's size in the run's summary. It publishes nothing.
+  `build (x86_64-unknown-linux-musl)`, which builds, smoke-tests, and archives the binary,
+  `size report`, which lists each binary's size in the run's summary, and `checksums`, which
+  writes the archives' `SHA256SUMS`. It publishes nothing. A pushed tag `v<version>` runs the same
+  jobs and `publish`, which publishes the GitHub Release.
 
 The ruleset requires 11 of these jobs to pass before a pull request merges: every one but
 `coverage` and `Doctrina copy`, which tasks M1.10 and M2.1 added, and the release dry run's jobs,
-which task M5.3 added. Each is required once the maintainer adds it to the ruleset. A branch
+which tasks M5.3 and M5.4 added. Each is required once the maintainer adds it to the ruleset. A branch
 doesn't need to be up to date with `main` first. Dependabot proposes updates to the actions, the crates, and the
 pinned toolchain each week, and its pull requests run the same checks. Each Monday, the Doctrina
 sync ([`doctrina-sync.yml`](.github/workflows/doctrina-sync.yml)) copies Doctrina's `main` with

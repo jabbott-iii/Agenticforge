@@ -1515,6 +1515,44 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
     passes in all six build jobs
 
 - [ ] **M5.4 — release: the GitHub Release with checksums and attestations**
+  - Note: the maintainer's choice on 2026-12-13, which answers the first note from M5.3: every
+    run, the dry run too, collects the six archives and writes `SHA256SUMS`, in a `checksums` job
+    with no token permissions, so the collection a release relies on runs on every pull request
+    first.
+  - Note: built on 2026-12-13, except the run on GitHub. `release.yml` now runs on `v*` tags. Each
+    build job keeps its archive as the run's artifact `archive-<target>` for seven days, and
+    `size report` keeps its table. In release mode, the `plan` job runs the new
+    `cargo xtask release notes`, which prints the version's section of `CHANGELOG.md` by the rule
+    `release plan` checks. The `publish` job has no checkout. It attests the archives and
+    `SHA256SUMS` in one attestation, creates the release as a draft with the notes and the size
+    report, checks the draft's files with `cmp`, `sha256sum -c`, and `gh attestation verify`, and
+    only then publishes it. A version with a pre-release part gets `--prerelease`.
+    `docs/subsystems/release.md`, "Dry run" and "Publish", says the rest.
+  - Note: the new pins, each tag read from the action's own repository on 2026-12-13:
+    `actions/upload-artifact` v7.0.2 (`cf430e0`), `actions/download-artifact` v8.0.2
+    (`9000827`), and `actions/attest` v4.2.2 (`1e69f48`), each its latest release.
+    `cargo xtask deps` passed with 28 actions.
+  - Note: a local dry run on 2026-12-13 ran the workflow's shell steps, taken from `release.yml`
+    and run under `bash --noprofile --norc -eo pipefail`, with a stub `gh`. All 26 checks passed:
+    releases of `0.1.0` and `0.2.0+build.5` without `--prerelease`, and of `0.2.0-rc.1`,
+    `0.2.0-rc.1+build.5`, and `1.0.0-alpha` with it; an earlier draft for the tag, four archives,
+    a stray file, an archive changed between jobs, and a draft with a changed or an extra file
+    each stopped the run before publishing. It found one gap, fixed before this note:
+    `sha256sum -c` only warns about a line it can't read, so a draft's `SHA256SUMS` with bytes
+    added passed. The job now compares it with the run's own, with `cmp`, first.
+  - Note: UNVERIFIED until GitHub runs it (GHA-ARTIFACTS, GH-CLI, and ATTEST in `docs/specs.md`):
+    which token permissions the artifact actions need, which each pull request's dry run shows
+    for the jobs that upload and download; whether the run's token lists drafts, which the check
+    for an earlier draft relies on; whether a draft published with `gh release edit --draft=false`
+    becomes **Latest**; and whether the repository has release immutability on.
+  - Note: `release plan` accepts only the tag `v<version>` for the version in `Cargo.toml`, and
+    `release prepare` reads only `<major>.<minor>.<patch>`. So the pre-release that checks this
+    task needs its version, such as `0.1.0-rc.1`, set in `Cargo.toml` and `Cargo.lock`, and its
+    section `## 0.1.0-rc.1` written in `CHANGELOG.md`, by hand.
+  - ⏳ needs GitHub: the maintainer adds `checksums` to `BestBranch`, turns on release
+    immutability, merges this change, and pushes a pre-release tag that they choose. The run's
+    `publish` job passes, and the release holds the six archives and `SHA256SUMS`, marked
+    pre-release; then the `Verify` commands, run by hand on the downloaded files, pass.
   - Note (from M5.3): add `tags: ["v*"]` to `on.push` in `.github/workflows/release.yml` in the
     same change as the publish jobs, and run those jobs only when the plan's `mode` output is
     `release`. The build jobs keep their archives in `dist/` only, so the publish job needs a way
@@ -1530,12 +1568,15 @@ binaries on GitHub Releases, with checksums and attestations, and the crate on c
   - Depends: M5.3
   - Do: check ATTEST in `docs/specs.md`, then add the release mode's publish jobs, as
     `docs/subsystems/release.md`, "Publish", describes.
-  - ⏳ needs GitHub: a release of a pre-release tag that the maintainer chooses.
   - Accept: the release holds every archive and `SHA256SUMS`, and each verifies.
   - Verify: `sha256sum -c SHA256SUMS` in a folder of the downloaded files (expect every line
     `OK`); `gh attestation verify <archive> --repo jabbott-iii/Agenticforge` (expect success)
 
 - [ ] **M5.5 — release: crates.io through trusted publishing**
+  - Note (from M5.4): only a release runs the `publish` job in `.github/workflows/release.yml`,
+    and it has no checkout, so the job that holds the release's write permissions runs no code
+    from the repository. `cargo publish` needs a checkout, so a job of its own, with the same
+    `if: needs.plan.outputs.mode == 'release'`, keeps that.
   - Note (from M2.1): on 2026-12-06 `cargo package --list` listed the 41 files of
     `catalog/doctrina/`, Doctrina's MIT `LICENSE` among them, beside the root `LICENSE`. The
     manifest's `license` stays `Apache-2.0`, as ADR-0003 (Apache-2.0 only, with the copy of
