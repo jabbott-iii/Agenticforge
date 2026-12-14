@@ -76,7 +76,7 @@ include = ["/src/**", "/catalog/**", "/README.md", "/LICENSE"]
 # `cargobay-codec` reads and writes JSON and TOML (ADR-0016). Only `src/formats/` names it. Its one
 # owner on crates.io is the maintainer, so `cargo xtask deps` accepts it (FIRST_PARTY_CRATES).
 [dependencies]
-cargobay-codec = "0.1.0"
+cargobay-codec = "0.2.0"
 
 [lints]
 workspace = true
