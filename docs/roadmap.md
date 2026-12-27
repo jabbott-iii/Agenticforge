@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
 their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.6, M5.1 to M5.3, and M5.6 are ticked:
+to M4.6, M4.9, M5.1 to M5.3, and M5.6 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -41,8 +41,8 @@ searches Doctrina's rules and skills for an agent through `agenticforge mcp doct
 second, the MCP server `roadmap`, number 40, reads a project's roadmap tasks and decision records
 for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project, and
 `agenticforge add` registers both servers in the configuration file of each client a project
-uses, keeping the servers and settings already there, and Claude Code and Codex start them from
-those entries, and
+uses, keeping the servers and settings already there, and Claude Code, Codex, and Antigravity CLI
+start them from those entries, and
 `cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
 release, and refuses a tag that doesn't match the version in `Cargo.toml`, a version with no
 section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
@@ -1313,6 +1313,10 @@ with each client a project uses, and runs the servers from its own binary.
     `next_task` fails with `found no docs/roadmap.md under the project root "."`, and Claude
     Code's `CLAUDE_PROJECT_DIR` named `src/deep` too. Gemini CLI listed none of the project's
     servers there. `docs/cli.md` tells users to start these clients in the project's root.
+  - Note: Gemini CLI's entry and its bridge to `AGENTS.md` were removed on 2026-12-27, in M4.9,
+    which supports Antigravity instead
+    ([ADR-0020](adr/0020-antigravity-replaces-gemini-cli.md), Antigravity replaces Gemini CLI as a
+    supported client).
   - Note (from M4.5): `roadmap` reads the project in the folder that `--root <dir>` names, or the
     folder the client starts it in. Give its entry `--root` with the client's own way to name
     the project root, as `docs/subsystems/clients.md` says, and check that `next_task` answers
@@ -1341,12 +1345,56 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked --test cli mcp_entries` (expect pass); by hand, after
     `agenticforge add` of the `doctrina` server, Claude Code and Codex list its tools
 
+- [x] **M4.9 — clients: Antigravity instead of Gemini CLI**
+  - Note: the maintainer's choice on 2026-12-27
+    ([ADR-0020](adr/0020-antigravity-replaces-gemini-cli.md)). Google stopped serving Gemini CLI to
+    personal plans on June 18, 2026, and moved them to Antigravity CLI.
+  - Note: checked on 2026-12-27 with Antigravity CLI 1.6.4 in its non-interactive mode, `agy -p`, in
+    a scratch project whose only marker was a `GEMINI.md`, after `add 19 33 39 40 --yes`. It listed
+    the three tools of `doctrina` and the four of `roadmap`, `next_task` answered from the project's
+    `docs/roadmap.md`, and it named the rule and the skill that the block in `AGENTS.md` lists. Its
+    interactive mode and Antigravity's desktop app weren't run.
+  - Note: started in a subfolder, Antigravity CLI reads the project's entries but starts the servers
+    in the subfolder, as Claude Code and Codex do (see the notes on M4.6), so `roadmap` finds no
+    project there.
+  - Note: `agents_md_bridge`, `ConfigEdit::AddItem`, `Config::changes`, and
+    `EntryProblem::Unsupported` went with the bridge, and so did their six tests.
+    `EntryProblem::WrongType` now says only that the entry "is under a key that doesn't hold an
+    object", the one case left.
+  - Note: a record that a build from before this task wrote with `gemini-cli` is refused with exit
+    code 3, because this build doesn't know that client. No release wrote one. Once the name is out
+    of the `clients` line in `.agenticforge/installed`, the commands work again, and `remove` takes
+    the old entry out of `.gemini/settings.json`.
+  - Depends: M4.6
+  - Do:
+    - Check Antigravity's documentation, and Antigravity CLI itself, for where it reads
+      instructions, skills, agents, and MCP servers, and put the ANTIGRAVITY entries in
+      `docs/specs.md` in place of the GEMINI ones.
+    - Replace Gemini CLI with Antigravity in `src/clients/`: its name for `--client`, its markers,
+      and its MCP servers' entries, as `docs/subsystems/clients.md` describes. Remove the bridge to
+      `AGENTS.md`, and the edit in `src/install/config.rs` that only the bridge used.
+  - Accept:
+    - In a project with one of Antigravity's markers, `add` puts an MCP server in
+      `.agents/mcp_config.json`, beside what the file already holds, and writes nothing in
+      `.gemini/`.
+    - `--client antigravity` works, and `--client gemini-cli` exits with 2.
+    - Antigravity CLI, started in a project that `add` wrote, lists both servers' tools, and
+      `next_task` answers from the project.
+  - Verify: `cargo test --workspace --locked clients` (expect pass);
+    `cargo test --workspace --locked --test cli mcp_entries` (expect pass); `agy -p`, in a scratch
+    project that `add` wrote, lists the tools of `doctrina` and `roadmap` and calls `next_task`
+
 - [ ] **M4.7 — agents: install agents for each client**
+  - Note (from M4.9): Antigravity takes Gemini CLI's place here too, the maintainer's choice on
+    2026-12-27. Antigravity CLI 1.6.4 finds an agent in `.agents/agents/<name>.md`, and not in
+    `.claude/agents/`. Its documentation doesn't list the names that `tools` takes, and says that a
+    misspelled one can stop an agent from answering, so check each name in `agy`
+    (ANTIGRAVITY-AGENTS in `docs/specs.md`).
   - Note (from M4.3): `catalog::Module` has no field yet for the clients an agent supports or the
     tools it may use, which ADR-0007's second decision lists; add them here, with the templates
     in `xtask/templates/agent/`, and stop `add` refusing agents.
-  - Depends: M4.3, M4.6
-  - Do: check CC-AGENT, CURSOR-AGENTS, COPILOT-AGENTS, GEMINI-AGENTS, and CODEX-SUBAGENTS in
+  - Depends: M4.3, M4.6, M4.9
+  - Do: check CC-AGENT, CURSOR-AGENTS, COPILOT-AGENTS, ANTIGRAVITY-AGENTS, and CODEX-SUBAGENTS in
     `docs/specs.md`; build agent rendering and the tool-name mapping, as
     `docs/subsystems/clients.md`, "Rendering an agent", describes.
   - Accept: an agent is written only for the clients its module lists, with each client's tool

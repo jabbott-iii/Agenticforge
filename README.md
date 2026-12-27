@@ -52,7 +52,8 @@ the binary, even ones the project hasn't installed. Task M4.5 added the second, 
 `roadmap`: `agenticforge mcp roadmap` lets a coding agent read the project's roadmap tasks and
 decision records, such as the next task it can start, without reading the whole roadmap.
 Task M4.6 lets `agenticforge add` put both servers in the configuration file of each client the
-project uses, from which Claude Code and Codex start them; `agenticforge add` can't
+project uses, and task M4.9 made Google's Antigravity one of those clients, instead of Gemini CLI.
+Claude Code, Codex, and Antigravity CLI start the servers from those files; `agenticforge add` can't
 install an agent until task M4.7. Task M5.1 added the first step of the release pipeline, which
 decides whether a run of the release workflow only checks the build or publishes a release, and
 refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the second, which
@@ -75,9 +76,9 @@ lists every task and what is done.
 
 ## What Agenticforge does
 
-Each item names the roadmap task that builds it. For rules and skills, the first three items and
-the last two are built, and so are `agenticforge update` in the fourth and the `doctrina` and
-`roadmap` servers in the fifth. The rest is planned: installing agents and MCP servers, the weekly
+Each item names the roadmap task that builds it. For rules, skills, and MCP servers, the first
+three items and the last two are built, and so are `agenticforge update` in the fourth and the
+`doctrina` and `roadmap` servers in the fifth. The rest is planned: installing agents, the weekly
 pull request from Doctrina, and the `security-reviewer` agent's tool.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
@@ -91,12 +92,13 @@ pull request from Doctrina, and the `security-reviewer` agent's tool.
   when you changed one (M3.3).
 - **It works with any coding agent.** Rules go to `.claude/rules/`, skills to `.agents/skills/`,
   agents to `.claude/agents/`, and MCP servers to `.mcp.json`, with a section in `AGENTS.md` that
-  lists them for any agent that reads it. For each of Claude Code, OpenAI Codex, Cursor, Gemini
-  CLI, and GitHub Copilot that your project uses, found by files such as `CLAUDE.md` or
+  lists them for any agent that reads it. For each of Claude Code, OpenAI Codex, Cursor, Google's
+  Antigravity, and GitHub Copilot that your project uses, found by files such as `CLAUDE.md` or
   `.codex/`, it also writes the files that agent reads
   ([ADR-0004](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0004-standard-conventions-for-any-llm.md),
-  [ADR-0018](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md);
-  M2.6, M4.6, and M4.7).
+  [ADR-0018](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md),
+  [ADR-0020](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0020-antigravity-replaces-gemini-cli.md);
+  M2.6, M4.6, M4.9, and M4.7).
 - **It stays in line with Doctrina.** A weekly pull request brings Doctrina's changes into the
   catalog (M3.4), each release carries them, and `agenticforge update` brings a rule's new text
   into your project while keeping the values you filled into its **Project details** section

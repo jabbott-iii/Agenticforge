@@ -3,7 +3,8 @@
 - **Status:** Accepted (the user asked on 2026-12-03 that Agenticforge work with any LLM through
   standard conventions, and approved this layout in the blueprint the same day). Which clients a
   project uses is decided by markers instead of folders, from
-  [ADR-0018](0018-clients-detected-by-markers.md).
+  [ADR-0018](0018-clients-detected-by-markers.md), and Antigravity replaces Gemini CLI among the
+  clients, from [ADR-0020](0020-antigravity-replaces-gemini-cli.md).
 - **Date:** 2026-12-03
 
 ## Context

@@ -273,32 +273,15 @@ impl Edits {
         Ok(self.file(project, path)?.config.hash_at(key))
     }
 
-    /// Adds `edit` to the edits of the file at `path`, if it changes the file as the plan found
-    /// it.
+    /// Adds `edit` to the edits of the file at `path`.
     pub(super) fn push(
         &mut self,
         project: &Project,
         path: &RelPath,
         edit: ConfigEdit,
     ) -> Result<(), Error> {
-        let file = self.file(project, path)?;
-        if file.config.changes(&edit) {
-            file.edits.push(edit);
-        }
+        self.file(project, path)?.edits.push(edit);
         Ok(())
-    }
-
-    /// Adds the bridge that has Gemini CLI read `AGENTS.md`, for a project that uses `clients`,
-    /// unless the project's settings have it already.
-    pub(super) fn bridge(
-        &mut self,
-        project: &Project,
-        clients: &BTreeSet<Client>,
-    ) -> Result<(), Error> {
-        match clients::agents_md_bridge(clients).map_err(Error::Clients)? {
-            Some((path, edit)) => self.push(project, &path, edit),
-            None => Ok(()),
-        }
     }
 
     /// Whether no file has an edit.
@@ -515,7 +498,6 @@ impl Planned {
                 key: key.clone(),
                 holds: Holds::Anything,
             },
-            ConfigEdit::AddItem { .. } => edit.clone(),
         }
     }
 
@@ -556,13 +538,11 @@ impl Planned {
                 let (path, key) = (path.clone(), edit.key().clone());
                 return Err(match edit {
                     ConfigEdit::Remove { .. } => Error::RemovesEntry { path, key },
-                    ConfigEdit::Set { .. } | ConfigEdit::AddItem { .. } => {
-                        Error::Project(install::Error::Entry {
-                            path,
-                            key,
-                            problem: install::EntryProblem::Changed,
-                        })
-                    }
+                    ConfigEdit::Set { .. } => Error::Project(install::Error::Entry {
+                        path,
+                        key,
+                        problem: install::EntryProblem::Changed,
+                    }),
                 });
             }
         }
@@ -780,7 +760,6 @@ fn described(edit: &ConfigEdit, replaces: bool) -> String {
             format!("{action} {key}{runs}")
         }
         ConfigEdit::Remove { key, .. } => format!("remove {key}"),
-        ConfigEdit::AddItem { key, item, .. } => format!("add {item:?} to {key}"),
     }
 }
 
@@ -1174,23 +1153,15 @@ mod tests {
         }
     }
 
-    fn bridge() -> ConfigEdit {
-        ConfigEdit::AddItem {
-            key: key("context.fileName"),
-            item: "AGENTS.md",
-            missing: &["AGENTS.md", "GEMINI.md"],
-        }
-    }
-
-    /// A plan that edits two configuration files: one it creates, with a server to add and the
-    /// bridge; and one that exists, with a server Agenticforge didn't write to replace, one the
-    /// user changed to replace, and one the user changed to remove.
+    /// A plan that edits two configuration files: one it creates, with a server to add; and one
+    /// that exists, with a server Agenticforge didn't write to replace, one the user changed to
+    /// replace, and one the user changed to remove.
     fn planned_edits() -> Planned {
         let mut planned = Planned::new(BTreeSet::new(), None);
         planned.plan.changes = vec![
             Change::EditConfig {
-                path: path(".gemini/settings.json"),
-                edits: vec![set_server("a", Holds::Nothing), bridge()],
+                path: path(".agents/mcp_config.json"),
+                edits: vec![set_server("a", Holds::Nothing)],
             },
             Change::EditConfig {
                 path: path(".mcp.json"),
@@ -1205,7 +1176,7 @@ mod tests {
                 block: String::new(),
             },
         ];
-        planned.created.insert(path(".gemini/settings.json"));
+        planned.created.insert(path(".agents/mcp_config.json"));
         planned.rewritten.push(path(".mcp.json"));
         planned.entry_conflicts = [
             (
@@ -1225,9 +1196,8 @@ mod tests {
             planned_edits().to_string(),
             "Clients: none\n\
              Plan:\n  \
-             create        .gemini/settings.json\n                  \
-             add mcpServers.a, which runs agenticforge mcp a\n                  \
-             add \"AGENTS.md\" to context.fileName\n  \
+             create        .agents/mcp_config.json\n                  \
+             add mcpServers.a, which runs agenticforge mcp a\n  \
              edit          .mcp.json\n                  \
              replace mcpServers.b, which runs agenticforge mcp b  (Agenticforge didn't write \
              it)\n                  \
@@ -1315,13 +1285,6 @@ mod tests {
                 ],
             }
         );
-        // The bridge never needs consent, so it stays as it is even when its key is marked.
-        let mut marked = planned_edits();
-        marked.entry_conflicts.insert(
-            (path(".gemini/settings.json"), key("context.fileName")),
-            Conflict::Changed,
-        );
-        assert_eq!(marked.agreed().changes[0], planned_edits().plan.changes[0]);
     }
 
     #[test]
@@ -1568,43 +1531,6 @@ mod tests {
         assert_eq!(settings, kept(new));
         assert_eq!(planned.plan.changes, [] as [Change; 0]);
         assert!(planned.entry_conflicts.is_empty());
-    }
-
-    #[test]
-    fn the_bridge_is_planned_only_for_gemini_cli_and_only_once() {
-        let project = TempProject::new();
-        let root = Project::new(project.root());
-        let mut edits = Edits::default();
-        edits
-            .bridge(&root, &BTreeSet::from([Client::ClaudeCode]))
-            .unwrap();
-        assert!(edits.is_empty());
-        let gemini = BTreeSet::from([Client::GeminiCli]);
-        edits.bridge(&root, &gemini).unwrap();
-        assert!(!edits.is_empty());
-        let mut planned = Planned::new(gemini.clone(), None);
-        edits.finish(&mut planned);
-        assert_eq!(
-            planned.plan.changes,
-            [Change::EditConfig {
-                path: path(".gemini/settings.json"),
-                edits: vec![bridge()],
-            }]
-        );
-
-        project.write(
-            ".gemini/settings.json",
-            r#"{"context": {"fileName": ["AGENTS.md"]}}"#,
-        );
-        let mut edits = Edits::default();
-        edits.bridge(&root, &gemini).unwrap();
-        assert!(edits.is_empty());
-        let mut planned = Planned::new(gemini, None);
-        edits.finish(&mut planned);
-        assert!(
-            planned.plan.changes.is_empty(),
-            "a file read with no edits has no change"
-        );
     }
 
     #[test]

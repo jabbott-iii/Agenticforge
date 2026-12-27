@@ -458,8 +458,11 @@ const FIXTURE_MCP_JSON: &str = include_str!("fixtures/formats/mcp.json");
 const FIXTURE_CODEX_CONFIG: &str = include_str!("fixtures/formats/codex-config.toml");
 
 /// What `add 39,40` prints for [`project_with_every_client`], before it asks or writes.
-const MCP_ADD_PLAN: &str = "Clients: claude-code, codex, cursor, gemini-cli\n\
+const MCP_ADD_PLAN: &str = "Clients: claude-code, codex, cursor, antigravity\n\
                             Plan:\n  \
+                            create        .agents/mcp_config.json\n                  \
+                            add mcpServers.doctrina, which runs agenticforge mcp doctrina\n                  \
+                            add mcpServers.roadmap, which runs agenticforge mcp roadmap\n  \
                             edit          .codex/config.toml\n                  \
                             add mcp_servers.doctrina, which runs agenticforge mcp doctrina\n                  \
                             add mcp_servers.roadmap, which runs agenticforge mcp roadmap\n  \
@@ -468,10 +471,6 @@ const MCP_ADD_PLAN: &str = "Clients: claude-code, codex, cursor, gemini-cli\n\
                             --root ${workspaceFolder}\n                  \
                             add mcpServers.roadmap, which runs agenticforge mcp roadmap \
                             --root ${workspaceFolder}\n  \
-                            create        .gemini/settings.json\n                  \
-                            add mcpServers.doctrina, which runs agenticforge mcp doctrina\n                  \
-                            add mcpServers.roadmap, which runs agenticforge mcp roadmap\n                  \
-                            add \"AGENTS.md\" to context.fileName\n  \
                             edit          .mcp.json\n                  \
                             add mcpServers.doctrina, which runs agenticforge mcp doctrina\n                  \
                             add mcpServers.roadmap, which runs agenticforge mcp roadmap\n  \
@@ -500,15 +499,15 @@ const MCP_ENTRY_ERROR: &str = "error: the entry mcpServers.doctrina in \".mcp.js
                                Agenticforge didn't write that entry. Pass `--force` to replace \
                                it, or rename or remove it, then run the command again.\n";
 
-/// A copy of the fixture project that uses Claude Code, Codex, Cursor, and Gemini CLI, whose
+/// A copy of the fixture project that uses Claude Code, Codex, Cursor, and Antigravity, whose
 /// `.mcp.json` and `.codex/config.toml` hold servers and settings of the user's own, and which has
-/// no configuration file for Cursor or Gemini CLI, only their folders.
+/// no configuration file for Cursor or Antigravity, only another of their markers.
 fn project_with_every_client() -> TempProject {
     let project = TempProject::from_fixture("claude-code");
     project.write(".mcp.json", FIXTURE_MCP_JSON);
     project.write(".codex/config.toml", FIXTURE_CODEX_CONFIG);
     std::fs::create_dir(project.path(".cursor")).unwrap();
-    std::fs::create_dir(project.path(".gemini")).unwrap();
+    project.write("GEMINI.md", "");
     project
 }
 
@@ -527,25 +526,16 @@ fn json_server(name: &str, first: &str, after: &[&str]) -> String {
     )
 }
 
-/// A JSON file that holds only `mcpServers`, with `servers`, then `rest`, the other members of the
-/// top level, each line indented and ending with a line break.
-fn json_file(servers: &[String], rest: &str) -> String {
+/// A JSON file that holds only `mcpServers`, with `servers`, each line indented and ending with a
+/// line break.
+fn json_file(servers: &[String]) -> String {
     let servers = if servers.is_empty() {
         "{}".to_owned()
     } else {
         format!("{{\n{}\n  }}", servers.join(",\n"))
     };
-    let rest = if rest.is_empty() {
-        String::new()
-    } else {
-        format!(",\n{rest}")
-    };
-    format!("{{\n  \"mcpServers\": {servers}{rest}\n}}\n")
+    format!("{{\n  \"mcpServers\": {servers}\n}}\n")
 }
-
-/// The bridge that has Gemini CLI read `AGENTS.md`, as a member of the top level.
-const GEMINI_BRIDGE: &str = "  \"context\": {\n    \"fileName\": [\n      \"AGENTS.md\",\n      \
-                             \"GEMINI.md\"\n    ]\n  }";
 
 /// The TOML table of the MCP server `name`, with a blank line before it.
 fn toml_server(name: &str) -> String {
@@ -604,7 +594,7 @@ fn mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds() {
         json_server("doctrina", "", &[]),
         json_server("roadmap", "", &[]),
     ];
-    assert_eq!(project.read(".mcp.json"), json_file(&servers, ""));
+    assert_eq!(project.read(".mcp.json"), json_file(&servers));
     // The Codex configuration changes only where the two tables go, after its other servers.
     let tables = format!("{}{}", toml_server("doctrina"), toml_server("roadmap"));
     assert_eq!(
@@ -621,16 +611,16 @@ fn mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds() {
             &["--root", "${workspaceFolder}"],
         )
     });
-    assert_eq!(project.read(".cursor/mcp.json"), json_file(&cursor, ""));
-    let gemini = ["doctrina", "roadmap"].map(|name| json_server(name, "", &[]));
+    assert_eq!(project.read(".cursor/mcp.json"), json_file(&cursor));
+    let antigravity = ["doctrina", "roadmap"].map(|name| json_server(name, "", &[]));
     assert_eq!(
-        project.read(".gemini/settings.json"),
-        json_file(&gemini, GEMINI_BRIDGE)
+        project.read(".agents/mcp_config.json"),
+        json_file(&antigravity)
     );
     // Each client's entry runs `agenticforge mcp <name>`.
     for name in ["doctrina", "roadmap"] {
         let start = ["agenticforge", "mcp", name];
-        for path in [".mcp.json", ".cursor/mcp.json", ".gemini/settings.json"] {
+        for path in [".mcp.json", ".cursor/mcp.json", ".agents/mcp_config.json"] {
             let command = json_command(&project.read(path), name);
             assert_eq!(command[..3], start, "{path}");
         }
@@ -645,10 +635,43 @@ fn mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds() {
     assert!(
         record.contains(
             "39 mcp-server doctrina 0.1.1\n  \
-             .codex/config.toml mcp_servers.doctrina "
+             .agents/mcp_config.json mcpServers.doctrina "
         ),
         "{record}"
     );
+}
+
+#[test]
+fn mcp_entries_for_antigravity_go_beside_its_own_servers_and_never_in_gemini_cli_s_settings() {
+    // The user's own server in Antigravity's file, which is the only marker the project has.
+    let theirs =
+        "    \"issues\": {\n      \"command\": \"issues\",\n      \"disabled\": true\n    }";
+    let project = TempProject::new();
+    project.write(".agents/mcp_config.json", &json_file(&[theirs.to_owned()]));
+    project.write(".gemini/settings.json", "{}\n");
+    assert_output(
+        &agenticforge_in(&project, &["add", "39", "--yes"]),
+        Exit::Success,
+        "Clients: antigravity\n\
+         Plan:\n  \
+         edit          .agents/mcp_config.json\n                  \
+         add mcpServers.doctrina, which runs agenticforge mcp doctrina\n  \
+         create        .mcp.json\n                  \
+         add mcpServers.doctrina, which runs agenticforge mcp doctrina\n  \
+         update block  AGENTS.md\n  \
+         create        .agenticforge/installed\n\
+         Written again from what they hold, with two-space indentation, which may change how a \
+         number is spelled: .agents/mcp_config.json\n\
+         Done.\n",
+        "",
+    );
+    let doctrina = json_server("doctrina", "", &[]);
+    assert_eq!(
+        project.read(".agents/mcp_config.json"),
+        json_file(&[theirs.to_owned(), doctrina])
+    );
+    assert_eq!(project.read(".gemini/settings.json"), "{}\n");
+    assert_record_hashes(&project);
 }
 
 #[test]
@@ -676,12 +699,9 @@ fn mcp_entries_are_removed_and_the_other_servers_and_settings_stay() {
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
     assert_eq!(project.read(".mcp.json"), FIXTURE_MCP_JSON);
     assert_eq!(project.read(".codex/config.toml"), FIXTURE_CODEX_CONFIG);
-    // The files Agenticforge created stay, and so does the bridge, which other entries need.
-    assert_eq!(project.read(".cursor/mcp.json"), json_file(&[], ""));
-    assert_eq!(
-        project.read(".gemini/settings.json"),
-        json_file(&[], GEMINI_BRIDGE)
-    );
+    // The files Agenticforge created stay, with no server left in them.
+    assert_eq!(project.read(".cursor/mcp.json"), json_file(&[]));
+    assert_eq!(project.read(".agents/mcp_config.json"), json_file(&[]));
     assert!(
         !project
             .read(".agenticforge/installed")
@@ -725,7 +745,7 @@ fn mcp_entries_exit_with_3_and_write_nothing_when_an_entry_it_did_not_write_is_i
         .unwrap();
     project.write(
         ".mcp.json",
-        &json_file(&[user_servers.to_owned(), theirs.clone()], ""),
+        &json_file(&[user_servers.to_owned(), theirs.clone()]),
     );
     let before = project.contents();
     let output = agenticforge_in(&project, &["add", "39", "--yes"]);
@@ -791,15 +811,12 @@ fn mcp_entries_of_an_older_module_version_are_brought_to_this_one_by_update() {
     let project = project_with_every_client();
     let added = agenticforge_in(&project, &["add", "39", "--yes"]);
     assert_eq!(added.status.code(), Some(0));
-    // An older version wrote other arguments in Cursor's file, and none in Gemini CLI's.
+    // An older version wrote other arguments in Cursor's file, and no entry in Antigravity's.
     let record = project.read(".agenticforge/installed").replace(
         "39 mcp-server doctrina 0.1.1",
         "39 mcp-server doctrina 0.1.0",
     );
-    let old_cursor = json_file(
-        &[json_server("doctrina", "      \"type\": \"stdio\",\n", &[])],
-        "",
-    );
+    let old_cursor = json_file(&[json_server("doctrina", "      \"type\": \"stdio\",\n", &[])]);
     let old_hash = install::Config::parse(install::ConfigFormat::Json, Some(&old_cursor))
         .unwrap()
         .hash_at(&install::ConfigKey::parse("mcpServers.doctrina").unwrap())
@@ -814,21 +831,21 @@ fn mcp_entries_of_an_older_module_version_are_brought_to_this_one_by_update() {
     );
     project.write(".agenticforge/installed", &record);
     project.write(".cursor/mcp.json", &old_cursor);
-    project.write(".gemini/settings.json", &json_file(&[], GEMINI_BRIDGE));
+    project.write(".agents/mcp_config.json", &json_file(&[]));
     assert_output(
         &agenticforge_in(&project, &["update", "--yes"]),
         Exit::Success,
-        "Clients: claude-code, codex, cursor, gemini-cli\n\
+        "Clients: claude-code, codex, cursor, antigravity\n\
          Plan:\n  \
+         edit          .agents/mcp_config.json\n                  \
+         add mcpServers.doctrina, which runs agenticforge mcp doctrina\n  \
          edit          .cursor/mcp.json\n                  \
          replace mcpServers.doctrina, which runs agenticforge mcp doctrina --root \
          ${workspaceFolder}\n  \
-         edit          .gemini/settings.json\n                  \
-         add mcpServers.doctrina, which runs agenticforge mcp doctrina\n  \
          update block  AGENTS.md\n  \
          replace       .agenticforge/installed\n\
          Written again from what they hold, with two-space indentation, which may change how a \
-         number is spelled: .cursor/mcp.json, .gemini/settings.json\n\
+         number is spelled: .agents/mcp_config.json, .cursor/mcp.json\n\
          Done.\n",
         "",
     );

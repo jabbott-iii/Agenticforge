@@ -124,7 +124,7 @@ Report these elsewhere:
   users, report that here as well.
 - **The Rust toolchain and standard library:** to the Rust project, through its own security
   policy.
-- **Client tools**, such as Claude Code, OpenAI Codex, Cursor, Gemini CLI, and GitHub Copilot: to
+- **Client tools**, such as Claude Code, OpenAI Codex, Cursor, Antigravity, and GitHub Copilot: to
   their vendors.
 - **What a client does with a file Agenticforge wrote** is the client's behavior, so it goes to
   the client's vendor, unless Agenticforge wrote the wrong thing. If Agenticforge writes outside

@@ -97,9 +97,9 @@ const STANDARD: [&str; 4] = [
 fn names_every_client_as_client_takes_it() {
     assert_eq!(
         Client::ALL.map(Client::name),
-        ["claude-code", "codex", "cursor", "gemini-cli", "copilot"]
+        ["claude-code", "codex", "cursor", "antigravity", "copilot"]
     );
-    assert_eq!(Client::GeminiCli.to_string(), "gemini-cli");
+    assert_eq!(Client::Antigravity.to_string(), "antigravity");
 }
 
 #[test]
@@ -165,6 +165,13 @@ fn detects_no_client_from_a_marker_in_another_case_or_a_parent_folder_alone() {
 }
 
 #[test]
+fn detects_no_client_from_gemini_cli_s_settings() {
+    let project = TempProject::new();
+    project.write(".gemini/settings.json", "{}");
+    assert_eq!(detected(&project), BTreeSet::new());
+}
+
+#[test]
 fn plans_exactly_the_layout_for_a_project_with_each_client_s_markers_and_with_none() {
     let mut cases: Vec<(Option<Client>, Vec<&str>)> = vec![(None, STANDARD.to_vec())];
     for client in Client::ALL {
@@ -177,7 +184,7 @@ fn plans_exactly_the_layout_for_a_project_with_each_client_s_markers_and_with_no
                 "create .claude/skills/next-task/references/steps.md",
                 "block AGENTS.md",
             ],
-            Client::Codex | Client::Cursor | Client::GeminiCli | Client::Copilot => {
+            Client::Codex | Client::Cursor | Client::Antigravity | Client::Copilot => {
                 STANDARD.to_vec()
             }
         };
@@ -292,7 +299,7 @@ fn makes_each_of_its_own_paths_and_names_one_it_can_not_make() {
         MCP_JSON,
         CODEX_CONFIG,
         CURSOR_MCP,
-        GEMINI_SETTINGS,
+        ANTIGRAVITY_MCP,
     ];
     for path in own.into_iter().chain(
         Client::ALL
@@ -447,7 +454,7 @@ fn an_mcp_server_has_an_entry_in_mcp_json_and_in_the_file_of_each_client_that_ha
             docs_entry(".codex/config.toml", "mcp_servers", runs(&["mcp", "docs"])),
             docs_entry(".cursor/mcp.json", "mcpServers", cursor),
             docs_entry(
-                ".gemini/settings.json",
+                ".agents/mcp_config.json",
                 "mcpServers",
                 runs(&["mcp", "docs"])
             ),
@@ -504,25 +511,4 @@ fn an_mcp_server_whose_name_can_not_be_a_key_is_refused() {
     };
     let error = server_entries(&entry, &BTreeSet::new()).unwrap_err();
     assert!(matches!(error, Error::Key("docs.v2")), "{error:?}");
-}
-
-#[test]
-fn the_bridge_adds_agents_md_to_gemini_cli_s_context_files_only_for_gemini_cli() {
-    let (path, edit) = agents_md_bridge(&BTreeSet::from([Client::GeminiCli]))
-        .unwrap()
-        .unwrap();
-    assert_eq!(path.as_str(), ".gemini/settings.json");
-    assert_eq!(
-        edit,
-        ConfigEdit::AddItem {
-            key: ConfigKey::parse("context.fileName").unwrap(),
-            item: "AGENTS.md",
-            missing: &["AGENTS.md", "GEMINI.md"],
-        }
-    );
-    let others = Client::ALL
-        .into_iter()
-        .filter(|&client| client != Client::GeminiCli)
-        .collect();
-    assert_eq!(agents_md_bridge(&others).unwrap(), None);
 }

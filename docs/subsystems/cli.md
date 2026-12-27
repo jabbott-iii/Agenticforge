@@ -33,7 +33,7 @@ lists only what is built.
 | `agenticforge mcp <name> [--root <dir>]` | Runs an MCP server module over stdio | M4.2; `--root`, M4.5 |
 | `agenticforge --help`, `--version` | Prints help or the version, and with `--version` the Doctrina commit | M2.3; the Doctrina commit, M2.4 |
 
-`--client` takes `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`, and adds that
+`--client` takes `claude-code`, `codex`, `cursor`, `antigravity`, or `copilot`, and adds that
 client's bridges even when the project has none of its markers yet ([`clients.md`](clients.md)). `--yes`
 applies the plan without asking. `--force` also replaces or removes the files the plan lists as
 conflicts, which are otherwise changed only if the user agrees at the prompt
@@ -163,9 +163,7 @@ M2.7 added `agenticforge add` and the prompt, the first commands that read or wr
   when the file already has an entry at that key, a conflict, `Conflict::NotWritten`, kept for
   each entry in `entry_conflicts`, which consent turns into `Holds::Anything`. `Edits` gathers the
   edits of each file into one `Change::EditConfig`, reading each file once through
-  `Project::read_config`, and leaves out an edit that changes nothing. Gemini CLI's bridge to
-  `AGENTS.md` joins a plan that has other changes, so it never makes a plan by itself. The record
-  keeps each entry's hash and the module's version.
+  `Project::read_config`. The record keeps each entry's hash and the module's version.
 - **The question.** `Apply this plan? [y/N] `, or, when the plan has conflicts and `--force` wasn't
   given, `Apply this plan, replacing the files Agenticforge didn't write? [y/N] `. The answer is
   `y` or `yes` in any case, with spaces around it or not; anything else, and the end of input,
@@ -316,7 +314,7 @@ Built in M2.7 as `prompt` in `src/cli/mod.rs`, which settled these details:
   changed. M4.6 added `edit`, a change to entries in a configuration file that exists, or
   `create` when it doesn't, followed by a line for each entry, indented by 18 spaces: `add`,
   `replace`, or `remove`, the key, and for an entry set, `, which runs ` and the command with its
-  arguments; or `add "AGENTS.md" to context.fileName`. Each line takes the marks a file takes.
+  arguments. Each line takes the marks a file takes.
   After the changes, a note names each JSON file that exists and that the plan writes again:
   `Written again from what they hold, with two-space indentation, which may change how a number
   is spelled: ` and the paths, separated by `, `.

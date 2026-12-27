@@ -8,7 +8,7 @@ at.
 ## Purpose
 
 Agenticforge is for developers who work with an LLM coding agent, such as Claude Code, OpenAI
-Codex, Cursor, Gemini CLI, or GitHub Copilot, and want their agent to follow good rules and have
+Codex, Cursor, Antigravity, or GitHub Copilot, and want their agent to follow good rules and have
 useful skills, agents, and tools. It embeds:
 
 - **rules and skills from Doctrina** (<https://github.com/jabbott-iii/Doctrina>), the maintainer's
@@ -36,8 +36,9 @@ maintainer's accounts, or part of the platform; no third-party code
    the locations that `docs/subsystems/clients.md` lists, and writes nothing outside the current
    folder ([ADR-0010](adr/0010-writes-confined-to-the-project-root.md)).
 3. Every installed entry is named in one block that Agenticforge manages in `AGENTS.md`, and
-   Claude Code, Codex, Cursor, Gemini CLI, and GitHub Copilot load each entry from their own
-   locations too.
+   Claude Code, Codex, Cursor, Antigravity, and GitHub Copilot load each entry from their own
+   locations too ([ADR-0020](adr/0020-antigravity-replaces-gemini-cli.md), Antigravity replaces
+   Gemini CLI as a supported client).
 4. `agenticforge update` brings a project's Doctrina copies to the version in the binary, and
    keeps every value the user filled in under **Project details**
    ([ADR-0006](adr/0006-embedded-doctrina.md)).

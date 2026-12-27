@@ -29,8 +29,8 @@ so they can fill them in.
 - **Project name:** Agenticforge, with a capital "A" and the rest in lowercase. The command and
   the package are `agenticforge`, and the repository is `jabbott-iii/Agenticforge`, whose
   spelling never changes, because trusted publishers and attestations match it exactly.
-- **Names to spell exactly:** Doctrina, Claude Code, OpenAI Codex, Cursor, Gemini CLI, GitHub
-  Copilot, Model Context Protocol (MCP), Agent Skills, `AGENTS.md`, Conventional Commits,
+- **Names to spell exactly:** Doctrina, Claude Code, OpenAI Codex, Cursor, Antigravity, Gemini CLI,
+  GitHub Copilot, Model Context Protocol (MCP), Agent Skills, `AGENTS.md`, Conventional Commits,
   Markdown, JSON, JSONC, TOML, YAML, Homebrew, Scoop, winget, apt, Debian, Docker, GitHub
   Container Registry (GHCR), crates.io, docs.rs, Dependabot, CodeQL, GnuPG, and SemVer.
 - **Specialty:** how AI coding agents load their configuration (rules, skills, subagents, and MCP

@@ -96,10 +96,11 @@ The runtime is what MCP 2026-07-28 calls dual-era: it chooses the version for ea
 - Both kinds of request may come on one connection, in any order. A 2026-07-28 request neither
   needs nor changes the 2025-11-25 handshake. An unknown method gets -32601 in either version.
 
-The clients checked on 2026-12-05 (MCP-CLIENTS in [`docs/specs.md`](../specs.md)) need both
-versions. Gemini CLI and GitHub Copilot in VS Code send 2025-11-25, and Codex sends 2025-06-18
-by default but accepts 2025-11-25 back. Claude Code's v2 runtime, and Codex in an opt-in mode,
-ask for 2026-07-28 first. Cursor and the Copilot CLI don't say.
+The clients checked on 2026-12-05, and Antigravity CLI on 2026-12-27 (MCP-CLIENTS in
+[`docs/specs.md`](../specs.md)), need both versions. GitHub Copilot in VS Code sends 2025-11-25,
+and Codex sends 2025-06-18 by default but accepts 2025-11-25 back. Antigravity CLI, Claude Code's
+v2 runtime, and Codex in an opt-in mode ask for 2026-07-28 first. Cursor and the Copilot CLI don't
+say.
 
 ## Tools
 

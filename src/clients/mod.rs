@@ -23,8 +23,7 @@
 //! [`Plan`] that [`install`] checks and applies. `docs/subsystems/clients.md` is the design.
 //!
 //! Rules and skills are built here (task M2.6), and MCP servers, whose entries go in each
-//! client's configuration file, with the bridge that has Gemini CLI read `AGENTS.md` (task
-//! M4.6). Agents join in task M4.7.
+//! client's configuration file (tasks M4.6 and M4.9). Agents join in task M4.7.
 //!
 //! [ADR-0004]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0004-standard-conventions-for-any-llm.md
 //! [ADR-0018]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md
@@ -35,9 +34,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::catalog::{Entry, Kind};
-use crate::install::{
-    self, Change, ConfigEdit, ConfigKey, Field, Fields, PathError, Plan, Project, RelPath,
-};
+use crate::install::{self, Change, ConfigKey, Field, Fields, PathError, Plan, Project, RelPath};
 
 pub use block::block;
 
@@ -64,8 +61,9 @@ const CODEX_CONFIG: &str = ".codex/config.toml";
 /// Cursor's project MCP servers.
 const CURSOR_MCP: &str = ".cursor/mcp.json";
 
-/// Gemini CLI's project settings, which hold its MCP servers and the names of its context files.
-const GEMINI_SETTINGS: &str = ".gemini/settings.json";
+/// Antigravity's project MCP servers. It reads `AGENTS.md` and [`SKILLS`] itself, but not
+/// [`MCP_JSON`].
+const ANTIGRAVITY_MCP: &str = ".agents/mcp_config.json";
 
 /// The program every MCP server entry runs, found on the user's `PATH`: `agenticforge mcp <name>`
 /// serves the module's tools.
@@ -77,14 +75,6 @@ pub const COMMAND: &str = "agenticforge";
 /// then defaults to (the maintainer's choice on 2026-12-10).
 const CURSOR_ROOT: &str = "${workspaceFolder}";
 
-/// The key of Gemini CLI's list of context files.
-const CONTEXT_FILE_NAME: [&str; 2] = ["context", "fileName"];
-
-/// The list Gemini CLI's context files become when the project's settings name none: `AGENTS.md`,
-/// and `GEMINI.md`, the name Gemini CLI reads by default, so the project's own `GEMINI.md` is still
-/// read.
-const CONTEXT_FILES: &[&str] = &[AGENTS_MD, "GEMINI.md"];
-
 /// A coding agent whose own locations Agenticforge knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
@@ -95,8 +85,8 @@ pub enum Client {
     Codex,
     /// Cursor.
     Cursor,
-    /// Google's Gemini CLI.
-    GeminiCli,
+    /// Google's Antigravity, whose command-line program is `agy`.
+    Antigravity,
     /// GitHub Copilot.
     Copilot,
 }
@@ -107,19 +97,19 @@ impl Client {
         Self::ClaudeCode,
         Self::Codex,
         Self::Cursor,
-        Self::GeminiCli,
+        Self::Antigravity,
         Self::Copilot,
     ];
 
     /// The client's name, as `--client` takes it: `claude-code`, `codex`, `cursor`,
-    /// `gemini-cli`, or `copilot`.
+    /// `antigravity`, or `copilot`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::ClaudeCode => "claude-code",
             Self::Codex => "codex",
             Self::Cursor => "cursor",
-            Self::GeminiCli => "gemini-cli",
+            Self::Antigravity => "antigravity",
             Self::Copilot => "copilot",
         }
     }
@@ -127,7 +117,7 @@ impl Client {
     /// The paths, from the project root, whose presence shows that a project uses the client:
     /// files and folders that the user or the client creates, and that Agenticforge never
     /// writes for a project that doesn't use the client. Each was checked against the client's
-    /// documentation on 2026-12-06 (`docs/specs.md`).
+    /// documentation on 2026-12-06, and Antigravity's on 2026-12-27 (`docs/specs.md`).
     #[must_use]
     pub const fn markers(self) -> &'static [&'static str] {
         match self {
@@ -140,7 +130,14 @@ impl Client {
             ],
             Self::Codex => &[".codex", "AGENTS.override.md"],
             Self::Cursor => &[".cursor"],
-            Self::GeminiCli => &[".gemini", "GEMINI.md"],
+            // `.agents` itself isn't one, because every project's skills go in it.
+            Self::Antigravity => &[
+                "GEMINI.md",
+                ".agents/mcp_config.json",
+                ".agents/rules",
+                ".agents/agents",
+                ".agent",
+            ],
             Self::Copilot => &[
                 ".github/copilot-instructions.md",
                 ".github/instructions",
@@ -302,7 +299,7 @@ pub struct ServerEntry {
 
 /// Returns the entries that register `entry`, if it is an MCP server, with the clients a project
 /// uses: in `.mcp.json` for every project, then in `.codex/config.toml` for Codex, in
-/// `.cursor/mcp.json` for Cursor, and in `.gemini/settings.json` for Gemini CLI. Every entry is
+/// `.cursor/mcp.json` for Cursor, and in `.agents/mcp_config.json` for Antigravity. Every entry is
 /// keyed by the server's name and runs `agenticforge mcp <name>`; Cursor's also passes
 /// `--root ${workspaceFolder}`, and has the `type` that Cursor needs. A rule, a skill, and an agent
 /// have none.
@@ -352,9 +349,9 @@ pub fn server_entries(
             ],
         ));
     }
-    if clients.contains(&Client::GeminiCli) {
+    if clients.contains(&Client::Antigravity) {
         entries.push((
-            GEMINI_SETTINGS,
+            ANTIGRAVITY_MCP,
             "mcpServers",
             vec![("command", command()), ("args", args(&[]))],
         ));
@@ -369,33 +366,6 @@ pub fn server_entries(
             })
         })
         .collect()
-}
-
-/// Returns the edit that has Gemini CLI read `AGENTS.md` when `clients` holds
-/// [`Client::GeminiCli`]: `AGENTS.md` added to `context.fileName` in `.gemini/settings.json`. When
-/// the settings name no context file, the list becomes `AGENTS.md` and `GEMINI.md`, Gemini CLI's
-/// default. Agenticforge adds the bridge whenever it writes the block, and never removes it (the
-/// maintainer's choice on 2026-12-10).
-///
-/// # Errors
-///
-/// Returns [`Error::Path`] if the path of `.gemini/settings.json` were refused, which a test rules
-/// out.
-pub fn agents_md_bridge(
-    clients: &BTreeSet<Client>,
-) -> Result<Option<(RelPath, ConfigEdit)>, Error> {
-    if !clients.contains(&Client::GeminiCli) {
-        return Ok(None);
-    }
-    let key = ConfigKey::new(&CONTEXT_FILE_NAME).ok_or(Error::Key(GEMINI_SETTINGS))?;
-    Ok(Some((
-        fixed(GEMINI_SETTINGS)?,
-        ConfigEdit::AddItem {
-            key,
-            item: AGENTS_MD,
-            missing: CONTEXT_FILES,
-        },
-    )))
 }
 
 /// `path`, one of this module's own paths, as a path in the project.

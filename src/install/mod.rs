@@ -1274,14 +1274,14 @@ mod tests {
             read(".cursor/mcp.json").unwrap().hash_at(&key),
             Some(server_fields("docs").hash())
         );
-        assert_eq!(read(".gemini/settings.json").unwrap().into_text(), "{}\n");
+        assert_eq!(read(".agents/mcp_config.json").unwrap().into_text(), "{}\n");
         let outside = TempProject::new();
-        outside.write("settings.json", "{}");
-        project.folder(".gemini");
-        project.link_file(".gemini/settings.json", &outside.path("settings.json"));
+        outside.write("mcp_config.json", "{}");
+        project.folder(".agents");
+        project.link_file(".agents/mcp_config.json", &outside.path("mcp_config.json"));
         assert!(matches!(
-            read(".gemini/settings.json"),
-            Err(Error::SymbolicLink(path)) if path.as_str() == ".gemini/settings.json"
+            read(".agents/mcp_config.json"),
+            Err(Error::SymbolicLink(path)) if path.as_str() == ".agents/mcp_config.json"
         ));
     }
 
@@ -1316,7 +1316,7 @@ mod tests {
         project.link_file("CLAUDE.md", &project.path("AGENTS.md"));
         project.link_file("GEMINI.md", &outside.path("missing.md"));
         project.link_folder(".claude", outside.root());
-        project.write(".gemini", "");
+        project.write(".agents", "");
         let contains = |text| Project::new(project.root()).contains(&path(text)).unwrap();
         assert!(contains("CLAUDE.md"));
         assert!(
@@ -1325,7 +1325,7 @@ mod tests {
         );
         assert!(contains(".claude"));
         assert!(!contains(".claude/settings.json"), "inside a linked folder");
-        assert!(!contains(".gemini/settings.json"), "inside a file");
+        assert!(!contains(".agents/mcp_config.json"), "inside a file");
     }
 
     #[cfg(unix)]

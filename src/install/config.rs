@@ -253,17 +253,6 @@ pub enum ConfigEdit {
         /// the edit is always refused.
         holds: Holds,
     },
-    /// Adds `item` to the list of strings at `key` in a JSON file, unless it is there already.
-    /// When nothing is at `key`, the list becomes `missing`, and a string there becomes a list of
-    /// that string and `item`. Only JSON files have such an edit.
-    AddItem {
-        /// Where the list is.
-        key: ConfigKey,
-        /// The string to add.
-        item: &'static str,
-        /// The list to write when there is none, which holds `item`.
-        missing: &'static [&'static str],
-    },
 }
 
 impl ConfigEdit {
@@ -271,7 +260,7 @@ impl ConfigEdit {
     #[must_use]
     pub const fn key(&self) -> &ConfigKey {
         match self {
-            Self::Set { key, .. } | Self::Remove { key, .. } | Self::AddItem { key, .. } => key,
+            Self::Set { key, .. } | Self::Remove { key, .. } => key,
         }
     }
 }
@@ -325,31 +314,6 @@ impl Config {
         }
     }
 
-    /// Whether making `edit` would change the file. Only an [`ConfigEdit::AddItem`] whose item is
-    /// there already, in the list or as the string at its key, changes nothing.
-    #[must_use]
-    pub fn changes(&self, edit: &ConfigEdit) -> bool {
-        match edit {
-            ConfigEdit::AddItem { key, item, .. } => !self.lists(key, item),
-            ConfigEdit::Set { .. } | ConfigEdit::Remove { .. } => true,
-        }
-    }
-
-    /// Whether `item` is at `key` in a JSON file: in the list of strings there, or as the string
-    /// there.
-    fn lists(&self, key: &ConfigKey, item: &str) -> bool {
-        let Document::Json(root) = &self.0 else {
-            return false;
-        };
-        match json_get(root, key) {
-            Some(json::Value::String(text)) => text == item,
-            Some(json::Value::Array(items)) => items
-                .iter()
-                .any(|value| matches!(value, json::Value::String(text) if text == item)),
-            _ => false,
-        }
-    }
-
     /// Makes `edit`, if the entry at its key holds what the edit expects. The file is unchanged
     /// after an error.
     ///
@@ -359,22 +323,16 @@ impl Config {
     /// - [`EntryProblem::Missing`] when no entry is where [`Holds::Hash`] expects one, or where
     ///   [`ConfigEdit::Remove`] removes one.
     /// - [`EntryProblem::Changed`] when the entry's hash isn't the one [`Holds::Hash`] expects.
-    /// - [`EntryProblem::WrongType`] when something on the way to the key isn't a JSON object, or
-    ///   what is at the key of [`ConfigEdit::AddItem`] isn't a string or a list of strings.
-    /// - [`EntryProblem::Unsupported`] for [`ConfigEdit::AddItem`] in a TOML file.
+    /// - [`EntryProblem::WrongType`] when something on the way to the key isn't a JSON object.
     /// - [`EntryProblem::Toml`] when the TOML edit is refused, for example for a table with no
     ///   header of its own.
     pub fn edit(&mut self, edit: &ConfigEdit) -> Result<(), EntryProblem> {
-        match edit {
-            ConfigEdit::Set { key, holds, .. } | ConfigEdit::Remove { key, holds } => {
-                check_holds(
-                    self.hash_at(key),
-                    *holds,
-                    matches!(edit, ConfigEdit::Remove { .. }),
-                )?;
-            }
-            ConfigEdit::AddItem { .. } => {}
-        }
+        let (ConfigEdit::Set { key, holds, .. } | ConfigEdit::Remove { key, holds }) = edit;
+        check_holds(
+            self.hash_at(key),
+            *holds,
+            matches!(edit, ConfigEdit::Remove { .. }),
+        )?;
         match &mut self.0 {
             Document::Json(root) => edit_json(root, edit),
             Document::Toml(document) => edit_toml(document, edit),
@@ -455,33 +413,6 @@ fn edit_json(root: &mut json::Value, edit: &ConfigEdit) -> Result<(), EntryProbl
     match edit {
         ConfigEdit::Set { fields, .. } => put(members, last, fields.to_json()),
         ConfigEdit::Remove { .. } => members.retain(|(name, _)| name != last),
-        ConfigEdit::AddItem { item, missing, .. } => {
-            let listed = match members.iter().find(|(name, _)| name == last) {
-                None => missing.iter().map(|&text| text.to_owned()).collect(),
-                Some((_, json::Value::String(text))) if text == item => return Ok(()),
-                Some((_, json::Value::String(text))) => vec![text.clone(), (*item).to_owned()],
-                Some((_, json::Value::Array(items))) => {
-                    let mut listed = Vec::with_capacity(items.len().saturating_add(1));
-                    for value in items {
-                        let json::Value::String(text) = value else {
-                            return Err(EntryProblem::WrongType);
-                        };
-                        listed.push(text.clone());
-                    }
-                    if listed.iter().any(|text| text == item) {
-                        return Ok(());
-                    }
-                    listed.push((*item).to_owned());
-                    listed
-                }
-                Some(_) => return Err(EntryProblem::WrongType),
-            };
-            put(
-                members,
-                last,
-                json::Value::Array(listed.into_iter().map(json::Value::String).collect()),
-            );
-        }
     }
     *root = edited;
     Ok(())
@@ -530,7 +461,6 @@ fn edit_toml(document: &mut toml::Document, edit: &ConfigEdit) -> Result<(), Ent
         }
         ConfigEdit::Set { fields, .. } => document.add_table(&path, &fields.to_toml()),
         ConfigEdit::Remove { .. } => document.remove_table(&path),
-        ConfigEdit::AddItem { .. } => return Err(EntryProblem::Unsupported),
     }
     .map_err(EntryProblem::Toml)
 }
@@ -590,11 +520,8 @@ pub enum EntryProblem {
     Missing,
     /// The entry doesn't hold what Agenticforge wrote anymore.
     Changed,
-    /// Something on the way to the key isn't a JSON object, or what is at the key of an
-    /// [`ConfigEdit::AddItem`] isn't a string or a list of strings.
+    /// Something on the way to the key isn't a JSON object.
     WrongType,
-    /// The edit is [`ConfigEdit::AddItem`], which a TOML file doesn't have.
-    Unsupported,
     /// The TOML edit was refused.
     Toml(toml::Error),
 }
@@ -605,10 +532,7 @@ impl fmt::Display for EntryProblem {
             Self::Exists => "is there already, and Agenticforge didn't write it",
             Self::Missing => "isn't there anymore",
             Self::Changed => "changed since Agenticforge wrote it",
-            Self::WrongType => {
-                "holds a value of another type than Agenticforge needs, or a key above it does"
-            }
-            Self::Unsupported => "can't be edited that way in a TOML file",
+            Self::WrongType => "is under a key that doesn't hold an object",
             Self::Toml(_) => "can't be edited without changing the file around it",
         })
     }
@@ -618,9 +542,7 @@ impl std::error::Error for EntryProblem {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Toml(error) => Some(error),
-            Self::Exists | Self::Missing | Self::Changed | Self::WrongType | Self::Unsupported => {
-                None
-            }
+            Self::Exists | Self::Missing | Self::Changed | Self::WrongType => None,
         }
     }
 }
@@ -657,15 +579,6 @@ mod tests {
         }
     }
 
-    /// The edit that adds `AGENTS.md` to Gemini CLI's `context.fileName`.
-    fn add_item() -> ConfigEdit {
-        ConfigEdit::AddItem {
-            key: ConfigKey::new(&["context", "fileName"]).unwrap(),
-            item: "AGENTS.md",
-            missing: &["AGENTS.md", "GEMINI.md"],
-        }
-    }
-
     fn json(text: &str) -> Config {
         Config::parse(ConfigFormat::Json, Some(text)).unwrap()
     }
@@ -694,7 +607,7 @@ mod tests {
     fn the_format_comes_from_the_extension_in_any_case() {
         for (name, format) in [
             (".mcp.json", Some(ConfigFormat::Json)),
-            (".gemini/settings.Json", Some(ConfigFormat::Json)),
+            (".agents/mcp_config.Json", Some(ConfigFormat::Json)),
             (".codex/config.toml", Some(ConfigFormat::Toml)),
             ("config.TOML", Some(ConfigFormat::Toml)),
             ("config.yaml", None),
@@ -948,70 +861,6 @@ mod tests {
         assert_eq!(root, before);
     }
 
-    #[test]
-    fn add_item_writes_the_missing_list_or_adds_the_item_to_what_is_there() {
-        let cases = [
-            (
-                "{}",
-                r#"{"context": {"fileName": ["AGENTS.md", "GEMINI.md"]}}"#,
-            ),
-            (
-                r#"{"context": {"fileName": "GEMINI.md"}}"#,
-                r#"{"context": {"fileName": ["GEMINI.md", "AGENTS.md"]}}"#,
-            ),
-            (
-                r#"{"context": {"other": 1, "fileName": ["CONTEXT.md"]}, "x": 2}"#,
-                r#"{"context": {"other": 1, "fileName": ["CONTEXT.md", "AGENTS.md"]}, "x": 2}"#,
-            ),
-            (
-                r#"{"context": {"fileName": []}}"#,
-                r#"{"context": {"fileName": ["AGENTS.md"]}}"#,
-            ),
-        ];
-        for (before, after) in cases {
-            let config = json(before);
-            assert!(config.changes(&add_item()), "{before}");
-            assert_eq!(
-                edited(config, &add_item()),
-                json(after).into_text(),
-                "{before}"
-            );
-        }
-    }
-
-    #[test]
-    fn add_item_changes_nothing_when_the_item_is_there() {
-        for text in [
-            r#"{"context": {"fileName": "AGENTS.md"}}"#,
-            r#"{"context": {"fileName": ["GEMINI.md", "AGENTS.md"]}}"#,
-        ] {
-            let config = json(text);
-            assert!(!config.changes(&add_item()), "{text}");
-            assert_eq!(
-                edited(config, &add_item()),
-                json(text).into_text(),
-                "{text}"
-            );
-        }
-    }
-
-    #[test]
-    fn add_item_refuses_a_value_that_is_not_a_string_or_a_list_of_strings() {
-        for text in [
-            r#"{"context": {"fileName": 1}}"#,
-            r#"{"context": {"fileName": ["GEMINI.md", 2]}}"#,
-            r#"{"context": "GEMINI.md"}"#,
-        ] {
-            let config = json(text);
-            assert!(config.changes(&add_item()), "{text}");
-            assert_eq!(
-                refused(config, &add_item()),
-                (EntryProblem::WrongType, json(text).into_text()),
-                "{text}"
-            );
-        }
-    }
-
     const CODEX: &str = "model = \"x\" # a comment\n\n[mcp_servers.issues]\ncommand = \"issues\"\n\n\
                          [profiles.fast]\nmodel = \"y\"\n";
 
@@ -1075,16 +924,6 @@ mod tests {
     }
 
     #[test]
-    fn add_item_is_unsupported_in_toml() {
-        let config = toml(CODEX);
-        assert!(config.changes(&add_item()));
-        assert_eq!(
-            refused(config, &add_item()),
-            (EntryProblem::Unsupported, CODEX.to_owned())
-        );
-    }
-
-    #[test]
     fn a_toml_edit_the_document_refuses_is_a_toml_problem() {
         let text = "mcp_servers = { issues = { command = \"issues\" } }\n";
         let (problem, after) = refused(toml(text), &codex_set("doctrina", Holds::Nothing));
@@ -1097,7 +936,6 @@ mod tests {
     fn each_edit_gives_its_key() {
         assert_eq!(set("a", Holds::Nothing).key(), &server_key("a"));
         assert_eq!(remove("a", Holds::Nothing).key(), &server_key("a"));
-        assert_eq!(add_item().key().to_string(), "context.fileName");
     }
 
     #[test]
@@ -1111,11 +949,7 @@ mod tests {
             (EntryProblem::Changed, "changed since Agenticforge wrote it"),
             (
                 EntryProblem::WrongType,
-                "holds a value of another type than Agenticforge needs, or a key above it does",
-            ),
-            (
-                EntryProblem::Unsupported,
-                "can't be edited that way in a TOML file",
+                "is under a key that doesn't hold an object",
             ),
         ];
         for (problem, message) in cases {

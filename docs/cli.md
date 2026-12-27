@@ -112,7 +112,7 @@ root).
 
 | Flag | What it does |
 | --- | --- |
-| `--client` | Also installs for the client named after it, even when the project has none of its markers yet: `claude-code`, `codex`, `cursor`, `gemini-cli`, or `copilot`. Give it once for each client |
+| `--client` | Also installs for the client named after it, even when the project has none of its markers yet: `claude-code`, `codex`, `cursor`, `antigravity`, or `copilot`. Give it once for each client |
 | `--yes` | Applies the plan without asking. Without it, `add` writes nothing unless standard input and standard output are both terminals and you answer `y` |
 | `--force` | Also replaces the files and the configuration entries the plan lists that Agenticforge didn't write. Without it, `--yes` refuses such a plan, and the question asks about them |
 
@@ -145,16 +145,13 @@ as used when the project has one of its markers, such as `CLAUDE.md` for Claude 
 
 An MCP server gets an entry, under its name, in `.mcp.json`, which Claude Code and GitHub Copilot
 read, and in the configuration file of each other client the project uses: `.codex/config.toml`
-for Codex, `.cursor/mcp.json` for Cursor, and `.gemini/settings.json` for Gemini CLI. Each entry
-runs `agenticforge mcp <name>`, so the client must find `agenticforge` on its `PATH`. Cursor's
-entry adds `--root ${workspaceFolder}`, which Cursor replaces with the project's folder; the other
-entries pass no folder, so the server serves the folder the client starts it in, which for Claude
-Code, Codex, and Gemini CLI is the folder you start the client in. Start them in the project's
-root, because `roadmap` doesn't work from a subfolder. For Gemini CLI, `add` also adds `"AGENTS.md"`
-to `context.fileName` in `.gemini/settings.json`, so Gemini CLI reads the block, and never takes it
-out again. Where the file has no `context.fileName`, it becomes `["AGENTS.md", "GEMINI.md"]`, so
-Gemini CLI still reads `GEMINI.md`. Your clients may ask you to trust the project, or approve its
-servers, before they start them.
+for Codex, `.cursor/mcp.json` for Cursor, and `.agents/mcp_config.json` for Google's Antigravity.
+Each entry runs `agenticforge mcp <name>`, so the client must find `agenticforge` on its `PATH`.
+Cursor's entry adds `--root ${workspaceFolder}`, which Cursor replaces with the project's folder;
+the other entries pass no folder, so the server serves the folder the client starts it in, which
+for Claude Code, Codex, and Antigravity CLI is the folder you start the client in. Start them in
+the project's root, because `roadmap` doesn't work from a subfolder. Your clients may ask you to
+trust the project, or approve its servers, before they start them.
 
 The plan names the clients, the entries named that are already installed, and each file with what
 will happen to it. For example, `agenticforge add 19 33` in a project with a `CLAUDE.md` prints:
@@ -395,8 +392,7 @@ Plan:
   the plan.
 - `edit` takes the MCP server's entries the record lists out of a configuration file, each on a
   line `remove <key>`, and leaves the file's other servers and settings in it. An entry that is
-  already gone is left out of the plan. The `"AGENTS.md"` that `add` put in Gemini CLI's
-  `context.fileName` stays.
+  already gone is left out of the plan.
 - `update block` writes the list of the entries left between the markers in `AGENTS.md`, or
   "Nothing is installed." when none is left.
 - The last line writes the record without the entries removed. It keeps the clients.

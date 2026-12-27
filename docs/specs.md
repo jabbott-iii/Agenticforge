@@ -26,10 +26,10 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10), unchanged on 2026-12-06 | https://agents.md | Verified 2026-12-06 | M2.6 |
 | CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04); the docs read again 2026-12-06, when the newest release was the pre-release `rust-v0.176.0-alpha.27`; the MCP docs and `codex-rs/config/src/mcp_types.rs` on `main` read 2026-12-10, when the latest release was `rust-v0.177.0` | https://github.com/openai/codex | CODEX-AGENTS Verified 2026-12-06; CODEX-CONFIG Partial, 2026-12-10; CODEX-SKILLS Partial, 2026-12-06; CODEX-SUBAGENTS Carried over, 2026-11-16 | M2.6, M4.6, M4.7 |
 | CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, and the MCP page 2026-12-10, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP Partial, 2026-12-10; CURSOR-AGENTS Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
-| GEMINI-CONTEXT, GEMINI-SETTINGS, GEMINI-SKILLS, GEMINI-AGENTS | Gemini CLI | v0.68.0 (2026-11-10); context, settings, and skills read again for v0.72.0 (2026-12-02); context, settings, and MCP servers read again on `main` 2026-12-10, when v0.73.0 was the latest release | https://github.com/google-gemini/gemini-cli | GEMINI-CONTEXT Verified 2026-12-10; GEMINI-SKILLS Verified 2026-12-06; GEMINI-SETTINGS Partial, 2026-12-10; GEMINI-AGENTS Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
+| ANTIGRAVITY-CONTEXT, ANTIGRAVITY-MCP, ANTIGRAVITY-SKILLS, ANTIGRAVITY-AGENTS | Google's Antigravity and its CLI, `agy` | the docs read 2026-12-27, with no version or date shown; Antigravity CLI 1.6.4, run the same day | https://antigravity.google/docs/ | ANTIGRAVITY-CONTEXT and ANTIGRAVITY-SKILLS Verified 2026-12-27; ANTIGRAVITY-MCP and ANTIGRAVITY-AGENTS Partial, 2026-12-27 | M4.9, M4.7 |
 | COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04); the CLI's and VS Code's MCP pages read 2026-12-10, the VS Code pages dated 2026-12-09 | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-06; COPILOT-MCP Partial, 2026-12-10 | M2.6, M4.6, M4.7 |
 | MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05; both `server/tools` pages read again 2026-12-09 and 2026-12-10 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05; tools Verified 2026-12-10 | M4.2, M4.4, M4.5 |
-| MCP-CLIENTS | The MCP versions that Codex, Gemini CLI, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Gemini CLI v0.72.0; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05 | M4.2 |
+| MCP-CLIENTS | The MCP versions that Codex, Antigravity, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Antigravity CLI 1.6.4; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05; Antigravity's row, 2026-12-27 | M4.2, M4.9 |
 | JSONRPC | JSON-RPC 2.0 | the specification page, undated, fetched 2026-12-05 | https://www.jsonrpc.org/specification | Verified 2026-12-05 | M4.2 |
 | JSON | RFC 8259, the JSON format | RFC 8259 (December 2017), STD 90 | https://www.rfc-editor.org/rfc/rfc8259 | Verified 2026-12-04 | M1.5, M4.1 |
 | TOML | TOML | v1.1.0 (2025-12-18) | https://toml.io/en/v1.1.0 | Verified 2026-12-04 | M4.1, M4.6 |
@@ -346,57 +346,91 @@ cursor.com/docs/context/mcp redirects to.
   `description`, `model`, `readonly`, and `is_background`; `readonly` is the only limit, with no
   list of allowed tools.
 
-## Gemini CLI
+## Antigravity
 
-Read from the v0.68.0 source and docs on 2026-11-16, and checked again on 2026-11-17. For task
-M2.6, on 2026-12-06, the docs on `main` (`docs/cli/gemini-md.md`, `docs/cli/skills.md`, and
-`docs/reference/configuration.md`) were read again, when v0.72.0, of December 2, was the latest
-release. For task M4.6, on 2026-12-10, `docs/reference/configuration.md`,
-`docs/tools/mcp-server.md`, and `docs/cli/gemini-md.md` on `main` were read again, when v0.73.0,
-of December 8, was the latest release. GEMINI-AGENTS is still carried over.
+Google's Antigravity is a coding agent with a desktop app, a CLI named `agy`, and other forms. For
+task M4.9, on 2026-12-27, its documentation was read, which shows no version or date, and
+Antigravity CLI 1.6.4 was run in scratch projects, in its non-interactive mode (`agy -p`). What
+those runs showed is marked **Observed**. The desktop app wasn't run. Antigravity took the place of
+Google's Gemini CLI ([ADR-0020](adr/0020-antigravity-replaces-gemini-cli.md), Antigravity replaces
+Gemini CLI as a supported client), whose entries are in this file's Git history.
 
-### GEMINI-CONTEXT
+### ANTIGRAVITY-CONTEXT: instructions and rules
 
-Verified 2026-12-10, at
-https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md.
+Verified 2026-12-27, at https://antigravity.google/docs/customization-discovery/ and
+https://antigravity.google/docs/rules/.
 
-- The context file name is `GEMINI.md` unless `context.fileName` in `settings.json` sets a string
-  or a list, such as `["AGENTS.md", "CONTEXT.md", "GEMINI.md"]`.
-- Whether `GEMINI.md` is still read when a list leaves it out isn't documented (UNVERIFIED), so
-  where the settings have no `context.fileName`, Agenticforge writes both `AGENTS.md` and
-  `GEMINI.md`.
+- Antigravity looks for `AGENTS.md`, `GEMINI.md`, and `.agents/` in the folder it starts in and in
+  each folder above it, up to the root of the repository, which holds `.git` or `.jj`. Outside a
+  repository, it looks only in the folder it starts in.
+- `AGENTS.md` and `GEMINI.md` are always read, and so are `.agents/AGENTS.md` and
+  `.agents/GEMINI.md`. **Observed:** with no setting that names it, Antigravity CLI read the
+  root's `AGENTS.md`, also when it was started in a subfolder.
+- The files in `.agents/rules/` are its own kind of rule. Each has front matter whose `trigger` is
+  `always_on`, `model_decision`, `glob`, or `manual`.
+- A rule file over 24,000 bytes is cut short; the page doesn't say whether that covers
+  `AGENTS.md`. When the rules that are always read hold more than 20,000 tokens together, the
+  largest become one line each, with a path and a description, for the agent to read when it needs
+  them.
+- It still reads older names of `.agents/`: `.agent/`, `_agents/`, and `_agent/`.
+- The only file the pages name in a repository's `.gemini/` is `.gemini/config.json`, which can
+  point to a person's own folder in a shared repository.
 
-### GEMINI-SETTINGS
+### ANTIGRAVITY-MCP
 
-Partial, 2026-12-10, at
-https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/configuration.md, whose
-first 40,000 characters were read in full and the rest only as a summary, and
-https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md.
+Partial, 2026-12-27, at https://antigravity.google/docs/mcp/, and for approval,
+https://antigravity.google/docs/permissions/, which was read only up to about 40,000 characters,
+and https://antigravity.google/docs/cli/headless/.
 
-- Project settings are `.gemini/settings.json`, in the project's root folder, and apply only when
-  Gemini CLI runs in that project.
-- `mcpServers.<name>` needs one of `command`, for stdio, `url`, or `httpUrl`; the optional keys
-  include `args`, `env`, `cwd`, `timeout`, `trust`, `includeTools`, and `excludeTools`.
-- Server names must not hold `_`, because a tool's full name is `mcp_<server>_<tool>`, split at the
-  first `_` after `mcp_`. Agenticforge's server names are lowercase letters, digits, and `-`.
-- String values can use `$VAR_NAME`, `${VAR_NAME}`, and `${VAR_NAME:-DEFAULT_VALUE}`. A variable
-  for the project root isn't documented, and neither is a stdio server's working directory
-  without `cwd` (this entry said on 2026-11-16 that it inherits the CLI's working
-  folder, which the pages read on 2026-12-10 don't say). **Observed on 2026-12-27,** with Gemini
-  CLI 0.74.1 in `gemini mcp list` (M4.6): it is the folder Gemini CLI was started in, and in a
-  subfolder of the project the command lists none of the project's servers. Agenticforge's entry
-  passes no `--root`.
-- A stdio server shows as connected only in a trusted folder; `gemini trust` trusts it.
-- Whether the file may hold comments isn't documented: an example in `mcp-server.md` has a `//`
-  line, but no page says comments are allowed. Agenticforge refuses to edit a JSON file with
-  comments, which rewriting it would lose.
+- A project's servers are in `.agents/mcp_config.json`. The CLI loads them together with the
+  user's own, in `~/.gemini/config/mcp_config.json`, and those of its plugins.
+- The top level holds `mcpServers`, an object keyed by server name. A stdio entry needs `command`,
+  and may have `args`, `env`, `cwd`, `disabled`, `enabledTools`, `disabledTools`, `tools`, and
+  `timeoutSeconds`. There is no `type` key, and a remote server has `serverUrl`.
+- Not documented: a variable for the project root, whether variables expand in `args`, a stdio
+  server's working directory without `cwd`, comments in the file, the characters a server name can
+  have, and which file wins when two name the same server.
+- **Observed:** a server starts in the folder that Antigravity CLI was started in, and
+  `"cwd": "."` gives the same folder. In a subfolder of a repository, the CLI still reads the
+  root's `.agents/mcp_config.json`, but starts the servers in the subfolder. `${workspaceFolder}`
+  and `${PWD}` in `args` reach the server as they are written. So Agenticforge's entry passes no
+  `--root`.
+- **Observed:** Antigravity CLI reads neither `.mcp.json` nor `.gemini/settings.json`, so it needs
+  an entry in this file.
+- **Observed:** `agy mcp list` lists only the user's own servers. In a project whose file works, it
+  says that no server is configured.
+- By default, Antigravity asks before it calls an MCP tool. Its settings can allow one, as
+  `mcp(<server>/<tool>)`. `agy -p` can't ask, so it refuses the call. **Observed:** in a folder it
+  hadn't been told to trust, `agy -p` started the servers without asking. What the interactive mode
+  asks first wasn't checked.
 
-### GEMINI-SKILLS and GEMINI-AGENTS
+### ANTIGRAVITY-SKILLS
 
-- Skills (Verified 2026-12-06): `.gemini/skills/` or its alias `.agents/skills/`, and within one
-  tier, such as the workspace, `.agents/skills/` wins.
-- Agents: `.gemini/agents/*.md`, with `name` and `description` required and `tools` optional;
-  marked "a preview feature".
+Verified 2026-12-27, at https://antigravity.google/docs/skills?app=cli.
+
+- A project's skills are in `.agents/skills/<folder>/SKILL.md`, or in the older `.agent/skills/`.
+  The front matter needs `description`. It may have `name`, which is otherwise the folder's name,
+  and `disable-slash-command`.
+- Each skill is also a command, `/<name>`, unless it sets `disable-slash-command: true`.
+- The page doesn't mention `disable-model-invocation`, which each of Doctrina's 13 skills sets, so
+  that a skill starts only when someone types it. **Observed:** Antigravity CLI leaves a skill that
+  sets it out of the list the model sees, and `/<name>` still runs the skill.
+
+### ANTIGRAVITY-AGENTS
+
+Partial, 2026-12-27, at https://antigravity.google/docs/subagents/, for task M4.7 to check again.
+
+- A project's agents are in `.agents/agents/`, each as `<name>.md` or `<name>/agent.md`. The front
+  matter needs `name` and `description`.
+- `tools` is a list of names. When it is left out, the agent gets a default set, which the page
+  doesn't list. The page names `read_file`, `edit_file`, `write_file`, `run_command`, and
+  `send_message`, but the page on permissions has `write_to_file`, so each name needs a check. How
+  `tools` names an MCP tool isn't documented.
+- The page warns of a known issue: a name in `tools` that is misspelled or that Antigravity
+  doesn't have can stop the agent from answering.
+- `mcpServers` is a key too, but its form isn't documented.
+- **Observed:** Antigravity CLI offered the agent in `.agents/agents/<name>.md`, and not the one
+  in `.claude/agents/`. `agy agents` printed nothing in that project.
 
 ## GitHub Copilot (Partial)
 
@@ -584,13 +618,14 @@ points. Every point above still holds, and:
 ### MCP-CLIENTS: the versions clients send
 
 Read on 2026-12-05 for task M4.2, to choose which versions the runtime speaks. Status: Partial.
-Cursor and the Copilot CLI state no version, Claude Code doesn't name its v1 revision, and two
-rows come from the MCP library a client pins rather than from the client's own code.
+Cursor and the Copilot CLI state no version, Claude Code doesn't name its v1 revision, and Codex's
+row comes in part from the MCP library it pins rather than from its own code. Antigravity's row
+replaced Gemini CLI's on 2026-12-27 (M4.9), and comes from a run, not from its documentation.
 
 | Client | Source read | What it sends |
 | --- | --- | --- |
 | OpenAI Codex CLI | `rust-v0.174.0` (2026-12-04): `codex-rs/rmcp-client/src/protocol_mode.rs`, and the `rmcp` crate 3.6.0 at commit `b11a40d889e022087d7f2b8cd23aa28e19ceaf5b`, which `codex-rs/Cargo.toml` pins | By default, `initialize` with 2025-06-18; it doesn't check the version the server returns. An opt-in mode probes `server/discover` with 2026-07-28, and falls back to `initialize` with 2025-06-18 after a non-modern error or 10 s without a reply. Where Codex builds its `initialize` request wasn't read |
-| Gemini CLI | v0.72.0 (2026-12-02), which pins `@modelcontextprotocol/sdk` 1.32.2; that library's `src/types.ts` and `src/client/index.ts` at tag `1.32.2` | `initialize` with 2025-11-25. It accepts 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, or 2024-10-07 back, and closes the connection on any other. Gemini CLI's own client code wasn't read |
+| Antigravity CLI | 1.6.4, run on 2026-12-27 with a script in front of Agenticforge's servers that logged each message | `server/discover`, then `tools/list`, each with 2026-07-28, to a server that answers `server/discover`; it sent no `initialize`. What it sends to a server that doesn't speak 2026-07-28 wasn't checked |
 | GitHub Copilot in VS Code | `microsoft/vscode` at `main` on 2026-12-05, commit not recorded: `src/vs/workbench/contrib/mcp/common/mcpServerRequestHandler.ts` and `src/vs/platform/mcp/common/modelContextProtocol.ts` | `initialize` with 2025-11-25. It doesn't check the version returned, and no 2026-07-28 code was found |
 | GitHub Copilot CLI | https://github.com/github/copilot-cli, its changelog back to 1.0.115 (newest 1.0.121, 2026-12-04), and https://docs.github.com/copilot/concepts/agents/about-copilot-cli | UNVERIFIED: no version stated |
 | Claude Code | https://code.claude.com/docs/en/mcp, undated | Its v1 runtime is built on the MCP TypeScript SDK 1.x, whose revision the page doesn't name. Its v2 runtime, on the SDK 2.0, asks stdio servers whether they support 2026-07-28, uses it with those that do, and connects to the others as v1 does |

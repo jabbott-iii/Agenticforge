@@ -140,7 +140,6 @@ fn plan(project: &Project, named: &[&'static Entry]) -> Result<Planned, Error> {
     if planned.plan.changes.is_empty() && edits.is_empty() && next == recorded.record {
         return Ok(planned);
     }
-    edits.bridge(project, &planned.clients)?;
     edits.finish(&mut planned);
     let closing = recorded.closing(&recorded.entries, &next)?;
     planned.plan.changes.extend(closing);

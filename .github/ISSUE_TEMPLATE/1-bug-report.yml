@@ -46,7 +46,7 @@ body:
         - "Claude Code"
         - "OpenAI Codex"
         - "Cursor"
-        - "Gemini CLI"
+        - "Antigravity"
         - "GitHub Copilot"
         - "Another agent that reads AGENTS.md"
         - "Not specific to a client"

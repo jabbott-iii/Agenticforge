@@ -50,7 +50,7 @@ body:
         - "Claude Code"
         - "OpenAI Codex"
         - "Cursor"
-        - "Gemini CLI"
+        - "Antigravity"
         - "GitHub Copilot"
     validations:
       required: true

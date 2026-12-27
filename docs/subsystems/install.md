@@ -75,8 +75,8 @@ then writes. The design's `expected: Option<u64>` became `Expected`, because `No
 meant: replace whatever the file holds. The design's `RemoveFile { expected: u64 }` took
 `Expected` too, so that a file the user agreed to remove is removed whatever it holds. The
 design's `EditConfig { edit: ConfigEdit }` became a list of edits, made in order, because a plan
-writes each path once (`Overlap`) and one file can need several edits, such as two servers and
-the bridge to `AGENTS.md` in `.gemini/settings.json`.
+writes each path once (`Overlap`) and one file can need several edits, such as one for each of two
+servers in `.mcp.json`.
 
 ## Checks before writing
 
@@ -204,10 +204,9 @@ maintainer's choices on 2026-12-10, and used through `Change::EditConfig`:
   such as `mcpServers.doctrina`: at least two names, each of the ASCII letters, the digits, `_`,
   and `-`, written with `.` between them.
 - **An edit** is `Set`, which puts the entry's fields at its key and makes each object or table
-  above it that is missing; `Remove`; or `AddItem`, which adds a string to a list of strings in a
-  JSON file, as the bridge to `AGENTS.md` does. A `Set` puts a JSON entry where the old one was,
-  or last among its siblings. A `Remove` leaves the JSON objects above the entry, even when they
-  are left empty; in TOML, it takes out the entry's table, header and all.
+  above it that is missing, or `Remove`. A `Set` puts a JSON entry where the old one was, or last
+  among its siblings. A `Remove` leaves the JSON objects above the entry, even when they are left
+  empty; in TOML, it takes out the entry's table, header and all.
 - **What the entry must hold** (`Holds`): nothing, for an entry Agenticforge adds; the hash of
   what Agenticforge wrote, for one it replaces or removes; or anything, once the user agreed at
   the prompt or with `--force`. Otherwise the edit is refused with `EntryProblem::Exists`,
@@ -223,9 +222,8 @@ maintainer's choices on 2026-12-10, and used through `Change::EditConfig`:
   them; no client documents comments in these files (`docs/specs.md`). A file whose top level
   isn't an object is refused with `NotAnObject`.
 - **TOML is edited in place** with `formats::toml`, so only the bytes of the edited table change,
-  and comments and the other tables stay as they are. `AddItem` isn't offered in TOML
-  (`EntryProblem::Unsupported`), and an edit the TOML writer refuses, such as a table under an
-  inline table, is `EntryProblem::Toml`.
+  and comments and the other tables stay as they are. An edit the TOML writer refuses, such as a
+  table under an inline table, is `EntryProblem::Toml`.
 - **Reading.** `Project::read_config(path)` reads a configuration file, after checking each part
   of its path as `Project::read` does, and reads a missing file as an empty one; the commands use
   it to plan. The checks read the file again and make every edit, and the writer reads it once
@@ -285,8 +283,7 @@ clients claude-code codex
 - **Configuration entries** (M4.6, the maintainer's choice on 2026-12-10). After its files, an
   entry lists each entry it has in a client's configuration file, indented by two spaces, in the
   order of the file's path and the key: the path, the key, and the entry's hash ("Configuration
-  files"). An MCP server has no files, only these lines. The bridge to `AGENTS.md` in Gemini
-  CLI's settings isn't listed, since no entry owns it.
+  files"). An MCP server has no files, only these lines.
 - **A rule's second hash.** Since M3.2, a rule's file has a second hash, `general_hash` of what
   Agenticforge wrote: the hash of the rule without its **Project details** values, which
   `update` compares to tell a rule whose values the user filled in from one the user edited

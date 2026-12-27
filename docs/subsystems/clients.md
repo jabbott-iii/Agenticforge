@@ -5,8 +5,9 @@ every agent can follow through `AGENTS.md`, Agent Skills, and MCP, plus bridges 
 clients whose own locations differ ([ADR-0004](../adr/0004-standard-conventions-for-any-llm.md),
 standard conventions for any LLM). This module turns entries into a plan of changes for
 [`install.md`](install.md) to check and apply. Task M2.6 built it in `src/clients/` for rules,
-skills, and the `AGENTS.md` block, task M4.6 added MCP servers and Gemini CLI's bridge to
-`AGENTS.md`, and task M4.7 adds agents.
+skills, and the `AGENTS.md` block, task M4.6 added MCP servers, task M4.9 put Google's Antigravity
+in Gemini CLI's place ([ADR-0020](../adr/0020-antigravity-replaces-gemini-cli.md), Antigravity
+replaces Gemini CLI as a supported client), and task M4.7 adds agents.
 
 ## Why a standard layout plus bridges
 
@@ -31,7 +32,7 @@ doesn't use the client, so an `add` doesn't switch on a bridge by itself:
 | Claude Code | `claude-code` | `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `.claude/settings.json`, `.claude/settings.local.json` |
 | Codex | `codex` | `.codex/`, `AGENTS.override.md` |
 | Cursor | `cursor` | `.cursor/` |
-| Gemini CLI | `gemini-cli` | `.gemini/`, `GEMINI.md` |
+| Antigravity | `antigravity` | `GEMINI.md`, `.agents/mcp_config.json`, `.agents/rules/`, `.agents/agents/`, `.agent/` |
 | GitHub Copilot | `copilot` | `.github/copilot-instructions.md`, `.github/instructions/`, `.github/agents/`, `.github/skills/` |
 
 Built in M2.6 as `Client`, `Client::markers`, and `detect` in `src/clients/mod.rs`, which looks
@@ -42,9 +43,13 @@ for each marker with `Project::contains` in `src/install/`:
 - A marker can be a file, a folder, or a symbolic link; the link counts, and isn't followed. A
   marker inside a folder that is a symbolic link or a file doesn't count, because Agenticforge
   never looks through a link.
-- Each marker was checked against its client's documentation on 2026-12-06 (CC-MEM, CODEX-AGENTS,
-  CODEX-CONFIG, CURSOR-SKILLS, GEMINI-CONTEXT, GEMINI-SETTINGS, COPILOT-INSTR, and COPILOT-SKILLS
-  in [`docs/specs.md`](../specs.md)).
+- `.agents/` alone isn't a marker of Antigravity, because Agenticforge puts every project's skills
+  in `.agents/skills/`. Neither is `.gemini/`, which holds Gemini CLI's settings. A project that has
+  only those needs `--client antigravity`.
+- Each marker was checked against its client's documentation: on 2026-12-06 (CC-MEM, CODEX-AGENTS,
+  CODEX-CONFIG, CURSOR-SKILLS, COPILOT-INSTR, and COPILOT-SKILLS in
+  [`docs/specs.md`](../specs.md)), and Antigravity's on 2026-12-27 (ANTIGRAVITY-CONTEXT,
+  ANTIGRAVITY-MCP, and ANTIGRAVITY-AGENTS).
 
 The record of installed entries keeps the set of clients, and later commands add to it, never
 remove from it (removing a client is in the backlog). Built in M2.7: `add` uses the clients the
@@ -57,26 +62,25 @@ from the binary's own Doctrina commit.
 
 Each row names the register entries in [`docs/specs.md`](../specs.md) it relies on, which the task
 checks again before writing the code. The rows for rules, skills, and the block are built, in M2.6,
-as `plan` in `src/clients/mod.rs`, except the Gemini CLI bridge for the block, which needed the
-JSON writer and came with M4.6, as `agents_md_bridge`. `plan` takes the entries and the clients, and returns a `CreateFile`
-for each file and an `UpdateBlock` for `AGENTS.md`, last, so the block is written after the files
-it lists. It plans each entry once, in the order of the numbers, and each skill's files in the
-order of their paths, in `.agents/skills/` first, then in `.claude/skills/`. M2.7 split `plan` into
-the two parts it is built from, for `add` to use with the record: `files(entry, clients)` returns
-each file of one entry with its path and text, and `block_update(entries)` returns the
+as `plan` in `src/clients/mod.rs`. `plan` takes the entries and the clients, and returns a
+`CreateFile` for each file and an `UpdateBlock` for `AGENTS.md`, last, so the block is written after
+the files it lists. It plans each entry once, in the order of the numbers, and each skill's files in
+the order of their paths, in `.agents/skills/` first, then in `.claude/skills/`. M2.7 split `plan`
+into the two parts it is built from, for `add` to use with the record: `files(entry, clients)`
+returns each file of one entry with its path and text, and `block_update(entries)` returns the
 `UpdateBlock` for `AGENTS.md`. `add` skips the files the record lists, and passes every installed
 entry to `block_update`, not only the new ones, so the block keeps listing the earlier ones;
-choosing `ReplaceFile` for a file an earlier `add` wrote comes with `update` in M3.2. On 2026-12-06 the register entries
-for rules and skills still held: Claude Code reads neither `.agents/skills/` nor anything else
-under `.agents/`, so its skill bridge stays.
+choosing `ReplaceFile` for a file an earlier `add` wrote comes with `update` in M3.2. On 2026-12-06
+the register entries for rules and skills still held: Claude Code reads neither `.agents/skills/`
+nor anything else under `.agents/`, so its skill bridge stays.
 
 | Kind | Standard location | Bridges | Register | Task |
 | --- | --- | --- | --- | --- |
 | Rule | `.claude/rules/<name>.md`, copied as is | none | CC-MEM, AGENTSMD | M2.6 |
-| Skill | `.agents/skills/<name>/`, copied as is | Claude Code: `.claude/skills/<name>/` | SKILLS, CC-SKILL, CODEX-SKILLS, CURSOR-SKILLS, GEMINI-SKILLS, COPILOT-SKILLS | M2.6 |
-| Agent | `.claude/agents/<name>.md` | Copilot: `.github/agents/<name>.agent.md`; Gemini CLI: `.gemini/agents/<name>.md`; Codex: `.codex/agents/<name>.toml`, only if the module lists Codex | CC-AGENT, CURSOR-AGENTS, COPILOT-AGENTS, GEMINI-AGENTS, CODEX-SUBAGENTS | M4.7 |
-| MCP server | an entry in `.mcp.json` | Codex: an entry in `.codex/config.toml`; Cursor: in `.cursor/mcp.json`; Gemini CLI: in `.gemini/settings.json` | CC-MCP, COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, GEMINI-SETTINGS | M4.6 |
-| All | the managed block in `AGENTS.md` | Gemini CLI: `"AGENTS.md"` added to `context.fileName` in `.gemini/settings.json` | AGENTSMD, GEMINI-CONTEXT | M2.6; the bridge, M4.6 |
+| Skill | `.agents/skills/<name>/`, copied as is | Claude Code: `.claude/skills/<name>/` | SKILLS, CC-SKILL, CODEX-SKILLS, CURSOR-SKILLS, ANTIGRAVITY-SKILLS, COPILOT-SKILLS | M2.6 |
+| Agent | `.claude/agents/<name>.md` | Copilot: `.github/agents/<name>.agent.md`; Antigravity: `.agents/agents/<name>.md`; Codex: `.codex/agents/<name>.toml`, only if the module lists Codex | CC-AGENT, CURSOR-AGENTS, COPILOT-AGENTS, ANTIGRAVITY-AGENTS, CODEX-SUBAGENTS | M4.7 |
+| MCP server | an entry in `.mcp.json` | Codex: an entry in `.codex/config.toml`; Cursor: in `.cursor/mcp.json`; Antigravity: in `.agents/mcp_config.json` | CC-MCP, COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, ANTIGRAVITY-MCP | M4.6; Antigravity, M4.9 |
+| All | the managed block in `AGENTS.md` | none | AGENTSMD, ANTIGRAVITY-CONTEXT | M2.6 |
 
 ## The `AGENTS.md` block
 
@@ -128,24 +132,25 @@ names are checked:
 | --- | --- | --- |
 | Claude Code (also read by Cursor and Copilot in VS Code) | `name`, `description`, `tools`, and `readonly` for Cursor, which Claude Code ignores as an unknown field | `tools` lists only the allowed tools; Cursor's `readonly` |
 | GitHub Copilot | `name`, `description`, `tools` | `tools` |
-| Gemini CLI | `name`, `description`, `tools` | `tools` |
+| Antigravity | `name`, `description`, `tools` | `tools`, once M4.7 has checked its names, which the documentation doesn't list |
 | Codex | TOML: `name`, `description`, `developer_instructions`, and `features.*` switches | feature switches only, so most limits can't hold, and the module decides |
 
 ## MCP server entries
 
 Built in M4.6 as `server_entries` in `src/clients/mod.rs`, from the register entries CC-MCP,
-COPILOT-MCP, CODEX-CONFIG, CURSOR-MCP, and GEMINI-SETTINGS, checked again on 2026-12-10. It
-returns one `ServerEntry` for each file: the path, the key, and the fields, in the order they are
-written. Every entry starts the same command, `agenticforge mcp <name>`, found on the user's
-`PATH`, and its key is the module's name. `.mcp.json` gets an entry in every project, since
-Claude Code and Copilot read it and any other client may; each other file only for its client.
+COPILOT-MCP, CODEX-CONFIG, and CURSOR-MCP, checked again on 2026-12-10, and in M4.9 from
+ANTIGRAVITY-MCP, checked on 2026-12-27. It returns one `ServerEntry` for each file: the path, the
+key, and the fields, in the order they are written. Every entry starts the same command,
+`agenticforge mcp <name>`, found on the user's `PATH`, and its key is the module's name. `.mcp.json`
+gets an entry in every project, since Claude Code and Copilot read it and any other client may; each
+other file only for its client.
 
 | File | Entry | For |
 | --- | --- | --- |
 | `.mcp.json` | `"mcpServers": { "<name>": { "command": "agenticforge", "args": ["mcp", "<name>"] } }` | every project |
 | `.codex/config.toml` | `[mcp_servers.<name>]` with `command = "agenticforge"` and `args = ["mcp", "<name>"]` | Codex |
 | `.cursor/mcp.json` | `"mcpServers": { "<name>": { "type": "stdio", "command": "agenticforge", "args": ["mcp", "<name>", "--root", "${workspaceFolder}"] } }` | Cursor |
-| `.gemini/settings.json` | `"mcpServers": { "<name>": { "command": "agenticforge", "args": ["mcp", "<name>"] } }` | Gemini CLI |
+| `.agents/mcp_config.json` | `"mcpServers": { "<name>": { "command": "agenticforge", "args": ["mcp", "<name>"] } }` | Antigravity |
 
 Cursor's entry has `type`, which its documentation marks required. The `.mcp.json` entry has
 none: Claude Code reads an entry with no `type` as stdio, and whether Copilot needs one isn't
@@ -157,20 +162,12 @@ documented (COPILOT-MCP).
 client starts it in. No other client documents a variable for the project root that it expands
 in `args`: Claude Code's `CLAUDE_PROJECT_DIR` is set in the server's environment and needs a
 default, `${CLAUDE_PROJECT_DIR:-.}`, which gives the same folder; and none documents the working
-directory of a stdio server. The checks in the clients on 2026-12-27 (M4.6) showed it for Claude
-Code, Codex, and Gemini CLI: each starts a server in the folder that the client itself was started
-in. So `roadmap` finds the project when the client is started in the project's root. Started in a
-subfolder, Claude Code and Codex still read the project's entries but start the servers there,
-where `roadmap` finds no `docs/roadmap.md`, and Gemini CLI doesn't list the servers at all. Cursor,
-whose entry passes `--root`, and Copilot weren't checked.
-
-**The bridge to `AGENTS.md`** (the maintainer's choice on 2026-12-10): for a project that uses
-Gemini CLI, `agents_md_bridge` returns the edit that adds `"AGENTS.md"` to `context.fileName` in
-`.gemini/settings.json`. Where the settings have no `context.fileName`, it becomes
-`["AGENTS.md", "GEMINI.md"]`, so Gemini CLI still reads its default file; a string there becomes
-a list of that string and `"AGENTS.md"`. A plan adds the bridge whenever it has other changes, as
-it updates the block, and never removes it, since every installed entry relies on it. The record
-doesn't list it.
+directory of a stdio server. The checks in the clients on 2026-12-27 (M4.6 and M4.9) showed it for
+Claude Code, Codex, and Antigravity CLI: each starts a server in the folder that the client itself
+was started in. So `roadmap` finds the project when the client is started in the project's root.
+Started in a subfolder, each still reads the project's entries but starts the servers there, where
+`roadmap` finds no `docs/roadmap.md`. Cursor, whose entry passes `--root`, and Copilot weren't
+checked.
 
 Each of the five clients reads one of these files, so `add` prints no command for the user to
 configure by hand. Copilot in VS Code is the uncertain case: it reads `mcpServers` in a
@@ -193,7 +190,7 @@ setting is on (COPILOT-MCP).
 | Invariant | Test |
 | --- | --- |
 | 1 | `installs_every_catalog_entry_for_every_client` and `plans_each_file_s_text_and_the_block_of_every_entry` in `src/clients/tests.rs`, and the tests in `src/clients/block.rs` (M2.6); end-to-end tests that compare the block with the record after `add`, `update`, and `remove` (M2.7, M3.3). Built for `remove` in M3.3: `remove_deletes_the_files_the_record_lists_and_updates_the_block_and_the_record` in `tests/cli.rs` checks that removing an entry leaves the block and the record that adding the others alone writes, and the unit tests in `src/cli/remove.rs` compare the block with the entries left. Built for `add` in M2.7: `add_with_yes_writes_the_files_the_block_and_the_record_and_exits_with_0` in `tests/cli.rs` compares the block and the record with their snapshots, `add_keeps_the_installed_entries_in_the_block_and_the_record` checks that adding two entries one at a time leaves the same project as adding both at once, and the unit tests in `src/cli/add.rs` compare the block with the entries installed after each `add` |
-| 2, 3 | `plans_exactly_the_layout_for_a_project_with_each_client_s_markers_and_with_none`, `detects_each_client_by_each_of_its_markers`, `detects_no_client_from_the_files_agenticforge_writes`, and `no_marker_is_a_path_that_agenticforge_writes` in `src/clients/tests.rs`, on temporary projects (M2.6); for agents, M4.7 |
-| 4 | built in M4.6: `mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds` and `mcp_entries_are_removed_and_the_other_servers_and_settings_stay` in `tests/cli.rs`, on `tests/fixtures/formats/mcp.json` and `codex-config.toml`, which compare each file with its text before, byte for byte; `mcp_entries_exit_with_3_and_write_nothing_when_an_entry_it_did_not_write_is_in_the_way`; and the tests in `src/install/config.rs` |
+| 2, 3 | `plans_exactly_the_layout_for_a_project_with_each_client_s_markers_and_with_none`, `detects_each_client_by_each_of_its_markers`, `detects_no_client_from_the_files_agenticforge_writes`, and `no_marker_is_a_path_that_agenticforge_writes` in `src/clients/tests.rs`, on temporary projects (M2.6), and `detects_no_client_from_gemini_cli_s_settings` there (M4.9); for agents, M4.7 |
+| 4 | built in M4.6: `mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds` and `mcp_entries_are_removed_and_the_other_servers_and_settings_stay` in `tests/cli.rs`, on `tests/fixtures/formats/mcp.json` and `codex-config.toml`, which compare each file with its text before, byte for byte; `mcp_entries_exit_with_3_and_write_nothing_when_an_entry_it_did_not_write_is_in_the_way`; and the tests in `src/install/config.rs`. Built in M4.9: `mcp_entries_for_antigravity_go_beside_its_own_servers_and_never_in_gemini_cli_s_settings` in `tests/cli.rs` |
 | 6 | built in M4.6: `an_mcp_server_has_an_entry_in_mcp_json_and_in_the_file_of_each_client_that_has_one` and `an_mcp_server_has_only_its_entry_in_mcp_json_for_claude_code_copilot_or_no_client` in `src/clients/tests.rs`, and `mcp_entries_are_added_beside_the_servers_and_settings_each_file_holds` in `tests/cli.rs`, which reads each entry's command back from the four files |
 | 5 | a review step: each task that changes the layout updates `docs/specs.md` in the same change |

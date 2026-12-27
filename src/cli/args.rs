@@ -177,7 +177,7 @@ pub(crate) const SHOW: Command = Command {
 /// The flag of `agenticforge add` that names a client, which takes the client's name after it.
 const CLIENT: Flag = Flag {
     name: "--client",
-    summary: "Also install for this client: claude-code, codex, cursor, gemini-cli, or copilot",
+    summary: "Also install for this client: claude-code, codex, cursor, antigravity, or copilot",
     request: None,
 };
 
@@ -463,7 +463,7 @@ fn parse_add(mut args: impl Iterator<Item = OsString>) -> Result<Request, UsageE
             let Some(name) = args.next() else {
                 return Err(UsageError::MissingArgument {
                     command: CLIENT.name,
-                    what: "a client: claude-code, codex, cursor, gemini-cli, or copilot",
+                    what: "a client: claude-code, codex, cursor, antigravity, or copilot",
                 });
             };
             let Some(client) = Client::ALL.into_iter().find(|client| name == client.name()) else {
@@ -1203,14 +1203,14 @@ mod tests {
             parse_strs(&["add", "1", "--client"]),
             Err(UsageError::MissingArgument {
                 command: "--client",
-                what: "a client: claude-code, codex, cursor, gemini-cli, or copilot",
+                what: "a client: claude-code, codex, cursor, antigravity, or copilot",
             })
         );
     }
 
     #[test]
     fn rejects_a_client_agenticforge_does_not_know() {
-        for client in ["claude", "Codex", "", "--yes"] {
+        for client in ["claude", "Codex", "gemini-cli", "", "--yes"] {
             assert_eq!(
                 parse_strs(&["add", "1", "--client", client]),
                 Err(UsageError::UnknownClient(client.into())),

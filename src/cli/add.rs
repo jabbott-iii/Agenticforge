@@ -140,7 +140,6 @@ fn plan(
     if planned.plan.changes.is_empty() && edits.is_empty() && next == recorded.record {
         return Ok(None);
     }
-    edits.bridge(project, &planned.clients)?;
     edits.finish(&mut planned);
     planned
         .plan

@@ -1,6 +1,7 @@
 # ADR-0018 — A project uses a client when it has one of the client's markers
 
-- **Status:** Accepted (the user's choice on 2026-12-06, in task M2.6)
+- **Status:** Accepted (the user's choice on 2026-12-06, in task M2.6). Antigravity and its markers
+  replace Gemini CLI and its own, from [ADR-0020](0020-antigravity-replaces-gemini-cli.md).
 - **Date:** 2026-12-06
 
 ## Context
