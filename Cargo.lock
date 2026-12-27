@@ -11,9 +11,9 @@ dependencies = [
 
 [[package]]
 name = "cargobay-codec"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "403f8d1355c2038eb41827092bab88dc255787fa458b7d51d2caaaa128df8a2c"
+checksum = "464d21e12a9fe05c0ff3abd512f0ea5f07c05332c2960198b89234b4d39c6e9a"
 
 [[package]]
 name = "xtask"
