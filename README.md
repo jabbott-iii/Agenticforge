@@ -51,8 +51,8 @@ command that starts a new one. Task M4.4 added the first module, the MCP server 
 the binary, even ones the project hasn't installed. Task M4.5 added the second, the MCP server
 `roadmap`: `agenticforge mcp roadmap` lets a coding agent read the project's roadmap tasks and
 decision records, such as the next task it can start, without reading the whole roadmap.
-Task M4.6, which still needs checking with the clients themselves, lets `agenticforge add` put
-both servers in the configuration file of each client the project uses; `agenticforge add` can't
+Task M4.6 lets `agenticforge add` put both servers in the configuration file of each client the
+project uses, from which Claude Code and Codex start them; `agenticforge add` can't
 install an agent until task M4.7. Task M5.1 added the first step of the release pipeline, which
 decides whether a run of the release workflow only checks the build or publishes a release, and
 refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the second, which

@@ -187,9 +187,11 @@ characters; the rest was read only as a summary, and its last part not at all.
 - Claude Code sets `CLAUDE_PROJECT_DIR` in a stdio server's environment, not in its own, so a
   project's `.mcp.json` can use it in `command` or `args` only with a default, such as
   `${CLAUDE_PROJECT_DIR:-.}`.
-- A stdio server's working directory isn't documented (UNVERIFIED). Agenticforge's entry passes no
-  `--root`, so its server serves the folder Claude Code starts it in, which task M4.6's check by
-  hand confirms.
+- A stdio server's working directory isn't documented. **Observed on 2026-12-27,** with Claude
+  Code 2.1.358 in `claude -p` (M4.6): it is the folder Claude Code was started in. Started in a
+  subfolder, Claude Code read the project's `.mcp.json` from two folders up, started its servers
+  in the subfolder, and set `CLAUDE_PROJECT_DIR` to the subfolder too. Agenticforge's entry passes
+  no `--root`, so its server serves that folder.
 - Interactive sessions ask before using a project's `.mcp.json` servers, and a cloned repository
   can't approve its own servers; `claude -p` loads them without asking.
 - Server names added with `claude mcp` use only letters, digits, `-`, and `_`. Claude Code
@@ -265,8 +267,11 @@ Verified 2026-12-06, at https://learn.chatgpt.com/docs/agent-configuration/agent
   denies them in its JSON schema only, not when it reads the file; `strict_config.rs` wasn't
   read (UNVERIFIED).
 - A stdio server's working directory without `cwd`, and whether `${VAR}` expands in `command`,
-  `args`, or `cwd`, aren't documented, and the code that starts the server wasn't read
-  (UNVERIFIED). Agenticforge's entry passes no `--root` and no variable.
+  `args`, or `cwd`, aren't documented, and the code that starts the server wasn't read. Whether
+  `${VAR}` expands is UNVERIFIED. **Observed on 2026-12-27,** with Codex 0.172.0 in `codex exec`
+  (M4.6): the working directory is the folder Codex was started in, or the one its `-C` option
+  names, even when that is a subfolder of the project. Agenticforge's entry passes no `--root` and
+  no variable.
 - **TOML version** (read on 2026-12-04 for `rust-v0.174.0`, released December 4, from
   `codex-rs/Cargo.toml`, `codex-rs/Cargo.lock`, the first part of
   `codex-rs/core/src/config/mod.rs`, and the changelogs of the `toml` crates in
@@ -376,8 +381,11 @@ https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md.
   first `_` after `mcp_`. Agenticforge's server names are lowercase letters, digits, and `-`.
 - String values can use `$VAR_NAME`, `${VAR_NAME}`, and `${VAR_NAME:-DEFAULT_VALUE}`. A variable
   for the project root isn't documented, and neither is a stdio server's working directory
-  without `cwd` (UNVERIFIED; this entry said on 2026-11-16 that it inherits the CLI's working
-  folder, which the pages read on 2026-12-10 don't say). Agenticforge's entry passes no `--root`.
+  without `cwd` (this entry said on 2026-11-16 that it inherits the CLI's working
+  folder, which the pages read on 2026-12-10 don't say). **Observed on 2026-12-27,** with Gemini
+  CLI 0.74.1 in `gemini mcp list` (M4.6): it is the folder Gemini CLI was started in, and in a
+  subfolder of the project the command lists none of the project's servers. Agenticforge's entry
+  passes no `--root`.
 - A stdio server shows as connected only in a trusted folder; `gemini trust` trusts it.
 - Whether the file may hold comments isn't documented: an example in `mcp-server.md` has a `//`
   line, but no page says comments are allowed. Agenticforge refuses to edit a JSON file with

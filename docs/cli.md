@@ -148,7 +148,9 @@ read, and in the configuration file of each other client the project uses: `.cod
 for Codex, `.cursor/mcp.json` for Cursor, and `.gemini/settings.json` for Gemini CLI. Each entry
 runs `agenticforge mcp <name>`, so the client must find `agenticforge` on its `PATH`. Cursor's
 entry adds `--root ${workspaceFolder}`, which Cursor replaces with the project's folder; the other
-entries pass no folder, so the server serves the folder the client starts it in. For Gemini CLI, `add` also adds `"AGENTS.md"`
+entries pass no folder, so the server serves the folder the client starts it in, which for Claude
+Code, Codex, and Gemini CLI is the folder you start the client in. Start them in the project's
+root, because `roadmap` doesn't work from a subfolder. For Gemini CLI, `add` also adds `"AGENTS.md"`
 to `context.fileName` in `.gemini/settings.json`, so Gemini CLI reads the block, and never takes it
 out again. Where the file has no `context.fileName`, it becomes `["AGENTS.md", "GEMINI.md"]`, so
 Gemini CLI still reads `GEMINI.md`. Your clients may ask you to trust the project, or approve its

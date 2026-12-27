@@ -157,8 +157,12 @@ documented (COPILOT-MCP).
 client starts it in. No other client documents a variable for the project root that it expands
 in `args`: Claude Code's `CLAUDE_PROJECT_DIR` is set in the server's environment and needs a
 default, `${CLAUDE_PROJECT_DIR:-.}`, which gives the same folder; and none documents the working
-directory of a stdio server. The check by hand in task M4.6 confirms that Claude Code and Codex
-start the server in the project.
+directory of a stdio server. The checks in the clients on 2026-12-27 (M4.6) showed it for Claude
+Code, Codex, and Gemini CLI: each starts a server in the folder that the client itself was started
+in. So `roadmap` finds the project when the client is started in the project's root. Started in a
+subfolder, Claude Code and Codex still read the project's entries but start the servers there,
+where `roadmap` finds no `docs/roadmap.md`, and Gemini CLI doesn't list the servers at all. Cursor,
+whose entry passes `--root`, and Copilot weren't checked.
 
 **The bridge to `AGENTS.md`** (the maintainer's choice on 2026-12-10): for a project that uses
 Gemini CLI, `agents_md_bridge` returns the edit that adds `"AGENTS.md"` to `context.fileName` in

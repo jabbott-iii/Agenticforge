@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
 their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.5, M5.1 to M5.3, and M5.6 are ticked:
+to M4.6, M5.1 to M5.3, and M5.6 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -40,6 +40,9 @@ its template, and the first module, the MCP server `doctrina`, number 39, lists,
 searches Doctrina's rules and skills for an agent through `agenticforge mcp doctrina`, and the
 second, the MCP server `roadmap`, number 40, reads a project's roadmap tasks and decision records
 for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project, and
+`agenticforge add` registers both servers in the configuration file of each client a project
+uses, keeping the servers and settings already there, and Claude Code and Codex start them from
+those entries, and
 `cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
 release, and refuses a tag that doesn't match the version in `Cargo.toml`, a version with no
 section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
@@ -48,7 +51,7 @@ smoke-tests it, and writes its archive, with a `NOTICE` that names each package 
 compiles in, and the release workflow's dry run builds, smoke-tests, and archives all six targets
 on GitHub for every pull request and push to `main`, and lists each binary's size in the run's
 summary, and `cargo xtask release prepare` chooses the next version from the Conventional
-Commits since the last release and writes it with its section of `CHANGELOG.md`. (2026-12-11)
+Commits since the last release and writes it with its section of `CHANGELOG.md`. (2026-12-27)
 
 Agenticforge will list Doctrina's rules and skills under fixed numbers, copy the ones a user types
 into a project, and install agents and Model Context Protocol (MCP) servers, programs that give AI
@@ -1272,7 +1275,7 @@ with each client a project uses, and runs the servers from its own binary.
   - Accept: on this repository, `next_task` returns the first unblocked task in this file.
   - Verify: `cargo test --workspace --locked roadmap` (expect pass)
 
-- [ ] **M4.6 — clients: register MCP servers with each client**
+- [x] **M4.6 — clients: register MCP servers with each client**
   - Note: the maintainer's choices on 2026-12-10. Only Cursor's entry passes `--root`, as
     `${workspaceFolder}`, for every server; no other client documents a project-root variable it
     expands in `args`, so the others pass none, and the server serves the folder the client
@@ -1294,10 +1297,22 @@ with each client a project uses, and runs the servers from its own binary.
   - Note: `add_with_the_number_of_an_mcp_server_exits_with_2_and_writes_nothing` became the
     `mcp_entries_` tests in `tests/cli.rs`, and the example under "Numbers" in `docs/cli.md` now
     says that only agents are refused. `refuse_modules` became `refuse_agents`.
-  - ⏳ needs the clients: the maintainer checks that `roadmap`'s `next_task`, started by Claude
-    Code and by Codex from the entries `add` wrote, answers from the project, not from another
-    folder.
-  - ⏳ needs the clients: the maintainer checks that Claude Code and Codex list the servers' tools.
+  - Note: the maintainer's choice on 2026-12-27. The two checks in the clients were the
+    maintainer's to do by hand; runs of both clients in their non-interactive modes stand in for
+    them. Those runs leave out the question that an interactive Claude Code session asks before it
+    starts a project's servers.
+  - Note: checked on 2026-12-27, in a scratch project whose entries `add 39 40 --yes` wrote.
+    Claude Code 2.1.358 (`claude -p`) and Codex 0.172.0 (`codex exec`, with the project trusted
+    for that run only) each listed the three tools of `doctrina` and the four of `roadmap`, and
+    `next_task` answered from the project's `docs/roadmap.md`. A script named `agenticforge`,
+    which logged its folder and then ran the real binary, showed that each client starts the
+    servers in the folder it was started in itself. Gemini CLI 0.74.1 (`gemini mcp list`) started
+    and connected to both servers in the project too.
+  - Note: a client started in a subfolder doesn't serve the project's root. In `src/deep`, Claude
+    Code and Codex still read the project's entries, but started the servers in `src/deep`, where
+    `next_task` fails with `found no docs/roadmap.md under the project root "."`, and Claude
+    Code's `CLAUDE_PROJECT_DIR` named `src/deep` too. Gemini CLI listed none of the project's
+    servers there. `docs/cli.md` tells users to start these clients in the project's root.
   - Note (from M4.5): `roadmap` reads the project in the folder that `--root <dir>` names, or the
     folder the client starts it in. Give its entry `--root` with the client's own way to name
     the project root, as `docs/subsystems/clients.md` says, and check that `next_task` answers
