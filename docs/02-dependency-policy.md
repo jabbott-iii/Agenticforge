@@ -20,12 +20,12 @@ result here.
 | Need | Decision | Status |
 | --- | --- | --- |
 | Command-line arguments | Write here, in `src/cli/` | Planned, M2.3 |
-| JSON reading and writing, for client configuration and MCP messages | `cargobay-codec` 0.1, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and it reads all of RFC 8259; the wrapper refuses repeated keys and a byte order mark. `lunaferra-json` 0.1.0 holds no code | Decided, M1.9; wrapped in `src/formats/json.rs`, M4.1 |
+| JSON reading and writing, for client configuration and MCP messages | `cargobay-codec` 0.2, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and it reads all of RFC 8259; the wrapper refuses repeated keys and a byte order mark. `lunaferra-json` 0.1.0 holds no code | Decided, M1.9; wrapped in `src/formats/json.rs`, M4.1 |
 | JSON reading in `xtask`, for the output of `cargo metadata` | The package's reader in `src/formats/json.rs`. Until M4.1, `xtask` had a reader of its own, written in M1.5 before `cargo xtask deps` existed to check a crate | Replaced, M4.1 |
-| TOML reading and writing, for `.codex/config.toml` | `cargobay-codec` 0.1, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and its `Document` edits a file without touching the rest; the wrapper removes and replaces tables by their spans. `lunaferra-toml` 0.1.0 holds no code | Decided, M1.9; wrapped in `src/formats/toml.rs`, M4.1 |
+| TOML reading and writing, for `.codex/config.toml` | `cargobay-codec` 0.2, wrapped in `src/formats/` ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)): first party, and its `Document` edits a file without touching the rest; the wrapper removes and replaces tables by their spans. `lunaferra-toml` 0.1.0 holds no code | Decided, M1.9; wrapped in `src/formats/toml.rs`, M4.1 |
 | YAML front matter in Doctrina's files | Write here: only the subset Doctrina uses (scalars, lists of strings, and maps of strings one level deep), read by `xtask` | Written in `xtask/src/front_matter.rs`, M2.1 |
 | The sections of a Markdown rule | Write here: split a rule at its `## Project details` heading | Written in `src/formats/markdown.rs`, M3.1 |
-| `.tar.gz` and `.zip` archives in `xtask` | The runners' `tar` (Platform) and a stored, uncompressed ZIP written here: `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, which are Cargobay's tasks M10.7 and M10.2 ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | Decided, M1.9; built in `xtask/src/release_build/`, M5.2 |
+| `.tar.gz` and `.zip` archives in `xtask` | The runners' `tar` (Platform) and a stored, uncompressed ZIP written here: `cargobay-codec` 0.2.0 has no DEFLATE or ZIP, which are Cargobay's tasks M10.7 and M10.2 ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | Decided, M1.9; built in `xtask/src/release_build/`, M5.2 |
 | Debian packages and the apt repository's index | Evaluate `dpkg-deb` (Platform) against writing the `ar` and `tar` files here; GnuPG (Platform) signs the index | To evaluate, M6.5 |
 | SHA-256 checksums | The runner's `sha256sum` (Platform); never written here, because hashing is cryptography | Decided, [ADR-0012](adr/0012-first-party-release-and-check-tooling.md) |
 | Telling whether a file changed since it was installed | A 64-bit FNV-1a hash written here, from RFC 9923, used only to detect edits and never for security | Written in `src/install/hash.rs`, M2.5; stored in the record of installed entries, `src/install/record.rs`, M2.7 |
@@ -51,7 +51,13 @@ commit that its repository's `v0.1.0` tag points to.
 | --- | --- | --- | --- | --- | --- | --- |
 | `lunaferra-json` | 0.1.0 | MIT | 1.100 | none | No code: the version reserves the name | Not adopted |
 | `lunaferra-toml` | 0.1.0 | MIT | 1.100 | none | No code: the version reserves the name | Not adopted |
-| `cargobay-codec` | 0.1.0 | Apache-2.0, with a `NOTICE` file | none declared; Cargobay pins Rust 1.100.0 | none, besides a dev dependency for its own tests | JSON and JSONC, TOML 1.1 with an editable document, and QOI images | Adopted for JSON and TOML, the user's choice on 2026-12-04; on `cargo xtask deps`'s first-party list; a dependency of the package from M4.1, which found the same single owner on 2026-12-04 |
+| `cargobay-codec` | 0.2.0 | Apache-2.0, with a `NOTICE` file | none declared; Cargobay pins Rust 1.100.0 | none, besides a dev dependency for its own tests | JSON and JSONC, TOML 1.1 with an editable document, and QOI images | Adopted for JSON and TOML, the user's choice on 2026-12-04; on `cargo xtask deps`'s first-party list; a dependency of the package from M4.1, which found the same single owner on 2026-12-04; 0.2.0 since 2026-12-27 |
+
+`cargobay-codec` moved from 0.1.0 to 0.2.0 on 2026-12-27, when the maintainer merged Dependabot's
+update. The same checks that day found the same owner, license, and `NOTICE` file, still no
+dependencies besides the dev dependency, and source from the commit that Cargobay's `v0.2.0` tag
+points to. The new version splits one function of the TOML parser into smaller ones and adds
+tests. It changes nothing public, so the wrapper in `src/formats/` stayed as it was.
 
 ## Updates
 

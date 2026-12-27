@@ -14,7 +14,7 @@
 // limitations under the License.
 
 //! The ZIP archives of the Windows targets, written stored: each file's bytes kept as they are,
-//! without compression, because `cargobay-codec` 0.1.0 has no DEFLATE (ADR-0016,
+//! without compression, because `cargobay-codec` 0.2.0 has no DEFLATE (ADR-0016,
 //! `cargobay-codec` reads and writes JSON and TOML).
 //!
 //! The format is PKWARE's APPNOTE 6.3.11 (ZIP in `docs/specs.md`). The writer uses only what

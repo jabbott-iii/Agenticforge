@@ -713,7 +713,7 @@ v1.1.0 as the current version. `src/formats/toml.rs` (M4.1) relies on it. Status
   line breaks in multi-line literal strings are normalized, and a parser may support any integer
   or float size.
 
-`cargobay-codec` 0.1.0 parses TOML 1.1 and writes new text as TOML 1.0, which a TOML 1.1 parser
+`cargobay-codec` 0.2.0 parses TOML 1.1 and writes new text as TOML 1.0, which a TOML 1.1 parser
 also reads (ADR-0016). The wrapper in `src/formats/toml.rs` keeps a byte order mark it reads, and
 never writes text before it.
 

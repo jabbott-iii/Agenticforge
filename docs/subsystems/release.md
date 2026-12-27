@@ -150,7 +150,7 @@ runs it once for each target, on that target's runner
    folder, `agenticforge-<version>-<target>/`, with the five files, so unpacking it puts nothing
    else in the current folder. The runner's `tar -czf` writes the `.tar.gz` (TAR in
    `docs/specs.md`). `xtask` writes the `.zip` itself, stored, without compression, because
-   `cargobay-codec` 0.1.0 has no DEFLATE or ZIP, as `docs/02-dependency-policy.md` records. Each
+   `cargobay-codec` 0.2.0 has no DEFLATE or ZIP, as `docs/02-dependency-policy.md` records. Each
    of its entries has the date 1980-01-01 00:00, the earliest that a ZIP holds, so the same files
    always give the same bytes (ZIP and CRC32 in `docs/specs.md`).
 6. The report. Standard output holds three `name=value` lines, `archive`, the archive's file
