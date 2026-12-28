@@ -288,9 +288,9 @@ clients claude-code codex
   Agenticforge wrote: the hash of the rule without its **Project details** values, which
   `update` compares to tell a rule whose values the user filled in from one the user edited
   elsewhere. A file's line holds a path and one or two hashes, `Written` in
-  `src/install/record.rs`, whose `general` is `None` for a skill's file and for a rule recorded
-  before M3.2. No release had the old format, so a record without the second hash still reads,
-  and `update` counts such a rule as edited unless its whole hash matches.
+  `src/install/record.rs`, whose `general` is `None` for a skill's or an agent's file and for a rule
+  recorded before M3.2. No release had the old format, so a record without the second hash still
+  reads, and `update` counts such a rule as edited unless its whole hash matches.
 - **Each entry keeps its own commit,** the user's choice on 2026-12-06, so a record can hold
   entries from two Doctrina commits after an `add` from a newer binary, and `update` (M3.2) knows
   which entries are behind. Each module's entry keeps its own version the same way.
@@ -320,7 +320,8 @@ clients claude-code codex
 - **What a path in it may do.** `add` and `update` only compare the record's paths with the
   paths of the layout, to tell which files are their own; they never read, write, or remove a file
   because the record names it. A file that the layout no longer lists stays in the record and on
-  disk until the entry is removed; no entry has one yet, since every skill has one file. A
+  disk until the entry is removed. No entry has one yet: every skill has one file, and an agent has
+  one only after a new version of its module drops a client that the project uses (M4.7). A
   number, kind, name, or client that this binary's catalog doesn't have is refused, because the
   record is from a newer `agenticforge` or was edited.
 - **What `remove` does with a path in it** (M3.3). `remove` reads and removes the files the record
@@ -355,7 +356,8 @@ running to the next bullet or the end of the section.
    dropped only when the user agrees.
 5. If either file has no section, or has it twice, the rule isn't changed and the plan says why.
 
-A skill is replaced whole when its recorded hashes match; otherwise it is a conflict.
+A skill, and from M4.7 an agent, is replaced whole when its recorded hashes match; otherwise it is a
+conflict.
 
 Built in M3.2 in `update` in `src/cli/update.rs`, with the maintainer's choices on 2026-12-07:
 
@@ -367,7 +369,8 @@ Built in M3.2 in `update` in `src/cli/update.rs`, with the maintainer's choices 
   that is an edit outside its values, and the merge still keeps its values.
 - **An installed rule whose section can't be read** refuses the whole update, with exit code 3,
   and a new text that can't be read is a bug in the catalog, with exit code 1. A rule's file that
-  is too large to read or isn't UTF-8 refuses it too; a skill's file like that is a conflict.
+  is too large to read or isn't UTF-8 refuses it too; a skill's or an agent's file like that is a
+  conflict.
 - **A missing file** is created, and a file that already holds what the update would write is
   left as it is. Either way the record gets its hashes and the entry the new commit.
 

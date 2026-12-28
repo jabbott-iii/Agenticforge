@@ -19,7 +19,7 @@
 
 use std::fmt::Write as _;
 
-use super::{COMMAND, RULES, SKILLS, by_number};
+use super::{AGENTS, COMMAND, RULES, SKILLS, by_number};
 use crate::catalog::{Entry, Kind};
 
 /// The block's heading.
@@ -37,9 +37,9 @@ const RULES_HEADER: &str = "| Rule | File | Applies to |\n| --- | --- | --- |\n"
 
 /// Returns the lines that go between the block's markers for `entries`: a heading; a table of
 /// the rules, each with its file and the patterns of its `paths` front matter, or "every file";
-/// a line that names the skills and where they are; and a line that names the MCP servers and
-/// the command that starts them. Each entry is listed once, in the order of the numbers, and the
-/// text ends with `\n`. Agents aren't listed, because nothing installs them yet (task M4.7).
+/// a line that names the skills and where they are; a line that names the agents and where they
+/// are; and a line that names the MCP servers and the command that starts them. Each entry is
+/// listed once, in the order of the numbers, and the text ends with `\n`.
 ///
 /// # Examples
 ///
@@ -56,57 +56,48 @@ const RULES_HEADER: &str = "| Rule | File | Applies to |\n| --- | --- | --- |\n"
 #[must_use]
 pub fn block(entries: &[&Entry]) -> String {
     let entries = by_number(entries);
-    let of_kind = |kind| -> Vec<&Entry> {
-        entries
+    let mut parts = Vec::new();
+    for kind in Kind::ALL {
+        let of_kind: Vec<&Entry> = entries
             .values()
             .copied()
             .filter(|entry| entry.kind == kind)
-            .collect()
-    };
-    let (rules, skills, servers) = (
-        of_kind(Kind::Rule),
-        of_kind(Kind::Skill),
-        of_kind(Kind::McpServer),
-    );
-    let mut out = format!("{HEADING}\n");
+            .collect();
+        if of_kind.is_empty() {
+            continue;
+        }
+        let names = listed(of_kind.iter().map(|entry| entry.name.to_owned()));
+        parts.push(match kind {
+            Kind::Rule => rules_table(&of_kind),
+            Kind::Skill => format!("Skills are in `{SKILLS}/`: {names}.\n"),
+            Kind::Agent => format!("Agents are in `{AGENTS}/<name>.md`: {names}.\n"),
+            Kind::McpServer => {
+                format!("MCP servers are started with `{COMMAND} mcp <name>`: {names}.\n")
+            }
+        });
+    }
+    if parts.is_empty() {
+        parts.push("Nothing is installed.\n".to_owned());
+    }
+    format!("{HEADING}\n{}", parts.join("\n"))
+}
+
+/// The introduction and the table of `rules`.
+fn rules_table(rules: &[&Entry]) -> String {
+    let mut out = format!("{RULES_INTRO}\n{RULES_HEADER}");
     // Writing to a `String` can't fail.
-    if !rules.is_empty() {
-        out.push_str(RULES_INTRO);
-        out.push('\n');
-        out.push_str(RULES_HEADER);
-        for rule in &rules {
-            let _ = writeln!(
-                out,
-                "| `{}` | {} | {} |",
-                rule.name,
-                listed(
-                    rule.files
-                        .iter()
-                        .map(|file| format!("{RULES}/{}", file.path))
-                ),
-                applies_to(rule.paths),
-            );
-        }
-    }
-    if !skills.is_empty() {
-        if !rules.is_empty() {
-            out.push('\n');
-        }
-        let names = listed(skills.iter().map(|skill| skill.name.to_owned()));
-        let _ = writeln!(out, "Skills are in `{SKILLS}/`: {names}.");
-    }
-    if !servers.is_empty() {
-        if !rules.is_empty() || !skills.is_empty() {
-            out.push('\n');
-        }
-        let names = listed(servers.iter().map(|server| server.name.to_owned()));
+    for rule in rules {
         let _ = writeln!(
             out,
-            "MCP servers are started with `{COMMAND} mcp <name>`: {names}."
+            "| `{}` | {} | {} |",
+            rule.name,
+            listed(
+                rule.files
+                    .iter()
+                    .map(|file| format!("{RULES}/{}", file.path))
+            ),
+            applies_to(rule.paths),
         );
-    }
-    if rules.is_empty() && skills.is_empty() && servers.is_empty() {
-        out.push_str("Nothing is installed.\n");
     }
     out
 }
@@ -233,19 +224,45 @@ Skills are in `.agents/skills/`: `fix-doc-drift`, `next-task`.
         ..DOCS
     };
 
+    const REVIEWER: Entry = Entry {
+        number: 40,
+        kind: Kind::Agent,
+        name: "reviewer",
+        ..NEXT_TASK
+    };
+
+    const WRITER: Entry = Entry {
+        number: 43,
+        name: "writer",
+        ..REVIEWER
+    };
+
     #[test]
-    fn leaves_out_agents_which_nothing_installs_yet() {
-        let agent = Entry {
-            number: 40,
-            kind: Kind::Agent,
-            name: "reviewer",
-            ..NEXT_TASK
-        };
+    fn lists_agents_after_the_skills_with_the_file_each_one_has() {
         assert_eq!(
-            block(&[&RUST, &agent, &NEXT_TASK, &DOCS]),
-            block(&[&RUST, &NEXT_TASK, &DOCS])
+            block(&[&WRITER, &DOCS, &NEXT_TASK, &REVIEWER, &WRITING]),
+            "## Installed by Agenticforge
+
+Read every rule below before you plan, edit, or run project checks. Follow a rule that applies to
+every file throughout the task. Follow a rule with patterns only when your work touches a file
+that one of them matches, including files added to the task later.
+
+| Rule | File | Applies to |
+| --- | --- | --- |
+| `writing` | `.claude/rules/writing.md` | every file |
+
+Skills are in `.agents/skills/`: `next-task`.
+
+Agents are in `.claude/agents/<name>.md`: `reviewer`, `writer`.
+
+MCP servers are started with `agenticforge mcp <name>`: `docs`.
+"
         );
-        assert_eq!(block(&[&agent]), block(&[]));
+        assert_eq!(
+            block(&[&REVIEWER]),
+            "## Installed by Agenticforge\n\nAgents are in `.claude/agents/<name>.md`: \
+             `reviewer`.\n"
+        );
     }
 
     #[test]

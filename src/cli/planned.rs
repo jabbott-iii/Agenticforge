@@ -29,7 +29,7 @@ use std::fmt;
 use std::io::{BufRead, Write};
 
 use super::{Context, Error, Interaction, Output, read_line};
-use crate::catalog::{self, Entry, Kind};
+use crate::catalog::{self, Catalog, Entry, Kind};
 use crate::clients::{self, Client, ServerEntry};
 use crate::install::{
     self, Change, Config, ConfigEdit, ConfigFormat, ConfigKey, Dropped, Expected, Holds, Installed,
@@ -61,35 +61,35 @@ pub(super) struct Recorded {
     text: Option<String>,
     /// The record.
     pub(super) record: Record,
-    /// The catalog's entry for each entry the record lists that this binary's catalog has, under
-    /// the same number, with the same kind and name, by number.
+    /// The catalog's entry for each entry the record lists that the catalog has, under the same
+    /// number, with the same kind and name, by number.
     pub(super) entries: BTreeMap<u32, &'static Entry>,
     /// The clients the project uses: those the record lists, and those its markers show.
     pub(super) clients: BTreeSet<Client>,
 }
 
 impl Recorded {
-    /// Reads the record of `project`, looks up each of its entries and clients, and adds the
-    /// clients that the project's markers show. A record that lists an entry this binary's
-    /// catalog doesn't have is refused.
-    pub(super) fn read(project: &Project) -> Result<Self, Error> {
-        let recorded = Self::read_any(project)?;
+    /// Reads the record of `project`, looks up each of its entries in `catalog` and each of its
+    /// clients, and adds the clients that the project's markers show. A record that lists an entry
+    /// `catalog` doesn't have is refused.
+    pub(super) fn read(catalog: &Catalog, project: &Project) -> Result<Self, Error> {
+        let recorded = Self::read_any(catalog, project)?;
         for (&number, installed) in &recorded.record.entries {
             recorded.known(number, installed)?;
         }
         Ok(recorded)
     }
 
-    /// Reads the record as [`Recorded::read`] does, but keeps an entry that this binary's catalog
-    /// doesn't have, which `remove` can still remove, out of `entries` instead of refusing it.
-    pub(super) fn read_any(project: &Project) -> Result<Self, Error> {
+    /// Reads the record as [`Recorded::read`] does, but keeps an entry that `catalog` doesn't
+    /// have, which `remove` can still remove, out of `entries` instead of refusing it.
+    pub(super) fn read_any(catalog: &Catalog, project: &Project) -> Result<Self, Error> {
         let path = RelPath::fixed(RECORD).map_err(Error::Path)?;
         let text = project.read(&path).map_err(Error::Project)?;
         let record = match &text {
             Some(text) => Record::parse(text).map_err(Error::Record)?,
             None => Record::default(),
         };
-        let entries = recorded_entries(&record);
+        let entries = recorded_entries(catalog, &record);
         let mut clients = recorded_clients(&record)?;
         clients.extend(clients::detect(project).map_err(Error::Clients)?);
         Ok(Self {
@@ -102,7 +102,7 @@ impl Recorded {
     }
 
     /// The catalog's entry for the entry `number`, which the record lists as `installed`, or
-    /// [`Error::RecordedEntry`] when this binary's catalog doesn't have it.
+    /// [`Error::RecordedEntry`] when the catalog doesn't have it.
     pub(super) fn known(
         &self,
         number: u32,
@@ -152,14 +152,15 @@ impl Recorded {
     }
 }
 
-/// The catalog's entry for each entry the record lists that this binary's catalog has: under the
-/// same number, with the same kind and name. A retired number has no entry.
-fn recorded_entries(record: &Record) -> BTreeMap<u32, &'static Entry> {
+/// The entry of `catalog` for each entry the record lists that `catalog` has: under the same
+/// number, with the same kind and name. A retired number has no entry.
+fn recorded_entries(catalog: &Catalog, record: &Record) -> BTreeMap<u32, &'static Entry> {
     record
         .entries
         .iter()
         .filter_map(|(&number, recorded)| {
-            catalog::find(number)
+            catalog
+                .find(number)
                 .ok()
                 .filter(|entry| entry.kind.name() == recorded.kind && entry.name == recorded.name)
                 .map(|entry| (number, entry))
@@ -182,14 +183,13 @@ fn recorded_clients(record: &Record) -> Result<BTreeSet<Client>, Error> {
 }
 
 /// What the record keeps as the source of `entry`: this binary's Doctrina commit for a rule or a
-/// skill, and the version of its module for an agent or an MCP server.
-pub(super) fn source(entry: &Entry) -> Result<&'static str, Error> {
+/// skill, and the version of its module in `catalog` for an agent or an MCP server.
+pub(super) fn source(catalog: &Catalog, entry: &Entry) -> Result<&'static str, Error> {
     if !entry.kind.is_module() {
         return Ok(catalog::DOCTRINA_COMMIT);
     }
-    catalog::MODULES
-        .iter()
-        .find(|module| module.name == entry.name && module.kind.kind() == entry.kind)
+    catalog
+        .module(entry)
         .map(|module| module.version)
         .ok_or(Error::Module(entry.number))
 }
@@ -358,24 +358,25 @@ impl Planned {
         }
     }
 
-    /// Plans the entries that register `entry`, if it is an MCP server, in the configuration files
-    /// of the clients this plan's project uses, adding their edits to `edits`, and returns the
-    /// entries the record will keep for it. `recorded` holds those it keeps now.
+    /// Plans `servers`, the entries that register the server of an MCP server or an agent with the
+    /// clients this plan's project uses, in those clients' configuration files, adding their edits
+    /// to `edits`, and returns the entries the record will keep for it. `recorded` holds those it
+    /// keeps now.
     ///
     /// An entry the record doesn't keep is added, and an entry where it goes that Agenticforge
-    /// didn't write is a conflict. An entry the record keeps stays as it is, unless the entry is
-    /// `behind`, from another version of its module: then it is brought to what `entry` registers
-    /// now, or added again if the user removed it, and one the user changed is a conflict.
+    /// didn't write is a conflict. An entry the record keeps stays as it is, unless it is `behind`,
+    /// from another version of its module: then it is brought to what `servers` holds, or added
+    /// again if the user removed it, and one the user changed is a conflict.
     pub(super) fn settings(
         &mut self,
         edits: &mut Edits,
         project: &Project,
-        entry: &Entry,
+        servers: Vec<ServerEntry>,
         recorded: &Settings,
         behind: bool,
     ) -> Result<Settings, Error> {
         let mut settings = recorded.clone();
-        for server in clients::server_entries(entry, &self.clients).map_err(Error::Clients)? {
+        for server in servers {
             let ServerEntry { path, key, fields } = server;
             let slot = (path.as_str().to_owned(), key.clone());
             let was = recorded.get(&slot).copied();
@@ -797,6 +798,7 @@ fn shown(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::catalog::CATALOG;
     use crate::install::{Field, Fields};
     use crate::temp_project::TempProject;
 
@@ -1368,11 +1370,11 @@ mod tests {
     #[test]
     fn the_source_is_the_doctrina_commit_or_the_version_of_the_module() {
         assert_eq!(
-            source(catalog::find(19).unwrap()).unwrap(),
+            source(&CATALOG, catalog::find(19).unwrap()).unwrap(),
             catalog::DOCTRINA_COMMIT
         );
         assert_eq!(
-            source(catalog::find(33).unwrap()).unwrap(),
+            source(&CATALOG, catalog::find(33).unwrap()).unwrap(),
             catalog::DOCTRINA_COMMIT
         );
         for module in catalog::MODULES {
@@ -1380,7 +1382,12 @@ mod tests {
                 .iter()
                 .find(|entry| entry.name == module.name && entry.kind == module.kind.kind())
                 .unwrap();
-            assert_eq!(source(entry).unwrap(), module.version, "{}", module.name);
+            assert_eq!(
+                source(&CATALOG, entry).unwrap(),
+                module.version,
+                "{}",
+                module.name
+            );
         }
         let doctrina = catalog::find(39).unwrap();
         for entry in [
@@ -1393,7 +1400,7 @@ mod tests {
                 ..*doctrina
             },
         ] {
-            let error = source(&entry).unwrap_err();
+            let error = source(&CATALOG, &entry).unwrap_err();
             assert!(matches!(error, Error::Module(39)), "{error:?}");
         }
     }
@@ -1411,7 +1418,9 @@ mod tests {
         let mut planned = Planned::new(BTreeSet::new(), None);
         let mut edits = Edits::default();
         let project = Project::new(project.root());
-        let settings = planned.settings(&mut edits, &project, doctrina, recorded, behind)?;
+        let servers = clients::server_entries(&CATALOG, doctrina, &planned.clients)
+            .map_err(Error::Clients)?;
+        let settings = planned.settings(&mut edits, &project, servers, recorded, behind)?;
         edits.finish(&mut planned);
         Ok((planned, settings))
     }

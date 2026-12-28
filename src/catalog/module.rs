@@ -19,7 +19,7 @@
 
 use std::fmt;
 
-use super::Kind;
+use super::{Agent, Kind};
 use crate::mcp::{Server, Tool};
 
 /// An agent or an MCP server that Agenticforge carries: one folder under `catalog/agents/` or
@@ -46,13 +46,12 @@ pub struct Module {
     pub tools: &'static [Tool],
 }
 
-/// Whether a module is an agent or an MCP server. Task M4.7 adds what an agent needs to be
-/// installed: the clients that can hold it to its tools, and the tools it may use.
+/// Whether a module is an agent or an MCP server, with what an agent's files need besides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ModuleKind {
     /// An agent: instructions in its `agent.md` that a client runs as an assistant of its own,
-    /// with the module's tools, if it has any.
-    Agent,
+    /// with the module's tools, if it has any, for the clients and with the abilities given here.
+    Agent(Agent),
     /// An MCP server, which serves the module's tools.
     McpServer,
 }
@@ -62,7 +61,7 @@ impl ModuleKind {
     #[must_use]
     pub const fn kind(self) -> Kind {
         match self {
-            ModuleKind::Agent => Kind::Agent,
+            ModuleKind::Agent(_) => Kind::Agent,
             ModuleKind::McpServer => Kind::McpServer,
         }
     }
@@ -75,8 +74,8 @@ impl Module {
     #[must_use]
     pub const fn server(&self) -> Option<Server> {
         match self.kind {
-            ModuleKind::Agent if self.tools.is_empty() => None,
-            ModuleKind::Agent | ModuleKind::McpServer => Some(Server {
+            ModuleKind::Agent(_) if self.tools.is_empty() => None,
+            ModuleKind::Agent(_) | ModuleKind::McpServer => Some(Server {
                 name: self.name,
                 version: self.version,
                 tools: self.tools,
@@ -176,7 +175,7 @@ mod mcp_server_template;
 
 #[cfg(test)]
 mod tests {
-    use super::super::{ENTRIES, File, MODULES, servers};
+    use super::super::{Ability, Client, ENTRIES, File, MODULES, servers};
     use super::*;
     use crate::mcp::{Args, Context, ToolError};
 
@@ -192,6 +191,11 @@ mod tests {
         input_schema: r#"{"type": "object"}"#,
         call: lookup,
     }];
+
+    const AGENT: ModuleKind = ModuleKind::Agent(Agent {
+        clients: &[Client::ClaudeCode],
+        abilities: &[Ability::Edit],
+    });
 
     const fn module(kind: ModuleKind, tools: &'static [Tool]) -> Module {
         Module {
@@ -237,16 +241,16 @@ mod tests {
 
     #[test]
     fn an_agent_has_a_server_only_with_tools() {
-        assert_eq!(described(module(ModuleKind::Agent, &[]).server()), None);
+        assert_eq!(described(module(AGENT, &[]).server()), None);
         assert_eq!(
-            described(module(ModuleKind::Agent, TOOLS).server()),
+            described(module(AGENT, TOOLS).server()),
             Some(("fixture", "1.2.3", vec!["lookup"]))
         );
     }
 
     #[test]
     fn each_module_kind_is_a_kind_of_the_catalog() {
-        assert_eq!(ModuleKind::Agent.kind(), Kind::Agent);
+        assert_eq!(AGENT.kind(), Kind::Agent);
         assert_eq!(ModuleKind::McpServer.kind(), Kind::McpServer);
     }
 
@@ -389,7 +393,15 @@ mod tests {
             (
                 &agent_template::MODULE,
                 include_str!("../../xtask/templates/agent/CHANGELOG.md"),
-                ModuleKind::Agent,
+                ModuleKind::Agent(Agent {
+                    clients: &[
+                        Client::ClaudeCode,
+                        Client::Cursor,
+                        Client::Antigravity,
+                        Client::Copilot,
+                    ],
+                    abilities: &[],
+                }),
                 None,
             ),
             (

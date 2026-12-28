@@ -1,0 +1,66 @@
+=== .agents/agents/reviewer.md
+---
+name: "reviewer"
+description: "Reviews \"code\"."
+tools: ["read_file"]
+inheritMcp: false
+mcpServers: [{"name": "reviewer", "command": "agenticforge", "args": ["mcp", "reviewer"]}]
+---
+
+You review code.
+
+Say "none" when you find nothing.
+=== .agents/agents/writer.md
+---
+name: "writer"
+description: "Writes code."
+tools: ["read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web"]
+inheritMcp: false
+---
+
+You write code.
+=== .claude/agents/reviewer.md
+---
+name: "reviewer"
+description: "Reviews \"code\"."
+tools: Read, Grep, Glob, mcp__reviewer__scan
+readonly: true
+---
+
+You review code.
+
+Say "none" when you find nothing.
+=== .claude/agents/writer.md
+---
+name: "writer"
+description: "Writes code."
+tools: Read, Grep, Glob, Edit, Write, NotebookEdit, Bash, PowerShell, WebFetch, WebSearch
+---
+
+You write code.
+=== .codex/agents/writer.toml
+name = "writer"
+description = "Writes code."
+developer_instructions = """
+You write code.
+"""
+=== .github/agents/reviewer.agent.md
+---
+name: "reviewer"
+description: "Reviews \"code\"."
+tools: ["read", "search", "reviewer/scan"]
+strict-tools-list: true
+---
+
+You review code.
+
+Say "none" when you find nothing.
+=== .github/agents/writer.agent.md
+---
+name: "writer"
+description: "Writes code."
+tools: ["read", "search", "edit", "execute", "web"]
+strict-tools-list: true
+---
+
+You write code.

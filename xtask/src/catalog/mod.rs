@@ -73,13 +73,14 @@ enum Mode {
 }
 
 /// What the catalog holds for an entry: its summary; for a rule, the patterns of its `paths`
-/// front matter; and its files, each as its path in the entry and its path from the repository
-/// root.
+/// front matter; its files, each as its path in the entry and its path from the repository root;
+/// and for an agent, the `description` in the front matter of its `agent.md`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Found {
     summary: Summary,
     paths: Vec<String>,
     files: Vec<(String, String)>,
+    description: Option<String>,
 }
 
 /// Where an entry's summary comes from.
@@ -623,6 +624,7 @@ fn catalog_of(texts: &BTreeMap<String, String>) -> Result<(String, Catalog), Err
                         summary,
                         paths,
                         files,
+                        description: None,
                     },
                 );
             }
@@ -633,6 +635,7 @@ fn catalog_of(texts: &BTreeMap<String, String>) -> Result<(String, Catalog), Err
                         summary: Summary::Text(String::new()),
                         paths: Vec::new(),
                         files: Vec::new(),
+                        description: None,
                     });
                 if *inner == "SKILL.md" {
                     found.summary = Summary::Text(skill_summary(&source, text)?);
@@ -1025,6 +1028,10 @@ pub static ENTRIES: &[Entry] = &[
 /// Every retired number, in order, with the entry it belonged to. A retired number is
 /// never given to another entry.
 pub static RETIRED: &[Retired] = &[];
+
+/// Every agent's description, from the front matter of its `agent.md`, in the order of the
+/// agents' numbers.
+pub static DESCRIPTIONS: &[Description] = &[];
 "
         );
         assert!(index.contains(&format!(
@@ -1082,7 +1089,10 @@ pub static RETIRED: &[Retired] = &[];
         );
         assert!(fixture.read(INDEX).ends_with(
             "pub static RETIRED: &[Retired] = &[Retired {\n    number: 2,\n    kind: Kind::Rule,\n    \
-             name: \"writing\",\n}];\n"
+             name: \"writing\",\n}];\n\n\
+             /// Every agent's description, from the front matter of its `agent.md`, in the order of the\n\
+             /// agents' numbers.\n\
+             pub static DESCRIPTIONS: &[Description] = &[];\n"
         ));
     }
 
@@ -1350,7 +1360,10 @@ pub static RETIRED: &[Retired] = &[];
             "pub static ENTRIES: &[Entry] = &[];\n\n\
              /// Every retired number, in order, with the entry it belonged to. A retired number is\n\
              /// never given to another entry.\n\
-             pub static RETIRED: &[Retired] = &[];\n"
+             pub static RETIRED: &[Retired] = &[];\n\n\
+             /// Every agent's description, from the front matter of its `agent.md`, in the order of the\n\
+             /// agents' numbers.\n\
+             pub static DESCRIPTIONS: &[Description] = &[];\n"
         ));
     }
 
@@ -2074,6 +2087,13 @@ pub static MODULES: &[Module] = &[m4::MODULE, m5::MODULE];
             },
         ],
     },
+"
+        ));
+        assert!(fixture.read(INDEX).ends_with(
+            "pub static DESCRIPTIONS: &[Description] = &[Description {
+    number: 4,
+    text: \"Reviews code.\",
+}];
 "
         ));
         assert_eq!(

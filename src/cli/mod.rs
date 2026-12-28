@@ -16,16 +16,16 @@
 //! The `agenticforge` command line: its arguments, its output, and its exit codes.
 //!
 //! [`run`] is the whole command. The binary calls it with the process's arguments, a [`Context`]
-//! (standard input, whether a person is at the terminal, and the project in the current folder),
-//! standard output, and standard error, and exits with the code it returns. It parses the
-//! arguments against [`COMMANDS`], does what they ask, writes through [`Output`], and gives each
-//! outcome one [`Exit`] code. `agenticforge list` and `show` read the [`catalog`] compiled into
-//! the binary. `agenticforge add`, and `agenticforge` with no arguments at a terminal, plan
-//! entries for the project with [`clients`] and write them with [`install`], reading the numbers
-//! and the answer to "Apply this plan?" from standard input; `agenticforge update` and
-//! `agenticforge remove` plan from the record of installed entries the same way.
-//! `agenticforge mcp <name>` hands standard input to [`mcp::serve`] with standard output. `docs/cli.md` is the user reference, and
-//! `docs/subsystems/cli.md` the design.
+//! (standard input, whether a person is at the terminal, the project in the current folder, and
+//! the [`CATALOG`](catalog::CATALOG) compiled into it), standard output, and standard error, and
+//! exits with the code it returns. It parses the arguments against [`COMMANDS`], does what they
+//! ask, writes through [`Output`], and gives each outcome one [`Exit`] code. `agenticforge list`
+//! and `show` read the catalog. `agenticforge add`, and `agenticforge` with no arguments at a
+//! terminal, plan entries for the project with [`clients`] and write them with [`install`],
+//! reading the numbers and the answer to "Apply this plan?" from standard input;
+//! `agenticforge update` and `agenticforge remove` plan from the record of installed entries the
+//! same way. `agenticforge mcp <name>` hands standard input to [`mcp::serve`] with standard
+//! output. `docs/cli.md` is the user reference, and `docs/subsystems/cli.md` the design.
 //!
 //! # Example
 //!
@@ -38,6 +38,7 @@
 //!     input: std::io::empty(),
 //!     interaction: Interaction::Script,
 //!     project: Project::new("."),
+//!     catalog: catalog::CATALOG,
 //! };
 //! let mut output = Output::new(Vec::new(), Vec::new());
 //! let exit = cli::run(["--version".into()], context, &mut output);
@@ -70,7 +71,7 @@ use std::io::{self, BufRead, Read, Write};
 
 use args::{Request, UsageError};
 
-use crate::catalog::{self, Entry, Kind};
+use crate::catalog::{self, Catalog, Entry, Kind};
 use crate::clients;
 use crate::install::{
     self, ConfigKey, EntryProblem, MergeError, PathError, Project, RecordError, RelPath, RuleText,
@@ -104,6 +105,10 @@ pub struct Context<I> {
     pub interaction: Interaction,
     /// The project that `agenticforge add`, `update`, and `remove` write in: the current folder.
     pub project: Project,
+    /// The catalog whose entries every command lists, prints, and installs, and whose modules'
+    /// servers `agenticforge mcp` runs. The binary passes [`catalog::CATALOG`], and a test can
+    /// pass one with entries of its own.
+    pub catalog: Catalog,
 }
 
 /// Whether `agenticforge` can ask its user a question.
@@ -127,19 +132,7 @@ pub fn run<I: BufRead, O: Write, E: Write>(
     context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Exit {
-    let servers: Vec<mcp::Server> = catalog::servers().collect();
-    run_with(&servers, args, context, output)
-}
-
-/// [`run`], with `servers` as the MCP servers that `agenticforge mcp` can run, so tests can give
-/// it servers of their own. [`run`] gives it the modules' servers, [`catalog::servers`].
-fn run_with<I: BufRead, O: Write, E: Write>(
-    servers: &[mcp::Server],
-    args: impl IntoIterator<Item = OsString>,
-    context: Context<I>,
-    output: &mut Output<O, E>,
-) -> Exit {
-    match try_run(servers, args, context, output) {
+    match try_run(args, context, output) {
         Ok(()) => Exit::Success,
         Err(error) => {
             output.error(&error, error.advice());
@@ -149,11 +142,11 @@ fn run_with<I: BufRead, O: Write, E: Write>(
 }
 
 fn try_run<I: BufRead, O: Write, E: Write>(
-    servers: &[mcp::Server],
     args: impl IntoIterator<Item = OsString>,
     context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Result<(), Error> {
+    let catalog = context.catalog;
     let text: Cow<'static, str> = match args::parse(args).map_err(Error::Usage)? {
         Request::Prompt => return prompt(context, output),
         Request::Add(request) => return add::add(&request, context, output),
@@ -161,15 +154,15 @@ fn try_run<I: BufRead, O: Write, E: Write>(
         Request::Remove(request) => return remove::remove(&request, context, output),
         Request::Help => help(&args::ROOT, COMMANDS.get(1..).unwrap_or_default()).into(),
         Request::Version => version().into(),
-        Request::List(kind) => list(catalog::ENTRIES, kind).into(),
-        Request::Show(number) => main_text(catalog::find(number).map_err(Error::Catalog)?)?.into(),
+        Request::List(kind) => list(catalog.entries, kind).into(),
+        Request::Show(number) => main_text(catalog.find(number).map_err(Error::Catalog)?)?.into(),
         Request::Mcp(args::Mcp { name, root }) => {
-            let Some(server) = servers.iter().find(|server| name == server.name) else {
+            let Some(server) = catalog.servers().find(|server| name == server.name) else {
                 return Err(Error::Usage(UsageError::UnknownServer(name)));
             };
             let root = root.unwrap_or_else(|| context.project.root().to_path_buf());
             return mcp::serve(
-                server,
+                &server,
                 &mcp::Context::new(root),
                 context.input,
                 output.stdout(),
@@ -186,7 +179,7 @@ fn prompt<I: BufRead, O: Write, E: Write>(
     mut context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Result<(), Error> {
-    let entries = list(catalog::ENTRIES, None);
+    let entries = list(context.catalog.entries, None);
     if context.interaction == Interaction::Script {
         return output.result(&entries).map_err(Error::Output);
     }
@@ -394,9 +387,6 @@ enum Error {
     Usage(UsageError),
     /// The number given to `agenticforge show` has no entry.
     Catalog(catalog::Error),
-    /// `agenticforge add` was given the number of an agent, which it can't install yet (task
-    /// M4.7).
-    NotInstallable(&'static Entry),
     /// The catalog's index lacks the main file of the entry with this number.
     Index(u32),
     /// The catalog lists the entry with this number as a module that the binary doesn't have.
@@ -474,9 +464,7 @@ impl Error {
     /// The exit code this failure gives.
     const fn exit(&self) -> Exit {
         match self {
-            Self::Usage(_) | Self::Catalog(_) | Self::NotInstallable(_) | Self::LongLine => {
-                Exit::Usage
-            }
+            Self::Usage(_) | Self::Catalog(_) | Self::LongLine => Exit::Usage,
             Self::Project(install::Error::Io { .. })
             | Self::Input(_)
             | Self::Output(_)
@@ -519,9 +507,6 @@ impl Error {
         match self {
             Self::Usage(_) => "Run `agenticforge --help` to see how to use it.",
             Self::Catalog(_) => "Run `agenticforge list` to see the number of each entry.",
-            Self::NotInstallable(_) => {
-                "Leave its number out: this version installs only rules, skills, and MCP servers."
-            }
             Self::Input(_) => {
                 "Check where standard input comes from: the program that started the server may \
                  have failed."
@@ -533,7 +518,9 @@ impl Error {
             | Self::Index(_)
             | Self::Module(_)
             | Self::Path(_)
-            | Self::Clients(clients::Error::Path { .. })
+            | Self::Clients(
+                clients::Error::Path { .. } | clients::Error::Key(_) | clients::Error::Agent(_),
+            )
             | Self::Merge {
                 error:
                     MergeError {
@@ -572,7 +559,8 @@ impl Error {
                 "Nothing was written. Pass `--force` to replace your changes with the new version, \
                  or leave its entry's number out, then run the command again."
             }
-            Self::Project(install::Error::Io { .. }) | Self::Clients(_) => {
+            Self::Project(install::Error::Io { .. })
+            | Self::Clients(clients::Error::Project(_)) => {
                 "Nothing was written. Check that you can read the project's folders and files."
             }
             Self::Project(_) => {
@@ -623,11 +611,6 @@ impl fmt::Display for Error {
                 f,
                 "the catalog lists entry {number} as a module that this agenticforge doesn't have"
             ),
-            Self::NotInstallable(entry) => write!(
-                f,
-                "entry {} is the {} {}, which this version of agenticforge can't install yet",
-                entry.number, entry.kind, entry.name
-            ),
             Self::Index(number) => {
                 write!(f, "the catalog's index lacks the text of entry {number}")
             }
@@ -675,7 +658,6 @@ impl std::error::Error for Error {
         match self {
             Self::Usage(_)
             | Self::Catalog(_)
-            | Self::NotInstallable(_)
             | Self::Index(_)
             | Self::Module(_)
             | Self::LongLine
@@ -702,6 +684,7 @@ impl std::error::Error for Error {
 mod tests {
     use super::output::tests::Failing;
     use super::*;
+    use crate::catalog::{CATALOG, Module, ModuleKind};
     use crate::temp_project::TempProject;
 
     const HELP: &str = "\
@@ -736,6 +719,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             input,
             interaction: Interaction::Script,
             project: Project::new("no-project"),
+            catalog: CATALOG,
         }
     }
 
@@ -793,6 +777,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             input,
             interaction: Interaction::Terminal,
             project: Project::new(project.root()),
+            catalog: CATALOG,
         };
         let exit = run(std::iter::empty::<OsString>(), context, &mut output);
         let (stdout, stderr) = output.into_parts();
@@ -900,6 +885,7 @@ The full reference: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/c
             input: io::BufReader::new(Gone),
             interaction: Interaction::Terminal,
             project: Project::new("no-project"),
+            catalog: CATALOG,
         };
         let exit = run(std::iter::empty::<OsString>(), context, &mut output);
         let (stdout, stderr) = output.into_parts();
@@ -1243,30 +1229,6 @@ MCP servers:
     }
 
     #[test]
-    fn an_agent_to_add_exits_with_2_and_names_it() {
-        static AGENT: Entry = Entry {
-            number: 41,
-            kind: Kind::Agent,
-            name: "security-reviewer",
-            summary: "Reviews",
-            paths: &[],
-            files: &[],
-        };
-        assert_eq!(
-            report(&Error::NotInstallable(&AGENT)),
-            (
-                Exit::Usage,
-                "error: entry 41 is the agent security-reviewer, which this version of \
-                 agenticforge can't install yet\n\
-                 Leave its number out: this version installs only rules, skills, and MCP \
-                 servers.\n"
-                    .to_owned()
-            )
-        );
-        assert!(std::error::Error::source(&Error::NotInstallable(&AGENT)).is_none());
-    }
-
-    #[test]
     fn a_retired_number_exits_with_2_and_names_its_entry() {
         static RETIRED: catalog::Retired = catalog::Retired {
             number: 2,
@@ -1311,6 +1273,27 @@ MCP servers:
             )
         );
         assert!(std::error::Error::source(&error).is_none());
+    }
+
+    /// The catalog's own entries never cause these errors, so one that does is a bug.
+    #[test]
+    fn an_entry_that_no_client_can_get_exits_with_1_and_asks_for_a_bug_report() {
+        for (error, said) in [
+            (
+                clients::Error::Agent("reviewer"),
+                "the catalog lacks the module, the description, or the instructions of the agent \
+                 reviewer",
+            ),
+            (
+                clients::Error::Key("two.parts"),
+                "couldn't make a key in a client's configuration file for two.parts",
+            ),
+        ] {
+            assert_eq!(
+                report(&Error::Clients(error)),
+                (Exit::Failure, format!("error: {said}\n{BUG_ADVICE}"))
+            );
+        }
     }
 
     /// No path of Agenticforge's own is refused, so this builds the error from a path that is.
@@ -1433,12 +1416,14 @@ MCP servers:
             .ok_or_else(|| mcp::ToolError::new("\"text\" must be a string"))
     }
 
-    /// The servers `agenticforge mcp` can run in these tests: one that works, and one whose
-    /// definition is wrong.
-    const SERVERS: &[mcp::Server] = &[
-        mcp::Server {
+    /// The modules whose servers `agenticforge mcp` can run in these tests: one that works, and
+    /// one whose definition is wrong.
+    const SERVERS: &[Module] = &[
+        Module {
             name: "fixture",
             version: "1.2.3",
+            summary: "Serves the tests",
+            kind: ModuleKind::McpServer,
             tools: &[
                 mcp::Tool {
                     name: "echo",
@@ -1454,9 +1439,11 @@ MCP servers:
                 },
             ],
         },
-        mcp::Server {
+        Module {
             name: "broken",
             version: "1.2.3",
+            summary: "Serves a tool with a wrong name",
+            kind: ModuleKind::McpServer,
             tools: &[mcp::Tool {
                 name: "a b",
                 description: "Has a space in its name",
@@ -1466,14 +1453,24 @@ MCP servers:
         },
     ];
 
-    /// Runs `run_with` on `args` with the fixture servers and `input`, and returns how it ended
-    /// and what it wrote to each stream.
+    /// The context of [`script`], with the modules in [`SERVERS`] for its catalog's.
+    fn serving<I: BufRead>(input: I) -> Context<I> {
+        Context {
+            catalog: Catalog {
+                modules: SERVERS,
+                ..CATALOG
+            },
+            ..script(input)
+        }
+    }
+
+    /// Runs `run` on `args` with the fixture servers and `input`, and returns how it ended and
+    /// what it wrote to each stream.
     fn run_mcp(args: &[&str], input: &str) -> (Exit, String, String) {
         let mut output = Output::new(Vec::new(), Vec::new());
-        let exit = run_with(
-            SERVERS,
+        let exit = run(
             args.iter().map(OsString::from),
-            script(input.as_bytes()),
+            serving(input.as_bytes()),
             &mut output,
         );
         let (stdout, stderr) = output.into_parts();
@@ -1619,7 +1616,7 @@ MCP servers:
     fn mcp_with_a_standard_input_that_fails_exits_with_1() {
         let mut output = Output::new(Vec::new(), Vec::new());
         let args = ["mcp", "fixture"].map(OsString::from);
-        let exit = run_with(SERVERS, args, script(io::BufReader::new(Gone)), &mut output);
+        let exit = run(args, serving(io::BufReader::new(Gone)), &mut output);
         let (stdout, stderr) = output.into_parts();
         assert_eq!(exit, Exit::Failure);
         assert_eq!(stdout, Vec::<u8>::new());
@@ -1636,7 +1633,7 @@ MCP servers:
         let mut output = Output::new(Failing { only_flush: false }, Vec::new());
         let args = ["mcp", "fixture"].map(OsString::from);
         let input = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n";
-        let exit = run_with(SERVERS, args, script(input.as_bytes()), &mut output);
+        let exit = run(args, serving(input.as_bytes()), &mut output);
         assert_eq!(exit, Exit::Failure);
         assert_eq!(
             String::from_utf8(output.into_parts().1).unwrap(),

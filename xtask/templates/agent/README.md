@@ -10,4 +10,5 @@ arguments.
 
 ## What it may touch
 
-Say which files the agent may read and change, and which commands it may run.
+Say which files the agent may read and change, and which commands it may run. Name the clients it
+is installed for, as `mod.rs` lists them: only those that can hold it to that.

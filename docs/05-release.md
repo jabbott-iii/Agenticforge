@@ -37,9 +37,11 @@ task M4.4 added the first module, the MCP server `doctrina`, number 39, whose to
 and search Doctrina's rules and skills when `agenticforge mcp doctrina` runs it, and task M4.5
 added the second, the MCP server `roadmap`, number 40, whose tools read a project's roadmap tasks
 and decision records, task M4.6 made `agenticforge add` register MCP servers in each client's
-configuration file, from which Claude Code and Codex start them, and task M4.9 put Antigravity in
-Gemini CLI's place among those clients, whose CLI starts them too. In milestone M5, task M5.1 added
-`cargo xtask release plan`, which decides
+configuration file, from which Claude Code and Codex start them, task M4.9 put Antigravity in
+Gemini CLI's place among those clients, whose CLI starts them too, and task M4.7 made
+`agenticforge add` install agents, each as a file for every client its module lists, with that
+client's tool limits, though the catalog has no agent until task M4.8. In milestone M5, task M5.1
+added `cargo xtask release plan`, which decides
 whether a run of the release workflow is a dry run or a release, and refuses a tag that doesn't
 match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index, and
 task M5.2 added `cargo xtask release build`, which builds the binary for one target with the

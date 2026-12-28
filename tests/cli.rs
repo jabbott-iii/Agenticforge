@@ -19,6 +19,9 @@
 //! binary does: that `main` passes the arguments through, writes to the real standard output and
 //! standard error, and exits with the code the library returns. The tests of `add` run it in a
 //! temporary copy of a fixture project, and check every file it leaves there.
+//!
+//! The tests of agents, named `agents_`, install two agents that the binary doesn't carry, so they
+//! run the library's `cli::run` in this process, with a catalog of their own.
 
 mod common;
 
@@ -26,9 +29,13 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
+use agenticforge::catalog::{
+    self, Ability, Agent, Catalog, Client, Description, Entry, File, Kind, Module, ModuleKind,
+};
 use agenticforge::cli::{self, Context, Exit, Interaction};
+use agenticforge::formats;
 use agenticforge::install::{self, Project};
-use agenticforge::{catalog, formats};
+use agenticforge::mcp::Tool;
 use common::{TempProject, assert_snapshot};
 
 /// The fixture project's `AGENTS.md`, the project's own text, which `add` keeps.
@@ -79,6 +86,7 @@ fn in_process(args: &[OsString]) -> (Exit, Vec<u8>, Vec<u8>) {
         input: std::io::empty(),
         interaction: Interaction::Script,
         project: Project::new("no-project"),
+        catalog: catalog::CATALOG,
     };
     let exit = cli::run(args.iter().cloned(), context, &mut output);
     let (stdout, stderr) = output.into_parts();
@@ -167,7 +175,7 @@ fn list_with_a_kind_prints_only_that_kind_and_exits_with_0() {
     assert!(text.starts_with("Skills:\n"), "{text}");
     let skills = catalog::ENTRIES
         .iter()
-        .filter(|entry| entry.kind == catalog::Kind::Skill)
+        .filter(|entry| entry.kind == Kind::Skill)
         .count();
     assert_eq!(text.lines().count(), 1 + skills, "{text}");
 }
@@ -260,17 +268,20 @@ fn mcp_with_an_unknown_server_exits_with_2_before_reading_input() {
 }
 
 /// The record with what changes from one Doctrina commit to the next replaced: the commit, as
-/// `<doctrina-commit>`, and each hash of a file, as `<hash>`.
+/// `<doctrina-commit>`, and each hash of a file or an entry, as `<hash>`. The key of an entry in a
+/// configuration file stays.
 fn normalized_record(record: &str) -> String {
+    let is_hash = |word: &str| word.len() == 16 && word.bytes().all(|b| b.is_ascii_hexdigit());
     record
         .replace(catalog::DOCTRINA_COMMIT, "<doctrina-commit>")
         .lines()
         .map(|line| match line.strip_prefix("  ") {
             Some(file) => {
-                let mut words = file.split(' ');
-                let path = words.next().unwrap();
-                let hashes: Vec<&str> = words.map(|_| " <hash>").collect();
-                format!("  {path}{}\n", hashes.concat())
+                let words: Vec<&str> = file
+                    .split(' ')
+                    .map(|word| if is_hash(word) { "<hash>" } else { word })
+                    .collect();
+                format!("  {}\n", words.join(" "))
             }
             None => format!("{line}\n"),
         })
@@ -885,6 +896,585 @@ fn mcp_entries_in_a_json_file_with_comments_exit_with_3_and_write_nothing() {
          Nothing was written. Fix or move what it names, then run the command again.\n",
     );
     assert_eq!(project.contents(), before);
+}
+
+/// The agent `reviewer`, which only reads and searches, with a tool of its own, for every client
+/// but Codex.
+const REVIEWER: Module = Module {
+    name: "reviewer",
+    version: "0.2.0",
+    summary: "Reviews code",
+    kind: ModuleKind::Agent(Agent {
+        clients: &[
+            Client::ClaudeCode,
+            Client::Cursor,
+            Client::Antigravity,
+            Client::Copilot,
+        ],
+        abilities: &[],
+    }),
+    tools: &[Tool {
+        name: "scan",
+        description: "Scans the project",
+        input_schema: r#"{"type": "object"}"#,
+        call: |_, _| Ok("nothing found".to_owned()),
+    }],
+};
+
+/// The agent `writer`, which may do everything, with no tools of its own, for every client.
+const WRITER: Module = Module {
+    name: "writer",
+    version: "1.0.0",
+    summary: "Writes code",
+    kind: ModuleKind::Agent(Agent {
+        clients: &Client::ALL,
+        abilities: &Ability::ALL,
+    }),
+    tools: &[],
+};
+
+/// The entry of [`REVIEWER`].
+const REVIEWER_ENTRY: Entry = Entry {
+    number: 41,
+    kind: Kind::Agent,
+    name: REVIEWER.name,
+    summary: REVIEWER.summary,
+    paths: &[],
+    files: &[File {
+        path: "agent.md",
+        text: "---\nname: \"reviewer\"\ndescription: \"Reviews \\\"code\\\".\"\n---\n\n\
+               You review code.\n\nSay \"none\" when you find nothing.\n",
+    }],
+};
+
+/// A catalog of [`REVIEWER`], number 41, and [`WRITER`], number 42.
+const AGENTS: Catalog = Catalog {
+    entries: &[
+        REVIEWER_ENTRY,
+        Entry {
+            number: 42,
+            name: WRITER.name,
+            summary: WRITER.summary,
+            files: &[File {
+                path: "agent.md",
+                text: "---\nname: \"writer\"\ndescription: \"Writes code.\"\n---\n\n\
+                       You write code.\n",
+            }],
+            ..REVIEWER_ENTRY
+        },
+    ],
+    retired: &[],
+    modules: &[REVIEWER, WRITER],
+    descriptions: &[
+        Description {
+            number: 41,
+            text: "Reviews \"code\".",
+        },
+        Description {
+            number: 42,
+            text: "Writes code.",
+        },
+    ],
+};
+
+/// [`AGENTS`] as an older `agenticforge` had it, whose `reviewer` might do everything, had no
+/// tool of its own, and had other instructions.
+const OLD_AGENTS: Catalog = Catalog {
+    entries: &[Entry {
+        files: &[File {
+            path: "agent.md",
+            text: "---\nname: \"reviewer\"\ndescription: \"Reviews.\"\n---\n\nReview.\n",
+        }],
+        ..REVIEWER_ENTRY
+    }],
+    modules: &[Module {
+        version: "0.1.0",
+        kind: ModuleKind::Agent(Agent {
+            clients: &[Client::ClaudeCode, Client::Copilot],
+            abilities: &Ability::ALL,
+        }),
+        tools: &[],
+        ..REVIEWER
+    }],
+    descriptions: &[Description {
+        number: 41,
+        text: "Reviews.",
+    }],
+    ..AGENTS
+};
+
+/// Runs the library's `cli::run` in this process with `args` in `project`, on `catalog` in place
+/// of the binary's own, with `input` on standard input, and returns how it ended and what it
+/// wrote to each stream.
+fn with_catalog(
+    catalog: Catalog,
+    project: &TempProject,
+    args: &[&str],
+    input: &str,
+) -> (Exit, String, String) {
+    let mut output = cli::Output::new(Vec::new(), Vec::new());
+    let context = Context {
+        input: input.as_bytes(),
+        interaction: Interaction::Script,
+        project: Project::new(project.root()),
+        catalog,
+    };
+    let exit = cli::run(os(args), context, &mut output);
+    let (stdout, stderr) = output.into_parts();
+    (
+        exit,
+        String::from_utf8(stdout).unwrap(),
+        String::from_utf8(stderr).unwrap(),
+    )
+}
+
+/// Runs `args` in `project` on [`AGENTS`], and checks that it exits with 0 after it prints
+/// exactly `stdout`.
+#[track_caller]
+fn assert_agents(project: &TempProject, args: &[&str], stdout: &str) {
+    assert_eq!(
+        with_catalog(AGENTS, project, args, ""),
+        (Exit::Success, stdout.to_owned(), String::new())
+    );
+}
+
+/// [`project_with_every_client`], which also uses GitHub Copilot.
+fn project_with_every_client_and_copilot() -> TempProject {
+    let project = project_with_every_client();
+    project.write(".github/copilot-instructions.md", "");
+    project
+}
+
+/// A copy of the fixture project, which uses Claude Code, that also uses GitHub Copilot.
+fn project_with_copilot() -> TempProject {
+    let project = TempProject::from_fixture("claude-code");
+    project.write(".github/copilot-instructions.md", "");
+    project
+}
+
+/// The files of `project` that hold an agent.
+fn agent_files(project: &TempProject) -> Vec<String> {
+    let mut files = project.files();
+    files.retain(|file| file.contains("/agents/"));
+    files
+}
+
+#[test]
+fn agents_are_written_only_for_the_clients_their_module_lists_each_with_its_tool_limits() {
+    let project = project_with_every_client_and_copilot();
+    assert_agents(
+        &project,
+        &["add", "41,42", "--yes"],
+        "Clients: claude-code, codex, cursor, antigravity, copilot\n\
+         Plan:\n  \
+         create        .claude/agents/reviewer.md\n  \
+         create        .agents/agents/reviewer.md\n  \
+         create        .github/agents/reviewer.agent.md\n  \
+         create        .claude/agents/writer.md\n  \
+         create        .codex/agents/writer.toml\n  \
+         create        .agents/agents/writer.md\n  \
+         create        .github/agents/writer.agent.md\n  \
+         create        .agents/mcp_config.json\n                  \
+         add mcpServers.reviewer, which runs agenticforge mcp reviewer\n  \
+         create        .cursor/mcp.json\n                  \
+         add mcpServers.reviewer, which runs agenticforge mcp reviewer --root ${workspaceFolder}\n  \
+         edit          .mcp.json\n                  \
+         add mcpServers.reviewer, which runs agenticforge mcp reviewer\n  \
+         update block  AGENTS.md\n  \
+         create        .agenticforge/installed\n\
+         Written again from what they hold, with two-space indentation, which may change how a \
+         number is spelled: .mcp.json\n\
+         Done.\n",
+    );
+    let files = agent_files(&project);
+    assert_eq!(
+        files,
+        [
+            ".agents/agents/reviewer.md",
+            ".agents/agents/writer.md",
+            ".claude/agents/reviewer.md",
+            ".claude/agents/writer.md",
+            ".codex/agents/writer.toml",
+            ".github/agents/reviewer.agent.md",
+            ".github/agents/writer.agent.md",
+        ]
+    );
+    let texts: Vec<String> = files
+        .iter()
+        .map(|file| format!("=== {file}\n{}", project.read(file)))
+        .collect();
+    assert_snapshot("add-agents-files.txt", &texts.concat());
+    assert!(
+        project
+            .read("AGENTS.md")
+            .contains("\nAgents are in `.claude/agents/<name>.md`: `reviewer`, `writer`.\n")
+    );
+    assert_record_hashes(&project);
+    assert_snapshot(
+        "add-agents-record.txt",
+        &normalized_record(&project.read(".agenticforge/installed")),
+    );
+}
+
+#[test]
+fn agents_with_tools_have_their_server_registered_with_the_clients_their_module_lists() {
+    let project = project_with_every_client_and_copilot();
+    let added = with_catalog(AGENTS, &project, &["add", "41,42", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    // `writer` has no tools, so no file names it, and `reviewer` isn't for Codex.
+    let user_servers = FIXTURE_MCP_JSON
+        .strip_prefix("{\n  \"mcpServers\": {\n")
+        .and_then(|text| text.strip_suffix("\n  }\n}\n"))
+        .unwrap();
+    let reviewer = json_server("reviewer", "", &[]);
+    assert_eq!(
+        project.read(".mcp.json"),
+        json_file(&[user_servers.to_owned(), reviewer.clone()])
+    );
+    assert_eq!(
+        project.read(".cursor/mcp.json"),
+        json_file(&[json_server(
+            "reviewer",
+            "      \"type\": \"stdio\",\n",
+            &["--root", "${workspaceFolder}"],
+        )])
+    );
+    assert_eq!(
+        project.read(".agents/mcp_config.json"),
+        json_file(&[reviewer])
+    );
+    assert_eq!(project.read(".codex/config.toml"), FIXTURE_CODEX_CONFIG);
+}
+
+#[test]
+fn agents_with_tools_are_served_by_the_command_their_entry_runs() {
+    let project = TempProject::new();
+    let added = with_catalog(AGENTS, &project, &["add", "41", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    let command = json_command(&project.read(".mcp.json"), "reviewer");
+    let (program, args) = command.split_first().unwrap();
+    assert_eq!(program, "agenticforge");
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let call = concat!(
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":"#,
+        r#"{"io.modelcontextprotocol/protocolVersion":"2026-07-28","#,
+        r#""io.modelcontextprotocol/clientCapabilities":{}},"name":"scan","arguments":{}}}"#,
+        "\n",
+    );
+    assert_eq!(
+        with_catalog(AGENTS, &project, &args, call),
+        (
+            Exit::Success,
+            concat!(
+                r#"{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","#,
+                r#""content":[{"type":"text","text":"nothing found"}],"isError":false,"#,
+                r#""_meta":{"io.modelcontextprotocol/serverInfo":"#,
+                r#"{"name":"reviewer","version":"0.2.0"}}}}"#,
+                "\n",
+            )
+            .to_owned(),
+            String::new(),
+        )
+    );
+}
+
+#[test]
+fn agents_go_only_in_the_standard_layout_of_a_project_that_uses_no_client() {
+    let project = TempProject::new();
+    assert_agents(
+        &project,
+        &["add", "41,42", "--yes"],
+        "Clients: none\n\
+         Plan:\n  \
+         create        .claude/agents/reviewer.md\n  \
+         create        .claude/agents/writer.md\n  \
+         create        .mcp.json\n                  \
+         add mcpServers.reviewer, which runs agenticforge mcp reviewer\n  \
+         update block  AGENTS.md\n  \
+         create        .agenticforge/installed\n\
+         Done.\n",
+    );
+    assert_eq!(
+        project.files(),
+        [
+            ".agenticforge/installed",
+            ".claude/agents/reviewer.md",
+            ".claude/agents/writer.md",
+            ".mcp.json",
+            "AGENTS.md",
+        ]
+    );
+    assert_record_hashes(&project);
+}
+
+#[test]
+fn agents_are_left_as_they_are_when_add_runs_again() {
+    let project = project_with_every_client_and_copilot();
+    let added = with_catalog(AGENTS, &project, &["add", "41,42", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    let before = project.contents();
+    assert_agents(
+        &project,
+        &["add", "41,42", "--yes"],
+        "Nothing to add: every entry named is already installed.\n",
+    );
+    assert_agents(
+        &project,
+        &["update", "--yes"],
+        "Nothing to update: the installed entries are up to date.\n",
+    );
+    assert_eq!(project.contents(), before);
+}
+
+#[test]
+fn agents_exit_with_3_and_write_nothing_when_a_file_it_did_not_write_is_in_the_way() {
+    let project = project_with_copilot();
+    project.write(".github/agents/writer.agent.md", "The project's own.\n");
+    let before = project.contents();
+    let plan = "Clients: claude-code, copilot\n\
+                Plan:\n  \
+                create        .claude/agents/writer.md\n  \
+                replace       .github/agents/writer.agent.md  (Agenticforge didn't write it)\n  \
+                update block  AGENTS.md\n  \
+                create        .agenticforge/installed\n";
+    assert_eq!(
+        with_catalog(AGENTS, &project, &["add", "42", "--yes"], ""),
+        (
+            Exit::Refused,
+            plan.to_owned(),
+            "error: \".github/agents/writer.agent.md\" already exists\n\
+             Agenticforge didn't write that file. Pass `--force` to replace it, or move it away, \
+             then run the command again.\n"
+                .to_owned(),
+        )
+    );
+    assert_eq!(project.contents(), before);
+
+    assert_agents(
+        &project,
+        &["add", "42", "--yes", "--force"],
+        &format!("{plan}Done.\n"),
+    );
+    let without_it = project_with_copilot();
+    let added = with_catalog(AGENTS, &without_it, &["add", "42", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    assert_eq!(project.contents(), without_it.contents());
+}
+
+/// [`project_with_copilot`] in which an older `agenticforge` installed `reviewer`.
+fn project_with_an_older_agent() -> TempProject {
+    let project = project_with_copilot();
+    let added = with_catalog(OLD_AGENTS, &project, &["add", "41", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    // The older version might edit files, and had no server.
+    assert!(
+        project
+            .read(".claude/agents/reviewer.md")
+            .contains("Write, ")
+    );
+    assert!(!project.files().contains(&".mcp.json".to_owned()));
+    project
+}
+
+/// Checks that `project` holds what `add 41` writes in [`project_with_copilot`].
+#[track_caller]
+fn assert_agent_updated(project: &TempProject) {
+    let new = project_with_copilot();
+    let added = with_catalog(AGENTS, &new, &["add", "41", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    assert_eq!(project.contents(), new.contents());
+    assert_record_hashes(project);
+}
+
+#[test]
+fn agents_of_an_older_module_version_get_the_limits_and_the_server_of_this_one_on_update() {
+    let project = project_with_an_older_agent();
+    assert_agents(
+        &project,
+        &["update", "--yes"],
+        "Clients: claude-code, copilot\n\
+         Plan:\n  \
+         replace       .claude/agents/reviewer.md\n  \
+         replace       .github/agents/reviewer.agent.md\n  \
+         create        .mcp.json\n                  \
+         add mcpServers.reviewer, which runs agenticforge mcp reviewer\n  \
+         update block  AGENTS.md\n  \
+         replace       .agenticforge/installed\n\
+         Done.\n",
+    );
+    assert_agent_updated(&project);
+}
+
+/// A catalog that lacks a part of an agent is a bug in the binary, so the user is asked to report
+/// it, and the project stays as it was.
+#[test]
+fn agents_the_catalog_lacks_a_part_of_exit_with_1_and_write_nothing() {
+    let without_module = Catalog {
+        modules: &[],
+        ..AGENTS
+    };
+    let without_description = Catalog {
+        descriptions: &[],
+        ..AGENTS
+    };
+    for (catalog, problem) in [
+        (
+            without_module,
+            "the catalog lists entry 41 as a module that this agenticforge doesn't have",
+        ),
+        (
+            without_description,
+            "the catalog lacks the module, the description, or the instructions of the agent \
+             reviewer",
+        ),
+    ] {
+        for (project, args) in [
+            (
+                project_with_every_client_and_copilot(),
+                ["add", "41", "--yes"],
+            ),
+            (project_with_an_older_agent(), ["update", "41", "--yes"]),
+        ] {
+            let before = project.contents();
+            assert_eq!(
+                with_catalog(catalog, &project, &args, ""),
+                (
+                    Exit::Failure,
+                    String::new(),
+                    format!(
+                        "error: {problem}\n\
+                         This is a bug in Agenticforge. Please report it at \
+                         https://github.com/jabbott-iii/Agenticforge/issues.\n"
+                    )
+                ),
+                "{args:?}"
+            );
+            assert_eq!(project.contents(), before);
+        }
+    }
+}
+
+/// What `update` prints for [`project_with_an_older_agent`] when the project changed the file for
+/// GitHub Copilot, before it asks or writes.
+const AGENT_CHANGED_PLAN: &str = "Clients: claude-code, copilot\n\
+                                  Plan:\n  \
+                                  replace       .claude/agents/reviewer.md\n  \
+                                  replace       .github/agents/reviewer.agent.md  (changed since \
+                                  Agenticforge wrote it)\n  \
+                                  create        .mcp.json\n                  \
+                                  add mcpServers.reviewer, which runs agenticforge mcp reviewer\n  \
+                                  update block  AGENTS.md\n  \
+                                  replace       .agenticforge/installed\n";
+
+/// What `update --yes` prints to standard error for the same project.
+const AGENT_CHANGED_ERROR: &str = "error: \".github/agents/reviewer.agent.md\" changed since \
+                                   Agenticforge wrote it\n\
+                                   Nothing was written. Pass `--force` to replace your changes \
+                                   with the new version, or leave its entry's number out, then \
+                                   run the command again.\n";
+
+#[test]
+fn agents_the_project_changed_exit_with_3_on_update_and_are_replaced_with_force() {
+    let project = project_with_an_older_agent();
+    let path = ".github/agents/reviewer.agent.md";
+    project.write(path, &format!("{}Be kind.\n", project.read(path)));
+    let before = project.contents();
+    assert_eq!(
+        with_catalog(AGENTS, &project, &["update", "--yes"], ""),
+        (
+            Exit::Refused,
+            AGENT_CHANGED_PLAN.to_owned(),
+            AGENT_CHANGED_ERROR.to_owned(),
+        )
+    );
+    assert_eq!(project.contents(), before);
+
+    assert_agents(
+        &project,
+        &["update", "--yes", "--force"],
+        &format!("{AGENT_CHANGED_PLAN}Done.\n"),
+    );
+    assert_agent_updated(&project);
+}
+
+#[test]
+fn agents_whose_file_is_not_text_exit_with_3_on_update_and_are_replaced_with_force() {
+    const NOT_TEXT: [u8; 3] = [0xff, 0xfe, b'\n'];
+    let project = project_with_an_older_agent();
+    let path = project.path(".github/agents/reviewer.agent.md");
+    std::fs::write(&path, NOT_TEXT).unwrap();
+    assert_eq!(
+        with_catalog(AGENTS, &project, &["update", "--yes"], ""),
+        (
+            Exit::Refused,
+            AGENT_CHANGED_PLAN.to_owned(),
+            AGENT_CHANGED_ERROR.to_owned(),
+        )
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), NOT_TEXT);
+
+    assert_agents(
+        &project,
+        &["update", "--yes", "--force"],
+        &format!("{AGENT_CHANGED_PLAN}Done.\n"),
+    );
+    assert_agent_updated(&project);
+}
+
+#[test]
+fn agents_get_a_file_for_a_client_the_project_came_to_use_on_update() {
+    let project = TempProject::from_fixture("claude-code");
+    let added = with_catalog(AGENTS, &project, &["add", "41", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    project.write(".github/copilot-instructions.md", "");
+    assert_agents(
+        &project,
+        &["update", "--yes"],
+        "Clients: claude-code, copilot\n\
+         Plan:\n  \
+         create        .github/agents/reviewer.agent.md\n  \
+         update block  AGENTS.md\n  \
+         replace       .agenticforge/installed\n\
+         Done.\n",
+    );
+    assert_agent_updated(&project);
+}
+
+#[test]
+fn agents_are_removed_with_their_server_and_the_other_servers_and_settings_stay() {
+    let project = project_with_every_client_and_copilot();
+    let added = with_catalog(AGENTS, &project, &["add", "41,42", "--yes"], "");
+    assert_eq!(added.0, Exit::Success, "{added:?}");
+    assert_agents(
+        &project,
+        &["remove", "41,42", "--yes"],
+        "Clients: claude-code, codex, cursor, antigravity, copilot\n\
+         Plan:\n  \
+         remove        .agents/agents/reviewer.md\n  \
+         remove        .claude/agents/reviewer.md\n  \
+         remove        .github/agents/reviewer.agent.md\n  \
+         remove        .agents/agents/writer.md\n  \
+         remove        .claude/agents/writer.md\n  \
+         remove        .codex/agents/writer.toml\n  \
+         remove        .github/agents/writer.agent.md\n  \
+         edit          .agents/mcp_config.json\n                  \
+         remove mcpServers.reviewer\n  \
+         edit          .cursor/mcp.json\n                  \
+         remove mcpServers.reviewer\n  \
+         edit          .mcp.json\n                  \
+         remove mcpServers.reviewer\n  \
+         update block  AGENTS.md\n  \
+         replace       .agenticforge/installed\n\
+         Written again from what they hold, with two-space indentation, which may change how a \
+         number is spelled: .agents/mcp_config.json, .cursor/mcp.json, .mcp.json\n\
+         Done.\n",
+    );
+    assert_eq!(agent_files(&project), [] as [String; 0]);
+    assert_eq!(project.read(".mcp.json"), FIXTURE_MCP_JSON);
+    assert_eq!(project.read(".codex/config.toml"), FIXTURE_CODEX_CONFIG);
+    assert_eq!(project.read(".cursor/mcp.json"), json_file(&[]));
+    assert_eq!(project.read(".agents/mcp_config.json"), json_file(&[]));
+    assert!(!project.read(".agenticforge/installed").contains("agent "));
 }
 
 /// The Doctrina commit that `tests/fixtures/rules/rust.md` comes from, which

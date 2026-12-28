@@ -34,7 +34,7 @@ package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 | Module | What it does | May use | Task |
 | --- | --- | --- | --- |
 | `src/formats/` | JSON and TOML readers and writers, and the sections of a Markdown rule | no module; it wraps the `cargobay-codec` crate ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | M1.9, M4.1 |
-| `src/catalog/` | Entry types, numbers, the generated index of embedded content, and the description each module exports | `formats`, `mcp` | M2.2, M4.3 |
+| `src/catalog/` | Entry types, numbers, the generated index of embedded content, and the description each module exports, with the clients an agent is for and what it may do | `formats`, `mcp` | M2.2, M4.3, M4.7 |
 | `src/mcp/` | The MCP runtime: JSON-RPC over stdio, protocol versions, and the tool registry | `formats` | M4.2 |
 | `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated `src/modules.rs` | `catalog`, `mcp`, `formats`, and `install`, only to read the project a server serves (the maintainer's choice on 2026-12-10) | M4.3, M4.5 |
 | `src/install/` | Root-confined reads and writes, plans, managed blocks, edits to entries in configuration files, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1, M4.6 |
@@ -118,5 +118,6 @@ environment variable. The record of installed entries is data, not configuration
 | A roadmap or decision record that is a symbolic link, huge, or not UTF-8, read by the `roadmap` MCP server | `install::Project`, which the server reads through: it never follows a link and reads at most 1 MiB of a file (M4.5) |
 | A Doctrina checkout with symbolic links, huge files, or text that isn't UTF-8 | `cargo xtask sync-doctrina` refuses it (M2.1) |
 | Agenticforge overwrites a user's own file | `install` refuses to replace a file it didn't write, unless the user agrees (M2.5) |
+| An installed agent uses a tool that its job doesn't need, such as one that changes files | `clients` writes each client's own tool limits, and a module lists only clients that can keep its agent from editing files and running commands ([`subsystems/clients.md`](subsystems/clients.md), "Rendering an agent", which also says what a client can't limit; M4.7) |
 | A third-party package, action, or image enters the build | `cargo xtask deps` fails (M1.5) |
 | A rule or agent prompt tells an agent to do something harmful | Catalog content comes only from Doctrina and this repository, both first party, and is reviewed in pull requests |

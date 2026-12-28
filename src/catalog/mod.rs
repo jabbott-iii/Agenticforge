@@ -22,9 +22,12 @@
 //! agents and MCP servers are modules of Markdown and first-party Rust), and each one's `mod.rs`
 //! describes it as a [`Module`]. `cargo xtask catalog` numbers every entry in
 //! `catalog/numbers.txt` and writes the index, [`ENTRIES`] and [`RETIRED`], from that register,
-//! and the list of modules, [`MODULES`], so nothing is read from disk or parsed at run time.
-//! [`find`] turns a number into its entry, and [`servers`] gives the MCP server of each module
-//! that has one.
+//! with each agent's description, [`DESCRIPTIONS`], and the list of modules, [`MODULES`], so
+//! nothing is read from disk or parsed at run time. [`find`] turns a number into its entry, and
+//! [`servers`] gives the MCP server of each module that has one.
+//!
+//! [`CATALOG`] holds the four together, as a [`Catalog`]. Code that installs entries takes the
+//! `Catalog` it installs them from, so a test can install an entry that the binary doesn't carry.
 //!
 //! [ADR-0005]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0005-stable-entry-numbers.md
 //! [ADR-0006]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0006-embedded-doctrina.md
@@ -34,11 +37,15 @@ use std::fmt;
 
 use crate::mcp::Server;
 
+mod agent;
+#[cfg(test)]
+pub(crate) mod fixture;
 mod index;
 mod module;
 
 pub use crate::modules::MODULES;
-pub use index::{DOCTRINA_COMMIT, DOCTRINA_LICENSE, ENTRIES, RETIRED};
+pub use agent::{Ability, Agent, Client, Description, Profile};
+pub use index::{DESCRIPTIONS, DOCTRINA_COMMIT, DOCTRINA_LICENSE, ENTRIES, RETIRED};
 pub use module::{Module, ModuleKind, Version};
 
 /// What kind of entry a number belongs to.
@@ -171,12 +178,83 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Returns the entry with `number`.
+/// A catalog: its entries and retired numbers, and what its modules say about themselves. The
+/// binary has one, [`CATALOG`].
+#[derive(Debug, Clone, Copy)]
+pub struct Catalog {
+    /// Every entry, in the order of their numbers.
+    pub entries: &'static [Entry],
+    /// Every retired number, in order.
+    pub retired: &'static [Retired],
+    /// Every module, each the one that an agent's or an MCP server's entry is for.
+    pub modules: &'static [Module],
+    /// Each agent's description.
+    pub descriptions: &'static [Description],
+}
+
+/// The catalog compiled into the binary.
+pub static CATALOG: Catalog = Catalog {
+    entries: ENTRIES,
+    retired: RETIRED,
+    modules: MODULES,
+    descriptions: DESCRIPTIONS,
+};
+
+impl Catalog {
+    /// Returns the entry with `number`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Retired`] when the number's entry left the catalog, and [`Error::Unknown`] when
+    /// no entry has ever had it.
+    pub fn find(&self, number: u32) -> Result<&'static Entry, Error> {
+        find_in(self.entries, self.retired, number)
+    }
+
+    /// The module that `entry` is for: the one of its kind with its name. A rule and a skill have
+    /// none, and an agent or an MCP server lacks one only when the catalog is wrong.
+    #[must_use]
+    pub fn module(&self, entry: &Entry) -> Option<&'static Module> {
+        self.modules
+            .iter()
+            .find(|module| module.kind.kind() == entry.kind && module.name == entry.name)
+    }
+
+    /// What the files of the agent that `entry` is for are written from. Returns `None` for the
+    /// other kinds, and for an agent only when the catalog is wrong: it has no module, no
+    /// description, or no instructions for the agent.
+    #[must_use]
+    pub fn profile(&self, entry: &Entry) -> Option<Profile> {
+        let module = self.module(entry)?;
+        let ModuleKind::Agent(agent) = module.kind else {
+            return None;
+        };
+        let description = self
+            .descriptions
+            .iter()
+            .find(|description| description.number == entry.number)?;
+        let agent_md = entry.files.iter().find(|file| file.path == "agent.md")?;
+        Some(Profile {
+            name: module.name,
+            description: description.text,
+            instructions: agent::instructions(agent_md.text)?,
+            agent,
+            tools: module.tools,
+        })
+    }
+
+    /// The MCP server of each module that has one, in the order of the modules: every MCP server
+    /// module, and every agent with tools. `agenticforge mcp <name>` runs the one named `name`.
+    pub fn servers(&self) -> impl Iterator<Item = Server> {
+        self.modules.iter().filter_map(Module::server)
+    }
+}
+
+/// Returns the entry of [`CATALOG`] with `number`.
 ///
 /// # Errors
 ///
-/// [`Error::Retired`] when the number's entry left the catalog, and [`Error::Unknown`] when no
-/// entry has ever had it.
+/// Those of [`Catalog::find`].
 ///
 /// # Examples
 ///
@@ -189,18 +267,17 @@ impl std::error::Error for Error {}
 /// # Ok::<(), catalog::Error>(())
 /// ```
 pub fn find(number: u32) -> Result<&'static Entry, Error> {
-    find_in(ENTRIES, RETIRED, number)
+    CATALOG.find(number)
 }
 
-/// The MCP server of each module that has one, in the order of the modules' numbers: every MCP
-/// server module, and every agent with tools. `agenticforge mcp <name>` runs the one named
-/// `name`.
+/// The MCP servers of [`CATALOG`], in the order of their modules' numbers, as
+/// [`Catalog::servers`] gives them.
 pub fn servers() -> impl Iterator<Item = Server> {
-    MODULES.iter().filter_map(Module::server)
+    CATALOG.servers()
 }
 
 /// Returns the entry with `number` from `entries` and `retired`, each in the order of their
-/// numbers, as [`find`] does from the index. The `doctrina` server's tests pass fixture entries.
+/// numbers, as [`Catalog::find`] does. The `doctrina` server's tests pass fixture entries.
 pub(crate) fn find_in(
     entries: &'static [Entry],
     retired: &'static [Retired],
@@ -217,7 +294,9 @@ pub(crate) fn find_in(
 
 #[cfg(test)]
 mod tests {
+    use super::fixture::{AGENTS, REVIEWER, WRITER};
     use super::*;
+    use crate::mcp::{Args, Context, ToolError};
 
     static FIXTURE_ENTRIES: &[Entry] = &[
         Entry {
@@ -252,6 +331,109 @@ mod tests {
         assert_eq!(find(2), Err(Error::Retired(&FIXTURE_RETIRED[0])));
         for unknown in [0, 4, u32::MAX] {
             assert_eq!(find(unknown), Err(Error::Unknown(unknown)));
+        }
+    }
+
+    #[test]
+    fn finds_the_module_of_an_entry_by_its_kind_and_name() {
+        let version = |entry: &Entry| AGENTS.module(entry).map(|module| module.version);
+        assert_eq!(version(&REVIEWER), Some("0.2.0"));
+        assert_eq!(version(&WRITER), Some("1.0.0"));
+        for kind in [Kind::Rule, Kind::Skill, Kind::McpServer] {
+            assert_eq!(version(&Entry { kind, ..REVIEWER }), None, "{kind}");
+        }
+        let name = "missing";
+        assert_eq!(version(&Entry { name, ..REVIEWER }), None);
+        // Every module of the binary's catalog is found, and only an entry that is one has one.
+        for entry in ENTRIES {
+            assert_eq!(
+                CATALOG.module(entry).map(|module| module.name),
+                entry.kind.is_module().then_some(entry.name)
+            );
+        }
+    }
+
+    #[test]
+    fn gives_an_agent_s_profile_from_its_module_its_description_and_its_agent_md() {
+        let reviewer = AGENTS.profile(&REVIEWER).unwrap();
+        assert_eq!(
+            (
+                reviewer.name,
+                reviewer.description,
+                reviewer.instructions,
+                reviewer.agent.abilities,
+            ),
+            (
+                "reviewer",
+                "Reviews \"code\". Use it before merging.",
+                "You review code.\n\nSay \"none\" when you find nothing.\n",
+                &[] as &[Ability],
+            )
+        );
+        assert!(!reviewer.agent.clients.contains(&Client::Codex));
+        let tools: Vec<&str> = reviewer.tools.iter().map(|tool| tool.name).collect();
+        assert_eq!(tools, ["scan", "explain"]);
+        let writer = AGENTS.profile(&WRITER).unwrap();
+        assert_eq!(
+            (writer.name, writer.description, writer.instructions),
+            ("writer", "Writes code.", "You write code.\n")
+        );
+        assert!(writer.tools.is_empty());
+    }
+
+    #[test]
+    fn gives_no_profile_for_an_agent_that_the_catalog_lacks_a_part_of() {
+        let without_module = Catalog {
+            modules: &[],
+            ..AGENTS
+        };
+        let without_descriptions = Catalog {
+            descriptions: &[],
+            ..AGENTS
+        };
+        let without_agent_md = Entry {
+            files: &REVIEWER.files[..1],
+            ..REVIEWER
+        };
+        let without_instructions = Entry {
+            files: &[File {
+                path: "agent.md",
+                text: "---\nname: \"reviewer\"\n---\n",
+            }],
+            ..REVIEWER
+        };
+        for (catalog, entry) in [
+            (without_module, REVIEWER),
+            (without_descriptions, REVIEWER),
+            (AGENTS, without_agent_md),
+            (AGENTS, without_instructions),
+        ] {
+            assert!(catalog.profile(&entry).is_none(), "{catalog:?}, {entry:?}");
+        }
+    }
+
+    #[test]
+    fn gives_no_profile_for_an_entry_that_is_not_an_agent() {
+        for entry in ENTRIES.iter().filter(|entry| entry.kind != Kind::Agent) {
+            assert!(CATALOG.profile(entry).is_none(), "{}", entry.name);
+        }
+    }
+
+    #[test]
+    fn serves_the_tools_of_an_agent_that_has_some() {
+        let servers: Vec<Server> = AGENTS.servers().collect();
+        assert_eq!(
+            servers.iter().map(|server| server.name).collect::<Vec<_>>(),
+            ["reviewer"]
+        );
+        assert_eq!(servers[0].version, "0.2.0");
+        for tool in servers[0].tools {
+            assert_eq!(
+                (tool.call)(&Context::new("."), &Args::default()),
+                Err(ToolError::new("the reviewer's tool")),
+                "{}",
+                tool.name
+            );
         }
     }
 

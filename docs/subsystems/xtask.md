@@ -241,8 +241,9 @@ Built in M2.2, in `xtask/src/catalog/`, as "Entries and numbers", "Summaries", a
 index" in [`catalog.md`](catalog.md) describe. `cargo xtask catalog` reads the Doctrina copy and
 `catalog/numbers.txt`, numbers each new entry, retires each one that left, and writes the
 register and `src/catalog/index.rs`, each only when it differs. The index also carries each
-rule's `paths` front matter (task M2.6). From M4.3, it also reads the agent and MCP server
-modules, numbers them after the skills, and writes `src/modules.rs`. `--rename <old> <new>`
+rule's `paths` front matter (task M2.6) and each agent's `description` (task M4.7). From M4.3, it
+also reads the agent and MCP server modules, numbers them after the skills, and writes
+`src/modules.rs`. `--rename <old> <new>`
 keeps the number of a renamed entry. `--check` writes nothing; it fails when one of the three
 files differs from what the command would write, when a number in the register on `origin/main`,
 which it reads with `git show`, is gone or belongs to another entry, or when a module changed

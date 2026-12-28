@@ -50,14 +50,14 @@ pub(super) const LICENSE_HEADER: &str = "\
 
 /// What the index says about itself, after the license header.
 const PREAMBLE: &str = "
-//! The catalog's index: every entry with its number, summary, and files, and every retired
-//! number with the entry it belonged to.
+//! The catalog's index: every entry with its number, summary, and files, every retired number
+//! with the entry it belonged to, and every agent's description.
 //!
 //! `cargo xtask catalog` writes this file from `catalog/numbers.txt` and the files in
 //! `catalog/`. Never edit it by hand: `cargo xtask catalog --check` fails when it differs from
 //! what the command would write.
 
-use super::{Entry, File, Kind, Retired};
+use super::{Description, Entry, File, Kind, Retired};
 ";
 
 /// The longest line that rustfmt keeps whole, its default `max_width`.
@@ -105,6 +105,7 @@ pub(super) fn write(
     entries: &[(&Line, &Found)],
     retired: &[&Line],
 ) -> String {
+    let descriptions = descriptions(entries);
     let entries = entries
         .iter()
         .map(|(line, found)| {
@@ -192,7 +193,33 @@ pub(super) fn write(
         &Value::Array(retired),
         ";",
     );
+    out.push_str(
+        "\n/// Every agent's description, from the front matter of its `agent.md`, in the order of the\n\
+         /// agents' numbers.\n",
+    );
+    render(
+        &mut out,
+        0,
+        "pub static DESCRIPTIONS: &[Description] = ",
+        &descriptions,
+        ";",
+    );
     out
+}
+
+/// Returns the table of the description that each agent among `entries` has.
+fn descriptions(entries: &[(&Line, &Found)]) -> Value {
+    let descriptions = entries.iter().filter_map(|(line, found)| {
+        let description = found.description.as_ref()?;
+        Some(Value::Struct(
+            "Description",
+            vec![
+                ("number", Value::Plain(line.number.to_string())),
+                ("text", Value::Plain(format!("{description:?}"))),
+            ],
+        ))
+    });
+    Value::Array(descriptions.collect())
 }
 
 /// Returns the Rust for the summary of the entry on `line`: a string literal for a rule or a
@@ -312,6 +339,7 @@ mod tests {
                 .iter()
                 .map(|(path, source)| ((*path).to_owned(), (*source).to_owned()))
                 .collect(),
+            description: None,
         }
     }
 
@@ -322,6 +350,13 @@ mod tests {
             .and_then(|rest| rest.strip_prefix(PREAMBLE))
             .unwrap()
     }
+
+    /// The end of every index in these tests whose catalog has no agent.
+    const NO_AGENTS: &str = "
+/// Every agent's description, from the front matter of its `agent.md`, in the order of the
+/// agents' numbers.
+pub static DESCRIPTIONS: &[Description] = &[];
+";
 
     /// The constants at the top of every index in these tests.
     const CONSTANTS: &str = "
@@ -346,7 +381,7 @@ pub static ENTRIES: &[Entry] = &[];
 /// Every retired number, in order, with the entry it belonged to. A retired number is
 /// never given to another entry.
 pub static RETIRED: &[Retired] = &[];
-"
+{NO_AGENTS}"
             )
         );
     }
@@ -390,7 +425,7 @@ pub static RETIRED: &[Retired] = &[Retired {{
     kind: Kind::Skill,
     name: \"old\",
 }}];
-"
+{NO_AGENTS}"
             )
         );
     }
@@ -467,7 +502,7 @@ pub static RETIRED: &[Retired] = &[
         name: \"go\",
     }},
 ];
-"
+{NO_AGENTS}"
             )
         );
     }
@@ -515,8 +550,62 @@ pub static ENTRIES: &[Entry] = &[Entry {{
 /// Every retired number, in order, with the entry it belonged to. A retired number is
 /// never given to another entry.
 pub static RETIRED: &[Retired] = &[];
-"
+{NO_AGENTS}"
             )
+        );
+    }
+
+    #[test]
+    fn writes_the_description_of_each_agent_after_the_retired_numbers() {
+        let agent = |description: &str| {
+            let mut agent = found("", &[]);
+            agent.summary = Summary::Module;
+            agent.description = Some(description.to_owned());
+            agent
+        };
+        let descriptions = |entries: &[(&Line, &Found)]| {
+            let index = write("0123abc", "catalog/doctrina/LICENSE", entries, &[]);
+            let (_, end) = index
+                .split_once("pub static RETIRED: &[Retired] = &[];\n")
+                .unwrap();
+            end.to_owned()
+        };
+        let rule = line(1, Status::Active, Kind::Rule, "rust");
+        let rust = found("Rust", &[]);
+        let reviewer = line(39, Status::Active, Kind::Agent, "reviewer");
+        let writer = line(41, Status::Active, Kind::Agent, "writer");
+        assert_eq!(
+            descriptions(&[(&rule, &rust), (&reviewer, &agent("Reviews \"code\"."))]),
+            "
+/// Every agent's description, from the front matter of its `agent.md`, in the order of the
+/// agents' numbers.
+pub static DESCRIPTIONS: &[Description] = &[Description {
+    number: 39,
+    text: \"Reviews \\\"code\\\".\",
+}];
+"
+        );
+        // A line break in the text stays an escape, so the literal stays on one line.
+        assert_eq!(
+            descriptions(&[
+                (&reviewer, &agent("Reviews code.")),
+                (&rule, &rust),
+                (&writer, &agent("Writes.\nThen checks.")),
+            ]),
+            "
+/// Every agent's description, from the front matter of its `agent.md`, in the order of the
+/// agents' numbers.
+pub static DESCRIPTIONS: &[Description] = &[
+    Description {
+        number: 39,
+        text: \"Reviews code.\",
+    },
+    Description {
+        number: 41,
+        text: \"Writes.\\nThen checks.\",
+    },
+];
+"
         );
     }
 

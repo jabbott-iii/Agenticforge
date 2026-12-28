@@ -72,10 +72,11 @@ so they can fill them in.
   `tests/`, including the end-to-end tests of the built binary in `tests/cli.rs` (from task
   M2.3) and the check of `docs/cli.md` in `tests/cli_doc.rs` (task M2.3);
   shared test helpers for the integration tests, such as the first-party snapshot helper, in
-  `tests/common/`; the library's own test helpers, `TempProject` and the property tests'
-  generator `TestRng`, in `src/temp_project.rs` and `src/test_rng.rs`, compiled only for its
-  tests; and fixture projects and files in `tests/fixtures/`. There are no fuzz targets, and the
-  one benchmark is `cargo xtask bench` (task M2.8).
+  `tests/common/`; the library's own test helpers, `TempProject`, the property tests' generator
+  `TestRng`, and the fixture agents, in `src/temp_project.rs`, `src/test_rng.rs`, and
+  `src/catalog/fixture.rs`, compiled only for its tests; and fixture projects and files in
+  `tests/fixtures/`. There are no fuzz targets, and the one benchmark is `cargo xtask bench` (task
+  M2.8).
 
 ## Decisions that are the user's
 

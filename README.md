@@ -53,12 +53,13 @@ the binary, even ones the project hasn't installed. Task M4.5 added the second, 
 decision records, such as the next task it can start, without reading the whole roadmap.
 Task M4.6 lets `agenticforge add` put both servers in the configuration file of each client the
 project uses, and task M4.9 made Google's Antigravity one of those clients, instead of Gemini CLI.
-Claude Code, Codex, and Antigravity CLI start the servers from those files; `agenticforge add` can't
-install an agent until task M4.7. Task M5.1 added the first step of the release pipeline, which
-decides whether a run of the release workflow only checks the build or publishes a release, and
-refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the second, which
-builds the binary for one platform, checks that it runs, and packs it into the archive a release
-will publish, with the licenses and a `NOTICE` file that names the code compiled into it.
+Claude Code, Codex, and Antigravity CLI start the servers from those files. Task M4.7 lets
+`agenticforge add` install agents, each only for the clients that can keep it to what it may do,
+though the catalog has no agent until task M4.8. Task M5.1 added the first step of the release
+pipeline, which decides whether a run of the release workflow only checks the build or publishes a
+release, and refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the
+second, which builds the binary for one platform, checks that it runs, and packs it into the archive
+a release will publish, with the licenses and a `NOTICE` file that names the code compiled into it.
 Task M5.3 runs those two steps on GitHub for every pull request and every push to `main`: they
 build, check, and pack the binary for all six platforms, and report each binary's size.
 Task M5.4, which still needs a first release on GitHub to check it, publishes a release when the
@@ -76,10 +77,10 @@ lists every task and what is done.
 
 ## What Agenticforge does
 
-Each item names the roadmap task that builds it. For rules, skills, and MCP servers, the first
-three items and the last two are built, and so are `agenticforge update` in the fourth and the
-`doctrina` and `roadmap` servers in the fifth. The rest is planned: installing agents, the weekly
-pull request from Doctrina, and the `security-reviewer` agent's tool.
+Each item names the roadmap task that builds it. The first three items and the last two are built,
+and so are `agenticforge update` in the fourth and the `doctrina` and `roadmap` servers in the
+fifth. The rest is planned: the weekly pull request from Doctrina, and the first agent,
+`security-reviewer`, with its tool (M4.8).
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
@@ -94,11 +95,12 @@ pull request from Doctrina, and the `security-reviewer` agent's tool.
   agents to `.claude/agents/`, and MCP servers to `.mcp.json`, with a section in `AGENTS.md` that
   lists them for any agent that reads it. For each of Claude Code, OpenAI Codex, Cursor, Google's
   Antigravity, and GitHub Copilot that your project uses, found by files such as `CLAUDE.md` or
-  `.codex/`, it also writes the files that agent reads
+  `.codex/`, it also writes the files that agent reads. It installs an agent only for clients
+  that can keep it from changing files and running commands when its job doesn't call for that
   ([ADR-0004](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0004-standard-conventions-for-any-llm.md),
   [ADR-0018](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md),
   [ADR-0020](https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0020-antigravity-replaces-gemini-cli.md);
-  M2.6, M4.6, M4.9, and M4.7).
+  M2.6, M4.6, M4.7, and M4.9).
 - **It stays in line with Doctrina.** A weekly pull request brings Doctrina's changes into the
   catalog (M3.4), each release carries them, and `agenticforge update` brings a rule's new text
   into your project while keeping the values you filled into its **Project details** section

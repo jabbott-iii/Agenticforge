@@ -1,12 +1,12 @@
 # Contributing to Agenticforge
 
 Agenticforge is a Rust command-line tool (CLI), `agenticforge`, that lists the rules and skills
-of [Doctrina](https://github.com/jabbott-iii/Doctrina) under numbers that never change, and will
-copy the ones a user types into a project. It will also install agents and Model Context Protocol
+of [Doctrina](https://github.com/jabbott-iii/Doctrina) under numbers that never change, and
+copies the ones a user types into a project. It also installs agents and Model Context Protocol
 (MCP) servers, which it carries as modules. MCP is the protocol that AI coding agents use to call
-tools that another program provides. Most of Agenticforge isn't built yet, and the
-[roadmap](docs/roadmap.md) says what is. Agenticforge has one maintainer. This file says how to
-make a contribution that can be merged.
+tools that another program provides. Agenticforge isn't finished, and the
+[roadmap](docs/roadmap.md) says what is built. Agenticforge has one maintainer. This file says how
+to make a contribution that can be merged.
 
 - [`AGENTS.md`](AGENTS.md) holds the working rules for everyone who changes this repository,
   people and coding agents alike, with the repository layout and the everyday commands.
@@ -27,8 +27,8 @@ make a contribution that can be merged.
   ([ADR-0007](docs/adr/0007-agent-and-mcp-server-modules.md), agents and MCP servers as modules).
   Propose one with the "Module request" form first, so the maintainer can say whether it fits.
   Then write it as "Adding an agent or MCP server" below describes. `agenticforge add` installs
-  an MCP server in each client's configuration file (task M4.6), but can't install an agent
-  until task M4.7.
+  an MCP server in each client's configuration file (task M4.6), and an agent as a file for each
+  client that its module lists (task M4.7).
 - **Docs** that are wrong, missing, or hard to follow.
 
 Two kinds of change don't belong here:
@@ -192,9 +192,12 @@ Read the spec of the part you change, in [`docs/subsystems/`](docs/subsystems/),
    folder from its template, gives the module the next number, and writes `src/modules.rs` and the
    index.
 2. Write the module's `summary` in its `mod.rs`, what it does in its `README.md`, and, for an
-   agent, its instructions in `agent.md`. An MCP server's tools go in `mod.rs` or in other Rust
-   files in its folder; [`docs/subsystems/mcp.md`](docs/subsystems/mcp.md) says what a tool may
-   do.
+   agent, its instructions in `agent.md`. An agent's `mod.rs` also says what it may do besides
+   reading files, which is nothing at first, and which clients it is for: only those that can hold
+   it to that, as "Rendering an agent" in
+   [`docs/subsystems/clients.md`](docs/subsystems/clients.md#rendering-an-agent) says. An MCP
+   server's tools go in `mod.rs` or in other Rust files in its folder;
+   [`docs/subsystems/mcp.md`](docs/subsystems/mcp.md) says what a tool may do.
 3. Run the checks in [Checking a change](#checking-a-change).
 
 Once a module is on `main`, any change to a file in its folder other than `README.md` and

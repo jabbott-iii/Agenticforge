@@ -7,7 +7,8 @@ the content into the binary, so nothing is read from disk or the network at run 
 ([ADR-0006](../adr/0006-embedded-doctrina.md)). It lives in `catalog/` and `src/catalog/`, inside
 the one published package ([ADR-0009](../adr/0009-one-published-package.md)). Task M2.1 built
 the Doctrina copy, and task M2.2 the numbers, the summaries, and the index of its rules and
-skills; task M4.3 added the modules, whose format is in [`modules.md`](modules.md).
+skills; task M4.3 added the modules, whose format is in [`modules.md`](modules.md), and task M4.7
+the agents' descriptions and the `Catalog` type.
 
 ## Why an embedded catalog with a number register
 
@@ -120,7 +121,34 @@ pub struct Retired { pub number: u32, pub kind: Kind, pub name: &'static str }
 
 // The entry with a number, or Error::Retired or Error::Unknown.
 pub fn find(number: u32) -> Result<&'static Entry, Error>;
+
+// An agent's `description`, from the front matter of its `agent.md` (M4.7).
+pub struct Description { pub number: u32, pub text: &'static str }
+
+// A whole catalog (M4.7).
+pub struct Catalog {
+    pub entries: &'static [Entry],
+    pub retired: &'static [Retired],
+    pub modules: &'static [Module],           // each agent's and MCP server's (modules.md)
+    pub descriptions: &'static [Description],
+}
+
+// The one compiled into the binary, which `find` and `servers` use.
+pub static CATALOG: Catalog;
+
+impl Catalog {
+    pub fn find(&self, number: u32) -> Result<&'static Entry, Error>;
+    pub fn module(&self, entry: &Entry) -> Option<&'static Module>;
+    // What an agent's files are written from: its name, description, instructions, abilities,
+    // clients, and tools (clients.md, "Rendering an agent").
+    pub fn profile(&self, entry: &Entry) -> Option<Profile>;
+    pub fn servers(&self) -> impl Iterator<Item = Server>;
+}
 ```
+
+**The catalog is passed as a value** (M4.7). `cli` and `clients` take the `Catalog` to list and
+install from, and the binary passes `CATALOG`. The binary has no agent until M4.8, and code that
+behaves differently under test isn't allowed, so the tests of agents pass a catalog that has some.
 
 `catalog/numbers.txt` is the register. It has one line per number, in order, and only
 `cargo xtask catalog` writes it. The first run gave Doctrina's 25 rules the numbers 1 to 25 and
@@ -211,7 +239,9 @@ from what the command would write. The index holds:
   `Entry::paths` (task M2.6). A module's files are its Markdown files: `README.md`,
   `CHANGELOG.md`, and an agent's `agent.md`; its Rust files are compiled in through
   `src/modules.rs` instead (M4.3);
-- and `RETIRED`, every retired number, with the kind and name of the entry it belonged to.
+- `RETIRED`, every retired number, with the kind and name of the entry it belonged to;
+- and `DESCRIPTIONS`, each agent's number and its description (M4.7). The command reads it from the
+  front matter of the agent's `agent.md`, so nothing reads YAML at run time.
 
 **A rule's `paths` are read when the index is written** (the maintainer's choice on 2026-12-06,
 in task M2.6), so the `AGENTS.md` block can name the files each rule applies to without reading
@@ -277,6 +307,7 @@ before it writes anything. It never changes the register. After the sync,
 | 4 | `cargo xtask sync-doctrina --check` in the "Doctrina copy" job of CI; in `xtask/src/sync_doctrina/`, `copies_the_commit_and_rewrites_the_readme_links_that_leave_the_copy`, `check_reports_each_difference_and_writes_nothing`, and the `readme.rs` tests |
 | 5, 6, for modules | in `xtask/src/catalog/`, `refuses_a_module_folder_without_its_files_or_with_others`, `refuses_a_module_s_markdown_that_the_index_cannot_embed`, `takes_a_module_s_markdown_file_at_the_size_limit`, and `refuses_a_symbolic_link_where_a_module_or_its_files_belong` (M4.3) |
 | modules | in `xtask/src/catalog/`, `reads_a_module_and_numbers_it_after_the_skills`, `refuses_an_agent_and_an_mcp_server_of_one_name`, `reports_a_module_folder_or_file_it_cannot_read`, `refreshes_the_index_with_the_modules_as_they_are`, `check_needs_a_new_version_for_a_change_to_what_a_module_installs`, and `check_passes_a_module_whose_only_change_is_a_new_version`; and in `index.rs`, `reads_a_module_s_summary_from_its_mod_rs` (M4.3) |
+| agents | in `xtask/src/catalog/index.rs`, `writes_the_description_of_each_agent_after_the_retired_numbers`; in `src/catalog/mod.rs`, `finds_the_module_of_an_entry_by_its_kind_and_name`, `gives_an_agent_s_profile_from_its_module_its_description_and_its_agent_md`, `gives_no_profile_for_an_agent_that_the_catalog_lacks_a_part_of`, `gives_no_profile_for_an_entry_that_is_not_an_agent`, and `serves_the_tools_of_an_agent_that_has_some`; and the tests in `src/catalog/agent.rs` (M4.7) |
 | 5, 6 | tests in `xtask/src/sync_doctrina/` on fixture checkouts: `refuses_a_symbolic_link_in_the_commit`, `refuses_a_submodule_in_the_commit`, `takes_a_file_at_the_size_limit_and_refuses_one_byte_more`, `refuses_text_that_is_not_utf8`, and `refuses_a_bad_name`; and in `checkout.rs`, `refuses_one_file_past_the_limit_on_the_count` and `refuses_a_path_the_catalog_cannot_hold` |
 | Cursor copies | in `xtask/src/sync_doctrina/`, `leaves_out_the_cursor_copy_of_a_rule_without_reading_it` and `refuses_a_cursor_copy_without_its_rule` on fixture checkouts; in `checkout.rs`, `finds_the_rule_that_a_cursor_copy_copies`, `leaves_out_a_cursor_copy_beside_its_rule`, `refuses_a_cursor_copy_without_its_rule`, `checks_a_cursor_copy_like_any_other_file`, and `counts_only_the_files_it_copies_against_the_limit` (M3.4) |
 | the copy's writes | `replaces_a_symbolic_link_inside_the_copy_without_following_it`, `refuses_a_catalog_folder_that_is_a_symbolic_link`, `refuses_a_copy_that_is_a_file`, and `refuses_a_checkout_with_uncommitted_changes_in_what_it_copies` |

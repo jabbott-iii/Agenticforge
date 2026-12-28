@@ -6,7 +6,7 @@ It has no full-screen interface and no colors ([ADR-0013](../adr/0013-no-unsafe-
 argument parser is written here ([ADR-0002](../adr/0002-no-third-party-code.md)). Task M2.3 built
 the parser, the output, `--help`, `--version`, and the first exit codes in `src/cli/`; task M4.2
 added `mcp`, task M2.4 `list` and `show`, task M2.7 `add`, the number syntax, and the prompt, task
-M3.2 `update`, and task M3.3 `remove`.
+M3.2 `update`, task M3.3 `remove`, and tasks M4.6 and M4.7 the installing of MCP servers and agents.
 [`docs/cli.md`](../cli.md) is the user reference.
 
 ## Why line prompts and a small parser
@@ -81,7 +81,8 @@ M4.2 added the first command after the root, `agenticforge mcp <name>`:
 - `mcp` must be the first argument, spelled in lowercase. It takes one more argument, the
   server's name, which the parser keeps as it was typed for the command to look up in
   `catalog::servers()`, the servers of the modules compiled in (M4.3; until then
-  `mcp::SERVERS`), and, from M4.5, the flag `--root`. A missing name, a name that starts with
+  `mcp::SERVERS`; from M4.7, the servers of `Context::catalog`), and, from M4.5, the flag `--root`.
+  A missing name, a name that starts with
   `-`, and a second name are usage errors, and so is a name that isn't a server, reported before
   standard input is read.
 - `run` takes standard input as well as the output, and only `mcp` reads it: it hands standard
@@ -142,17 +143,16 @@ M2.7 added `agenticforge add` and the prompt, the first commands that read or wr
   `Terminal` when standard input and standard output are both terminals
   (`std::io::IsTerminal`), and `Script` otherwise; and the `Project`, which `main` makes from the
   current folder, `Project::new(".")`. Only `add`, the prompt, and `mcp` use it, so the tests run
-  every other command with `Script` and a folder that doesn't exist.
+  every other command with `Script` and a folder that doesn't exist. M4.7 added a fourth part, the
+  `Catalog` that every command reads. `main` passes `catalog::CATALOG`, and a test can pass one with
+  entries that the binary doesn't have ([`catalog.md`](catalog.md)).
 - **The arguments of `add`.** Its flags may come anywhere after `add`, and `--client` may come
   more than once; every other argument is read as numbers ("Numbers" below). `--client` takes the
   next argument, one of the names of `Client::name`. `add` without numbers, `--client` without a
   client, an unknown client, and an argument that starts with `-` but isn't one of the three flags
   are usage errors.
 - **What `add` does,** in `add` in `src/cli/add.rs`, in this order: it looks up every number in
-  the catalog, so an unknown or retired one exits with code 2 before the project is read; refuses
-  the number of an agent with `Error::NotInstallable`, exit code 2, and the advice to leave it
-  out, until task M4.7 plans agents (the maintainer's choice on 2026-12-09, task M4.3; MCP servers
-  pass since M4.6, in `refuse_agents`); plans,
+  the catalog, so an unknown or retired one exits with code 2 before the project is read; plans,
   as "The record of installed entries" in [`install.md`](install.md) describes; prints the plan;
   checks the plan, with consent to replace the conflicts, so a plan that can't be applied is
   refused before anyone is asked; asks, or takes `--yes`; checks the plan it will apply again;
@@ -164,6 +164,13 @@ M2.7 added `agenticforge add` and the prompt, the first commands that read or wr
   each entry in `entry_conflicts`, which consent turns into `Holds::Anything`. `Edits` gathers the
   edits of each file into one `Change::EditConfig`, reading each file once through
   `Project::read_config`. The record keeps each entry's hash and the module's version.
+- **Agents** (M4.7). An agent's files are planned like a skill's: `clients::files` gives the text of
+  each one, and `add` creates those that the record doesn't list. An agent with tools of its own
+  also gets its server's entries, like an MCP server's. The record keeps the module's version, each
+  file's hash, and each entry's. When the catalog lacks an agent's module, description, or
+  instructions, the catalog is wrong: `add` and `update` write nothing, and exit with code 1 and the
+  advice to report a bug. Until M4.7, `add` refused an agent's number with exit code 2 (the
+  maintainer's choice on 2026-12-09, in task M4.3).
 - **The question.** `Apply this plan? [y/N] `, or, when the plan has conflicts and `--force` wasn't
   given, `Apply this plan, replacing the files Agenticforge didn't write? [y/N] `. The answer is
   `y` or `yes` in any case, with spaces around it or not; anything else, and the end of input,
@@ -337,7 +344,7 @@ same codes.
 | --- | --- |
 | 0 | Success, including a prompt the user left empty |
 | 1 | The operation failed while running, for example a file couldn't be written, `agenticforge mcp` couldn't read standard input, or a rule in the catalog can't be merged, which is a bug |
-| 2 | The command line or the typed numbers were invalid, including an unknown kind, a number that no entry has or that is retired, the number of an agent given to `add`, and an unknown MCP server |
+| 2 | The command line or the typed numbers were invalid, including an unknown kind, a number that no entry has or that is retired, and an unknown MCP server |
 | 3 | The plan was refused before anything was written: a symbolic link, a path outside the root, a file or a configuration entry Agenticforge didn't write, a configuration file that can't be read as JSON or TOML, a record that lists an entry or a client the binary doesn't have, except for an entry that `remove` removes, or, for `update` and `remove`, a file or a configuration entry the user changed, and, for `update`, a value the plan drops or a rule whose **Project details** can't be read |
 | 4 | The user declined the plan, or input wasn't a terminal and `--yes` was missing |
 
@@ -358,8 +365,9 @@ same codes.
 | 4, for the command line | unit tests in `src/cli/args.rs` for each form of argument and each error, including an empty argument, one that isn't UTF-8, and one with control characters; end-to-end tests in `tests/cli.rs` of `--help`, `--version`, an unknown flag, and a standard output that fails (M2.3) |
 | `list` and `show` | unit tests in `src/cli/args.rs` for `--kind` and the number of `show`, each with every error, and in `src/cli/mod.rs` for the layout of `list` with fixture entries, the shortening of a summary, every entry of the catalog within 100 characters, the text `show` prints for a rule and a skill, and each error with its exit code; end-to-end tests in `tests/cli.rs` of `list`, `list --kind`, `show`, and their errors (M2.4); in `src/cli/mod.rs`, `list_shows_agents_then_mcp_servers_after_the_skills`, and in `src/catalog/mod.rs`, `finds_a_module_s_readme_as_its_main_file` (M4.3) |
 | number parsing | unit tests in `src/cli/numbers.rs` for every form, every error, and the 1,000-number limit, and in `src/cli/args.rs` for the arguments of `add`, each with every error (M2.7) |
-| `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7); in `src/cli/add.rs`, `refuses_the_first_agent_among_the_entries` (named `refuses_the_first_agent_or_mcp_server_among_the_entries` until M4.6), and in `src/cli/mod.rs`, the error and the exit code of an agent's number and of a module the binary lacks (M4.3, M4.6); for MCP servers (M4.6), in `src/cli/planned.rs`, the `settings_…` tests, the bridge, each edit's line and mark, and each question, and the end-to-end tests in `tests/cli.rs` whose names start with `mcp_entries_`: entries added beside the user's servers and settings in all four files, `add` run again, an entry in the way refused and replaced with `--force`, a JSON file with comments refused, an older module's entries updated, entries removed, a changed one refused and removed with `--force`, and the plan and the error in `docs/cli.md` checked against the binary |
+| `add` and the prompt | unit tests in `src/cli/add.rs` on temporary projects: each client's bridges, a client found or named after an entry was installed, a conflict refused, replaced with `--force`, and asked about, every answer to the question, the end of input, an entry from another commit, a malformed record or one that names an unknown entry or client, a record behind a symbolic link, and, on Unix, a project that can't be read and a write that fails; and in `src/cli/mod.rs` for the prompt at a terminal and in a script, numbers typed and agreed to, an empty line, a line with no numbers, the end of input, invalid numbers, a line of 4,096 bytes and one byte more, and input that can't be read (M2.7); in `src/cli/mod.rs`, the error and the exit code of a module the binary lacks (M4.6); for MCP servers (M4.6), in `src/cli/planned.rs`, the `settings_…` tests, the bridge, each edit's line and mark, and each question, and the end-to-end tests in `tests/cli.rs` whose names start with `mcp_entries_`: entries added beside the user's servers and settings in all four files, `add` run again, an entry in the way refused and replaced with `--force`, a JSON file with comments refused, an older module's entries updated, entries removed, a changed one refused and removed with `--force`, and the plan and the error in `docs/cli.md` checked against the binary |
 | `update` | unit tests in `src/cli/args.rs` for the arguments of `update`, each with every error; in `src/cli/planned.rs` for the plan's actions, marks, and dropped values, the escaping of a value, the plan applied with and without consent, each question, the hashes the record keeps of a rule and a skill, and a new rule whose **Project details** can't be read, with exit code 1; in `src/cli/update.rs` on temporary projects: an older rule updated with its values kept, a rule edited outside its values, a rule recorded without its general hash, Windows line endings, a dropped value with and without consent, a rule whose **Project details** can't be read and one too large to read, a skill replaced, changed, and not text, a file that already holds the new text, the bridges an older entry lacks, a file Agenticforge didn't write, entries named and not installed, nothing to update, and an unknown number; end-to-end tests in `tests/cli.rs` whose names start with `update_`: the older `rust` rule as Doctrina first added it, with its 14 values filled in, updated with each value kept and the new text around them, a changed skill refused with exit code 3 and replaced with `--force`, exit code 4 without `--yes`, nothing to update after `add`, and the plan and the error in `docs/cli.md` checked against the binary (M3.2) |
 | `remove` | unit tests in `src/cli/args.rs` for the arguments of `remove`, each with every error; in `src/cli/planned.rs` for the `remove` action and its mark, a changed file removed with and without consent, and each question, alone and with the others; in `src/cli/remove.rs` on temporary projects: a skill removed, leaving what adding the rest alone writes and the skill's folders, every entry removed, a rule with its values filled in refused, removed with `--force`, and asked about with each answer, one changed copy of a skill, Windows line endings, a file that isn't text, a missing file, an entry the catalog doesn't have removed and one left refused, entries named and not installed, nothing to remove, an unknown number, no one to ask, a recorded file through a symbolic link, and a record that lists `AGENTS.md` as an entry's file; end-to-end tests in `tests/cli.rs` whose names start with `remove_`: a skill removed with the block and the record left as adding the rule alone leaves them, a rule with its values filled in refused with exit code 3 and removed with `--force`, exit code 4 without `--yes`, exit code 2 for an unknown number, and the plan and the error in `docs/cli.md` checked against the binary (M3.3) |
+| agents | the end-to-end tests in `tests/cli.rs` whose names start with `agents_`, which pass `cli::run` a catalog with two agents, because the binary has none until M4.8: files written only for the clients each module lists, with each client's tool limits, compared with a snapshot; an agent's server registered with those clients and served by the command its entry runs; a project with no client; `add` run again; a file in the way refused; an older module version updated to this one's limits and server; a file the user changed, and one that isn't text, refused and replaced with `--force`; a file added for a client the project came to use; an agent that the catalog lacks a part of refused with exit code 1; and agents removed with their server while the other servers and settings stay; and in `src/cli/mod.rs`, the error, the exit code, and the advice for an entry that no client can get (M4.7) |
 | 4, for `mcp` | unit tests in `src/cli/args.rs` and `src/cli/mod.rs` for a missing name, a flag, an extra argument, and an unknown server; end-to-end tests in `tests/cli.rs` (M4.2); and, for `--root`, unit tests in `src/cli/args.rs` for each order, a folder that looks like a flag, a missing or empty folder, and a second `--root`, and in `src/cli/mod.rs` for the root a server is given with and without it (M4.5) |
 | 5 | the MCP conversation tests in `tests/mcp.rs`, through the library, and `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs`, through the built binary (M4.2) |

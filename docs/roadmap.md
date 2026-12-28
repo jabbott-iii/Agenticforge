@@ -2,7 +2,7 @@
 
 **Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
 their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.6, M4.9, M5.1 to M5.3, and M5.6 are ticked:
+to M4.7, M4.9, M5.1 to M5.3, and M5.6 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -42,8 +42,9 @@ second, the MCP server `roadmap`, number 40, reads a project's roadmap tasks and
 for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the project, and
 `agenticforge add` registers both servers in the configuration file of each client a project
 uses, keeping the servers and settings already there, and Claude Code, Codex, and Antigravity CLI
-start them from those entries, and
-`cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
+start them from those entries, and `agenticforge add` can install an agent as a file for each
+client that its module lists, with that client's tool limits, though the catalog has no agent yet,
+and `cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
 release, and refuses a tag that doesn't match the version in `Cargo.toml`, a version with no
 section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
 `cargo xtask release build` builds the binary for one release target with the `dist` profile,
@@ -1384,7 +1385,38 @@ with each client a project uses, and runs the servers from its own binary.
     `cargo test --workspace --locked --test cli mcp_entries` (expect pass); `agy -p`, in a scratch
     project that `add` wrote, lists the tools of `doctrina` and `roadmap` and calls `next_task`
 
-- [ ] **M4.7 — agents: install agents for each client**
+- [x] **M4.7 — agents: install agents for each client**
+  - Note: a module says what its agent may do as abilities, `Edit`, `Run`, and `Web`, and which
+    clients it is for, in `ModuleKind::Agent(Agent { clients, abilities })`, and
+    `src/clients/agent.rs` turns them into each client's own tool names.
+    `docs/subsystems/clients.md`, "Rendering an agent", has the mapping, and what each client can't
+    limit.
+  - Note: a module lists a client only when the client's settings can keep its agent from editing
+    files and from running commands, when the module doesn't allow them. So an agent that only reads
+    is never for Codex, which can't take away the tool that edits files. A test holds every agent in
+    the catalog to that.
+  - Note: `Client` moved from `clients` to `catalog`, because a module can't use `clients`. The
+    catalog became a value, `catalog::Catalog`, in `cli::Context`, so the tests of agents can pass
+    one that has some. The binary's own, `CATALOG`, has none until M4.8.
+  - Note: checked on 2026-12-27, on the files that `add` wrote for two scratch agents: one that only
+    reads, with a tool of its own, and one with every ability. Claude Code 2.1.358, Copilot CLI
+    1.0.129, and Codex 0.180.0 ran against a stand-in for the model on the same machine, which
+    recorded the tools and the instructions that each agent got. Antigravity CLI 1.6.4 ran live.
+    Each agent got the tools its file lists, except that Claude Code leaves out `Grep`, `Glob`, and
+    `PowerShell` on Linux for an agent with `Bash`, as its documentation says. Copilot's `web` tools
+    couldn't be checked. Cursor and VS Code weren't run, so what is said of them rests on their
+    documentation.
+  - Note: `refuse_agents` and `Error::NotInstallable` are gone. So are the three tests that
+    described them: `refuses_the_first_agent_among_the_entries`,
+    `an_agent_to_add_exits_with_2_and_names_it`, and `leaves_out_agents_which_nothing_installs_yet`.
+  - Note: `update` leaves a file that an entry's new version no longer lists (the maintainer's
+    choice on 2026-12-08). So when a new version of an agent's module drops a client, the project
+    keeps the old file for that client, with the old limits. The backlog has the item that would
+    remove it.
+  - Note: `cargo xtask coverage` passed on 2026-12-27. The totals went from lines 99.39%, branches
+    89.63%, regions 98.80%, and functions 98.92% at commit `1627a90` to 99.39%, 89.79%, 98.80%, and
+    98.94%. Two loops in `src/clients/tests.rs` over the binary's own agents run nothing until M4.8
+    adds one.
   - Note (from M4.9): Antigravity takes Gemini CLI's place here too, the maintainer's choice on
     2026-12-27. Antigravity CLI 1.6.4 finds an agent in `.agents/agents/<name>.md`, and not in
     `.claude/agents/`. Its documentation doesn't list the names that `tools` takes, and says that a
@@ -1402,6 +1434,13 @@ with each client a project uses, and runs the servers from its own binary.
   - Verify: `cargo test --workspace --locked --test cli agents` (expect pass)
 
 - [ ] **M4.8 — agents: `security-reviewer`, with a `secret-scan` tool**
+  - Note (from M4.7): `cargo xtask new agent` starts an agent with no abilities, for the four
+    clients that can keep it from changing files, which is what a read-only agent needs. Codex isn't
+    one of them. In Antigravity, such an agent can't search or list files, so its instructions have
+    to say what to do there: for example, ask for the paths to review.
+  - Note (from M4.7): the tests of agents pass `cli::run` a catalog of their own. With an agent in
+    the binary's, add one to `tests/cli.rs` that installs it with the built binary, and take out
+    what `docs/cli.md` and the status lines say about the catalog having no agent.
   - Note (from M4.4): the filter in `Verify`, `security_reviewer`, doesn't match the module's unit
     tests, which are named `modules::m<number>::tests::…`; see the note on M4.5.
   - Depends: M4.2, M4.7
@@ -1862,6 +1901,6 @@ serves, and adds a rule, a skill, an agent, and an MCP server to a project with 
 | A first-party audit of workflow expressions and permissions, beyond the pins `deps` checks | A workflow gains a `run:` step that expands an event field a user controls, such as a pull request title, or before the v0.1.0 tag (M6.7) |
 | Removing a client from a project's record | A user asks to stop writing a client's bridges |
 | `remove` also removes the folders it leaves empty, such as `.agents/skills/<name>/` (M3.3 leaves them, the maintainer's choice on 2026-12-08) | A user reports an empty folder left by `remove`, or a client warns about one |
-| `update` removes a file that an entry's new version no longer lists, with `RemoveFile`, asking first when the user changed it (M3.3 left it out, the maintainer's choice on 2026-12-08) | Doctrina removes or renames a file of a skill |
+| `update` removes a file that an entry's new version no longer lists, with `RemoveFile`, asking first when the user changed it (M3.3 left it out, the maintainer's choice on 2026-12-08) | Doctrina removes or renames a file of a skill, or a new version of an agent's module drops a client |
 | MCP entries that start the servers through `docker run` | A user installs Agenticforge only as the container image and wants clients to use its servers |
 | GitHub's workflow lockfile, `.github/workflows/actions.lock`, which the runner enforces and which rejects a commit that exists only in a fork; today the pins are only in the `uses:` lines (M1.5) | GitHub documents that Dependabot updates the lockfile, and the maintainer approves the `gh actions-lock` extension as a tool |

@@ -1,0 +1,14 @@
+# The entries Agenticforge installed in this project. Agenticforge writes this file; don't edit it.
+clients antigravity claude-code codex copilot cursor
+41 agent reviewer 0.2.0
+  .agents/agents/reviewer.md <hash>
+  .claude/agents/reviewer.md <hash>
+  .github/agents/reviewer.agent.md <hash>
+  .agents/mcp_config.json mcpServers.reviewer <hash>
+  .cursor/mcp.json mcpServers.reviewer <hash>
+  .mcp.json mcpServers.reviewer <hash>
+42 agent writer 1.0.0
+  .agents/agents/writer.md <hash>
+  .claude/agents/writer.md <hash>
+  .codex/agents/writer.toml <hash>
+  .github/agents/writer.agent.md <hash>

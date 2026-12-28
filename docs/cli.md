@@ -51,9 +51,9 @@ Each flag must be the only argument.
 
 `agenticforge list` prints every entry in the catalog to standard output: Doctrina's rules, then
 its skills, then the agents and the MCP servers that Agenticforge carries as modules, each with its
-number. This version carries one module, the MCP server `doctrina`, number 39; tasks M4.5 and
-M4.8 add the next ones. A number never changes and is never given to another entry, so
-a number means the same entry in every release
+number. This version carries two modules, the MCP servers `doctrina`, number 39, and `roadmap`,
+number 40; task M4.8 adds the first agent. A number never changes and is never given to another
+entry, so a number means the same entry in every release
 ([ADR-0005](adr/0005-stable-entry-numbers.md)).
 
 - Each kind starts with a heading, `Rules:`, `Skills:`, `Agents:`, or `MCP servers:`, and a blank
@@ -130,9 +130,8 @@ An item that is neither a number nor a range, a range that ends before it starts
 numbers, and a number that no entry has or that is retired exit with code 2 before the project is
 read. The numbers typed at the prompt follow the same rules.
 
-This version of `add` installs rules, skills, and MCP servers. The catalog has no agent yet; the
-number of one will exit with code 2 before the project is read, with an error that names the
-entry, until task M4.7 installs agents.
+`add` installs every kind of entry: rules, skills, agents, and MCP servers. The catalog has no
+agent yet; task M4.8 adds the first one.
 
 ### The plan
 
@@ -152,6 +151,25 @@ the other entries pass no folder, so the server serves the folder the client sta
 for Claude Code, Codex, and Antigravity CLI is the folder you start the client in. Start them in
 the project's root, because `roadmap` doesn't work from a subfolder. Your clients may ask you to
 trust the project, or approve its servers, before they start them.
+
+An agent here is a set of instructions that a client runs as a separate assistant, often with
+fewer tools than the main one. Every project gets it as `.claude/agents/<name>.md`, which Claude
+Code, Cursor, and VS Code read, and each other client the project uses gets a file of its own:
+`.codex/agents/<name>.toml` for Codex, `.agents/agents/<name>.md` for Antigravity, and
+`.github/agents/<name>.agent.md` for Copilot.
+
+- **Its tools.** Each file gives the agent only the tools it needs, under the client's own names for
+  them. An agent with tools of its own also gets an MCP server's entries, as above, for the clients
+  it is installed for.
+- **Its clients.** An agent is installed only for clients that can keep it from editing files and
+  running commands when it shouldn't. Codex, for example, always lets an agent edit files, so an
+  agent that only reads gets no file there, and the plan has no line for it. The agent's
+  `README.md`, which `agenticforge show` prints, names the clients it is for.
+- **What differs by client.** Cursor and Codex can't keep an agent from the web or from the
+  project's other MCP servers. Cursor reads `.claude/agents/` even when an agent isn't for Cursor.
+  Copilot CLI can add its default tools to an agent that you select for the main session. In
+  Antigravity, an agent that can't run commands can't search or list files, so give it the paths
+  to read.
 
 The plan names the clients, the entries named that are already installed, and each file with what
 will happen to it. For example, `agenticforge add 19 33` in a project with a `CLAUDE.md` prints:
@@ -211,14 +229,14 @@ and exits with code 4.
 
 - **Installed files.** `add` never changes a file that the record lists, so a rule whose
   **Project details** you filled in stays as it is. Naming an installed entry again adds only the
-  files it lacks, such as the copy for a client found since. The same goes for an MCP server's
-  configuration entries: `add` adds only those the record lacks, such as Cursor's after you start
-  using Cursor. When there is nothing to add, `add`
+  files it lacks, such as the copy for a client found since. The same goes for the configuration
+  entries of an MCP server, or of an agent with tools of its own: `add` adds only those the record
+  lacks, such as Cursor's after you start using Cursor. When there is nothing to add, `add`
   prints `Nothing to add: every entry named is already installed.` and exits with code 0.
 - **Entries from another Doctrina commit.** An entry installed by an `agenticforge` built from
   another commit is left as it is, without a copy for a client found since; `agenticforge update`
-  brings installed entries to this binary's commit. An MCP server installed from another version
-  of its module is left as it is too.
+  brings installed entries to this binary's commit. An agent or an MCP server installed from
+  another version of its module is left as it is too.
 - **Files and entries you wrote.** A file the plan would write that already exists, but that the
   record doesn't list, is yours, and so is a server of the same name in a configuration file. `add`
   replaces it only with `--force` or your `y` to the question that names it.
@@ -264,8 +282,8 @@ each whole, and the record isn't, because it comes last.
 ## `agenticforge update`
 
 `agenticforge update` brings the entries installed in the project in the current folder to the
-Doctrina commit that `--version` names, and each MCP server to the version of its module in this
-binary, and keeps the values you filled in under each rule's
+Doctrina commit that `--version` names, and each agent and MCP server to the version of its module
+in this binary, and keeps the values you filled in under each rule's
 **Project details**. `agenticforge update <numbers>` updates only the installed entries with those
 numbers, written as for `add`. Like `add`, it prints its plan before it writes, asks unless
 `--yes` is given, and writes only inside the current folder.
@@ -289,10 +307,11 @@ For each entry from another Doctrina commit:
 - **A file the layout lists that is missing,** such as the copy for a client found since, is
   created.
 
-For each MCP server from another version of its module, each of its configuration entries is
-replaced with the one this version writes, and an entry that is missing is added.
+For each agent or MCP server from another version of its module, each of its files and its
+configuration entries is replaced with the one this version writes, and one that is missing is
+added.
 
-An entry already at this commit gets only the files it lacks, as `add` gives them. Entries named
+An entry already at this commit or version gets only what it lacks, as `add` gives it. Entries named
 that aren't installed are listed as `Not installed, left out:` and left out. When nothing would
 change, `update` prints `Nothing to update: the installed entries are up to date.` and exits with
 code 0.
@@ -390,9 +409,9 @@ Plan:
 
 - `remove` deletes a file the record lists. A recorded file that is already gone is left out of
   the plan.
-- `edit` takes the MCP server's entries the record lists out of a configuration file, each on a
-  line `remove <key>`, and leaves the file's other servers and settings in it. An entry that is
-  already gone is left out of the plan.
+- `edit` takes the entries that the record lists for an MCP server, or for an agent with tools of
+  its own, out of a configuration file, each on a line `remove <key>`, and leaves the file's other
+  servers and settings in it. An entry that is already gone is left out of the plan.
 - `update block` writes the list of the entries left between the markers in `AGENTS.md`, or
   "Nothing is installed." when none is left.
 - The last line writes the record without the entries removed. It keeps the clients.
@@ -515,6 +534,6 @@ Run `agenticforge --help` to see how to use it.
 | --- | --- |
 | 0 | Success, including a prompt left empty, an `add` with nothing to add, an `update` with nothing to update, and a `remove` with nothing to remove |
 | 1 | The command failed while running: for example, its output couldn't be written because a pipe closed or a disk was full, `agenticforge mcp` couldn't read standard input, or `add`, `update`, or `remove` couldn't read the project or write or remove a file |
-| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `add` with the number of an agent, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, `--root` without a folder, or an unknown MCP server |
+| 2 | The command line or the typed numbers were invalid: an unknown command or flag, another argument after `--help` or `--version` or after a command's last argument, `--kind` without a kind or with an unknown one, `show` without a number or with one that isn't a number, is retired, or no entry has, `add` or `remove` without numbers, `update` with an argument that holds no numbers, `add`, `update`, or `remove` with numbers that aren't valid, `--client` without a client or with an unknown one, a line typed at the prompt longer than 4,096 bytes, `mcp` without a server name, `--root` without a folder, or an unknown MCP server |
 | 3 | `add`, `update`, or `remove` refused the plan before writing anything: a symbolic link, a file or a configuration entry in the way that Agenticforge didn't write, a file or an entry you changed, a value the update would drop, an `AGENTS.md` or a configuration file it can't edit, a rule whose **Project details** it can't read, or a record it can't read or that names an entry or a client this `agenticforge` doesn't have |
 | 4 | `add`, `update`, or `remove` wrote nothing because the plan wasn't agreed to: you answered something other than `y`, or standard input or standard output isn't a terminal and `--yes` was missing |

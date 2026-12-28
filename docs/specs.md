@@ -21,13 +21,13 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | ID | Spec or source | Version checked | Primary URL | Status | Checked again in |
 | --- | --- | --- | --- | --- | --- |
 | DOCTRINA | Doctrina's layout, license, and conventions | commit `1f21b083548f1e26b11ade42908654e72549abd6` (2026-12-06); its `rules/<name>.mdc` files read again at `d1320e92b6bf63779973fa5b3fa13af11029bd3a` on 2026-12-09 | https://github.com/jabbott-iii/Doctrina | Verified 2026-12-06 and 2026-12-09 | M2.2, M3.4 |
-| CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, settings, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327; memory, settings, and skills pages read again 2026-12-06, when the changelog's newest version was 2.1.337; the MCP page read again 2026-12-10, with no version of its own shown | https://code.claude.com/docs/en/ | CC-MEM Verified 2026-12-06; CC-SKILL Partial, 2026-12-06; CC-MCP Partial, 2026-12-10; CC-AGENT Carried over, 2026-11-16 and 2026-11-17 | M2.6, M4.6, M4.7 |
+| CC-MEM, CC-SKILL, CC-AGENT, CC-MCP | Claude Code: memory and rules, settings, skills, subagents, `.mcp.json` | CLI 2.1.326 and 2.1.327; memory, settings, and skills pages read again 2026-12-06, when the changelog's newest version was 2.1.337; the MCP page read again 2026-12-10, and the subagents and tools pages 2026-12-27, with no version of their own shown; CLI 2.1.358, run 2026-12-27 | https://code.claude.com/docs/en/ | CC-MEM Verified 2026-12-06; CC-SKILL Partial, 2026-12-06; CC-MCP Partial, 2026-12-10; CC-AGENT Verified 2026-12-27 | M2.6, M4.6, M4.7 |
 | SKILLS | Agent Skills specification and its guide for clients | unversioned; spec file at `217be54873` (2026-08-04); the specification and the guide read again 2026-12-06 | https://agentskills.io/specification | Verified 2026-12-06 | M2.6 |
 | AGENTSMD | `AGENTS.md` | unversioned; repository at `d001185d79` (2026-09-10), unchanged on 2026-12-06 | https://agents.md | Verified 2026-12-06 | M2.6 |
-| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04); the docs read again 2026-12-06, when the newest release was the pre-release `rust-v0.176.0-alpha.27`; the MCP docs and `codex-rs/config/src/mcp_types.rs` on `main` read 2026-12-10, when the latest release was `rust-v0.177.0` | https://github.com/openai/codex | CODEX-AGENTS Verified 2026-12-06; CODEX-CONFIG Partial, 2026-12-10; CODEX-SKILLS Partial, 2026-12-06; CODEX-SUBAGENTS Carried over, 2026-11-16 | M2.6, M4.6, M4.7 |
-| CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, and the MCP page 2026-12-10, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP Partial, 2026-12-10; CURSOR-AGENTS Carried over, Partial, 2026-11-16 | M2.6, M4.6, M4.7 |
+| CODEX-AGENTS, CODEX-CONFIG, CODEX-SKILLS, CODEX-SUBAGENTS | OpenAI Codex CLI | `rust-v0.169.0` (2026-11-13); the TOML crates of `rust-v0.174.0` (2026-12-04); the docs read again 2026-12-06, when the newest release was the pre-release `rust-v0.176.0-alpha.27`; the MCP docs and `codex-rs/config/src/mcp_types.rs` on `main` read 2026-12-10, when the latest release was `rust-v0.177.0`; the subagents page and `codex-rs/core/src/agent/role.rs` on `main` read 2026-12-27, and Codex 0.180.0 run the same day | https://github.com/openai/codex | CODEX-AGENTS Verified 2026-12-06; CODEX-CONFIG Partial, 2026-12-10; CODEX-SKILLS Partial, 2026-12-06; CODEX-SUBAGENTS Verified 2026-12-27 | M2.6, M4.6, M4.7 |
+| CURSOR-RULES, CURSOR-MCP, CURSOR-SKILLS, CURSOR-AGENTS | Cursor, now documented as Grok Build | IDE 3.27 and CLI v2026.10.22; the rules and skills pages read again 2026-12-06, the MCP page 2026-12-10, and the subagents page 2026-12-27, with no version shown | https://docs.grok.com/build/ | CURSOR-RULES and CURSOR-SKILLS Partial, 2026-12-06; CURSOR-MCP Partial, 2026-12-10; CURSOR-AGENTS Partial, 2026-12-27 | M2.6, M4.6, M4.7 |
 | ANTIGRAVITY-CONTEXT, ANTIGRAVITY-MCP, ANTIGRAVITY-SKILLS, ANTIGRAVITY-AGENTS | Google's Antigravity and its CLI, `agy` | the docs read 2026-12-27, with no version or date shown; Antigravity CLI 1.6.4, run the same day | https://antigravity.google/docs/ | ANTIGRAVITY-CONTEXT and ANTIGRAVITY-SKILLS Verified 2026-12-27; ANTIGRAVITY-MCP and ANTIGRAVITY-AGENTS Partial, 2026-12-27 | M4.9, M4.7 |
-| COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04); the CLI's and VS Code's MCP pages read 2026-12-10, the VS Code pages dated 2026-12-09 | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-06; COPILOT-MCP Partial, 2026-12-10 | M2.6, M4.6, M4.7 |
+| COPILOT-INSTR, COPILOT-SKILLS, COPILOT-AGENTS, COPILOT-MCP | GitHub Copilot | CLI v1.0.112; VS Code 1.146.0; instructions, skills, and agents read again for CLI v1.0.121 (2026-12-04); the CLI's and VS Code's MCP pages read 2026-12-10, the VS Code pages dated 2026-12-09; the agents pages of both read 2026-12-27, the VS Code pages dated 2026-12-15, and CLI 1.0.129 run the same day | https://docs.github.com/en/copilot | COPILOT-INSTR and COPILOT-SKILLS Verified 2026-12-06; COPILOT-AGENTS Partial, 2026-12-27; COPILOT-MCP Partial, 2026-12-10 | M2.6, M4.6, M4.7 |
 | MCP-SPEC | Model Context Protocol | 2026-07-28 and 2025-11-25; pages and `schema.ts` fetched 2026-12-05; both `server/tools` pages read again 2026-12-09 and 2026-12-10 | https://modelcontextprotocol.io/specification | Partial, 2026-12-05; tools Verified 2026-12-10 | M4.2, M4.4, M4.5 |
 | MCP-CLIENTS | The MCP versions that Codex, Antigravity, GitHub Copilot, Claude Code, and Cursor send | Codex `rust-v0.174.0`; Antigravity CLI 1.6.4; VS Code `main` and Copilot CLI 1.0.121; Claude Code's docs; Cursor's docs | one for each client, in the entry below | Partial, 2026-12-05; Antigravity's row, 2026-12-27 | M4.2, M4.9 |
 | JSONRPC | JSON-RPC 2.0 | the specification page, undated, fetched 2026-12-05 | https://www.jsonrpc.org/specification | Verified 2026-12-05 | M4.2 |
@@ -132,8 +132,9 @@ its README. The rules and `LICENSE` didn't change.
 Read from the live docs for Claude Code CLI 2.1.326 on 2026-11-16, with `.mcp.json` checked again
 for 2.1.327 on 2026-11-17. For task M2.6, the memory, settings, and skills pages were read again on
 2026-12-06 (https://code.claude.com/docs/en/memory, `settings`, and `skills`), when the newest
-version in the changelog was 2.1.337. For task M4.6, the MCP page was read again on 2026-12-10.
-CC-AGENT is still carried over.
+version in the changelog was 2.1.337. For task M4.6, the MCP page was read again on 2026-12-10. For
+task M4.7, the pages on subagents and tools were read again on 2026-12-27, and Claude Code 2.1.358
+was run.
 
 ### CC-MEM: memory, rules, and settings
 
@@ -167,11 +168,31 @@ Partial, 2026-12-06.
 
 ### CC-AGENT: subagents
 
+Verified 2026-12-27, at https://code.claude.com/docs/en/sub-agents and
+https://code.claude.com/docs/en/tools-reference.
+
 - Project agents are Markdown files in `.claude/agents/`, with YAML front matter; the body is the
-  system prompt. `name` and `description` are required, and a file missing either is skipped.
-- `tools` is a comma-separated string or a YAML list; when it is missing, the agent inherits every
-  tool. Unknown fields are ignored. Built-in tools include `Read`, `Grep`, `Glob`, `Bash`,
-  `Edit`, and `Write`; MCP tools are named `mcp__<server>__<tool>`.
+  system prompt. Only `name` and `description` are required. Claude Code skips a file that lacks
+  either, whose front matter doesn't parse as YAML, or whose `name` starts with `-`, has a `:`, or
+  is longer than 256 characters. It ignores a field it doesn't know.
+- `tools` is "a comma-separated string such as `Read, Grep, Bash` or a YAML list". Without it, the
+  agent inherits every tool, those of the project's MCP servers included. When no name in it is a
+  tool that the agent can have, the agent usually fails to start.
+- An MCP tool is named `mcp__<server>__<tool>`, and `mcp__<server>__*` stands for all of a server's
+  tools.
+- `Read` opens files, and `Grep` and `Glob` search them. `Edit`, `Write`, and `NotebookEdit`, which
+  is for the cells of a Jupyter notebook, change them. `Bash` and `PowerShell` run commands, and
+  `WebFetch` and `WebSearch` use the web. `PowerShell` is a tool on Windows, and elsewhere only when
+  the user turns it on; a rule about `Bash` doesn't limit it.
+- On macOS, Linux, and WSL, `Grep` and `Glob` aren't among the default tools. An agent has them when
+  its `tools` lists them and leaves out `Bash`.
+- **Observed on 2026-12-27,** with Claude Code 2.1.358 in `claude -p` on Linux (M4.7). A stand-in
+  for the model, a server on the same machine, recorded each request, so the tools and the
+  instructions that an agent got could be read there. An agent got the tools it listed, a
+  placeholder of Claude Code's own, and nothing else, so none of the project's other MCP servers'
+  tools. One that listed all of Claude Code's own tools named above got all but `Grep`, `Glob`, and
+  `PowerShell`. A `readonly` field, which is for Cursor, changed nothing, and a description with
+  quotes and backslashes arrived as it was written.
 
 ### CC-MCP: project MCP configuration
 
@@ -236,8 +257,8 @@ developers.openai.com answered with permanent redirects to the same pages at lea
 which were read. The newest release then was the pre-release `rust-v0.176.0-alpha.27`, of
 December 6; the first page of releases showed only pre-releases, and none marked as the latest.
 For task M4.6, on 2026-12-10, the MCP docs and the `main` branch's `codex-rs/config/` were read,
-when the releases page marked `rust-v0.177.0` as the latest. CODEX-SUBAGENTS is still carried
-over.
+when the releases page marked `rust-v0.177.0` as the latest. For task M4.7, on 2026-12-27, the
+subagents page and `codex-rs/core/src/agent/role.rs` on `main` were read, and Codex 0.180.0 was run.
 
 ### CODEX-AGENTS: `AGENTS.md` discovery
 
@@ -295,10 +316,23 @@ the page was cut off.
 
 ### CODEX-SUBAGENTS: custom agents
 
+Verified 2026-12-27, at https://learn.chatgpt.com/docs/agent-configuration/subagents and in
+https://github.com/openai/codex/blob/main/codex-rs/core/src/agent/role.rs.
+
 - One TOML file per agent in `.codex/agents/`, with `name`, `description`, and
-  `developer_instructions` required. Tool limits are feature switches only
-  (`features.shell_tool` and others), and an agent file can't override the session's sandbox,
-  approval policy, or MCP servers.
+  `developer_instructions` required. The `name`, not the file's name, identifies the agent.
+- An agent inherits its parent's permissions and MCP servers. `sandbox_mode`, `approval_policy`, and
+  `mcp_servers` in its file "don't override the parent configuration".
+- The only limits on its tools are five switches under `features`, each set to `false`:
+  `shell_tool`, `apps`, `plugins`, `memories`, and `request_permissions_tool`. `role.rs` drops every
+  other feature, and a switch set to `true`. The page says that instructions "can ask an agent to
+  avoid edits, but they don't create a separate read-only sandbox".
+- **Observed on 2026-12-27,** with Codex 0.180.0 in `codex exec`, checked as for CC-AGENT (M4.7):
+  - `features.shell_tool = false` took away `exec_command` and `write_stdin`, which run commands,
+    and left `apply_patch`, which edits files. So Codex can't hold an agent to reading. It had no
+    other tool that reads a text file, so without its shell an agent there can't read one.
+  - The agent had the tools of every MCP server in the project.
+  - In a project that isn't trusted, Codex offered no agent from `.codex/agents/`.
 
 ## Cursor (Partial)
 
@@ -306,7 +340,8 @@ Read on 2026-11-16, for IDE 3.27 and CLI v2026.10.22. For task M2.6, on 2026-12-
 under cursor.com/docs/ answered with permanent redirects to docs.grok.com/build/, and Cursor's
 changelog says "Cursor is now Grok Build". The changelog names no version; its newest entry is
 dated November 6, 2026. For task M4.6, the MCP page was read on 2026-12-10, again through the
-redirect, with no version shown. CURSOR-AGENTS is still carried over.
+redirect, with no version shown. For task M4.7, the subagents page was read on 2026-12-27, with no
+version shown either. Cursor itself wasn't run for any task.
 
 ### CURSOR-RULES: rules and instruction files
 
@@ -342,9 +377,17 @@ cursor.com/docs/context/mcp redirects to.
   `.agents/skills/` and `.cursor/skills/`, and `.claude/skills/` and `.codex/skills/` for
   compatibility, including such folders in subfolders. The Terminal UI reads `.grok/skills/`
   instead.
-- Agents: `.cursor/agents/`, `.claude/agents/`, and `.codex/agents/`. The fields are `name`,
-  `description`, `model`, `readonly`, and `is_background`; `readonly` is the only limit, with no
-  list of allowed tools.
+- Agents (Partial, 2026-12-27, at https://docs.grok.com/build/agents-window/subagents):
+  - `.cursor/agents/`; `.claude/agents/`, for compatibility; and `.grok/agents/`, only while a
+    setting for third-party configuration is on. `.cursor/agents/` wins when two folders have an
+    agent of the same name. The Terminal UI reads `.grok/agents/`. The page doesn't mention
+    `.codex/agents/`, which this entry listed before.
+  - The front matter may have `name`, `description`, `model`, `readonly`, and `is_background`, and
+    needs none of them. `readonly: true` is the only limit, "no file edits, no state-changing shell
+    commands"; there is no list of allowed tools.
+  - An agent inherits every tool of its parent, those of MCP servers included.
+  - What Cursor does with a field it doesn't know, such as Claude Code's `tools`, isn't documented
+    (UNVERIFIED).
 
 ## Antigravity
 
@@ -418,26 +461,46 @@ Verified 2026-12-27, at https://antigravity.google/docs/skills?app=cli.
 
 ### ANTIGRAVITY-AGENTS
 
-Partial, 2026-12-27, at https://antigravity.google/docs/subagents/, for task M4.7 to check again.
+Partial, 2026-12-27, at https://antigravity.google/docs/subagents/, and read again that day for task
+M4.7, with two texts that come with Antigravity CLI 1.6.4: its changelog, which `agy changelog`
+prints, and its guide to moving agents from Claude Code, the built-in skill
+`migrate-agent-settings`.
 
 - A project's agents are in `.agents/agents/`, each as `<name>.md` or `<name>/agent.md`. The front
-  matter needs `name` and `description`.
-- `tools` is a list of names. When it is left out, the agent gets a default set, which the page
-  doesn't list. The page names `read_file`, `edit_file`, `write_file`, `run_command`, and
-  `send_message`, but the page on permissions has `write_to_file`, so each name needs a check. How
-  `tools` names an MCP tool isn't documented.
+  matter needs `name` and `description`. By default, a user can choose the agent (`mainAgent`), and
+  another agent can start it (`subagent`).
+- `tools` is a list of names. The page names only `read_file`, `edit_file`, `write_file`,
+  `run_command`, and `send_message`. The guide's list for an agent that may use every tool is
+  `read_file`, `edit_file`, `write_file`, `run_command`, `manage_task`, and `search_web`, and it
+  gives `run_command` and `manage_task` in place of Claude Code's `Bash`. Without `tools`, the agent
+  gets "a small read-only default set". **Observed:** an agent with those six names started, and
+  named those six as its tools.
 - The page warns of a known issue: a name in `tools` that is misspelled or that Antigravity
-  doesn't have can stop the agent from answering.
-- `mcpServers` is a key too, but its form isn't documented.
+  doesn't have can stop the agent from answering. **Observed:** `call_mcp_tool`, the tool that calls
+  the tools of MCP servers, is such a name. So `tools` can't list an MCP tool.
+- The changelog says that version 1.2.7 took `find_by_name`, `grep_search`, and `list_dir` out of
+  the default tools "while keeping them available to custom agents that explicitly list them in
+  `tools`". **Observed,** with two models: an agent that listed them wasn't given them, and
+  `read_file` fails on a folder. So an agent that can't run commands opens files by their paths, and
+  can't search or list them.
+- `mcpServers` holds "Custom Model Context Protocol servers configured for this subagent", as a list
+  of objects whose form the page doesn't give. The changelog names `inheritMcp`, from version 1.1.6,
+  which the page doesn't mention. **Observed:** an agent can use the tools of every MCP server in
+  the project. With `inheritMcp: false` it can use none of them, and with
+  `mcpServers: [{"name": "<name>", "command": "agenticforge", "args": ["mcp", "<name>"]}]` as well,
+  only that server's. `inheritCustomizations: false` didn't take them away.
+- An agent that another one starts gets `send_message`, which answers that one, without listing it,
+  unless `excludeDefaultComponents` is `true`.
 - **Observed:** Antigravity CLI offered the agent in `.agents/agents/<name>.md`, and not the one
-  in `.claude/agents/`. `agy agents` printed nothing in that project.
+  in `.claude/agents/`. `agy agents` lists a project's agents only when the user trusts the folder.
 
 ## GitHub Copilot (Partial)
 
 Read on 2026-11-16, for Copilot CLI v1.0.112 and VS Code 1.146.0. For task M2.6, on 2026-12-06,
 the pages on instructions, skills, and agents were read again, when Copilot CLI v1.0.121, of
 December 4, was the latest release. For task M4.6, on 2026-12-10, the MCP pages of the CLI and of
-VS Code were read.
+VS Code were read. For task M4.7, on 2026-12-27, the pages on agents of both were read, and Copilot
+CLI 1.0.129 was run. VS Code wasn't run for any task.
 
 ### COPILOT-INSTR: instructions
 
@@ -454,9 +517,36 @@ and https://docs.github.com/en/copilot/reference/custom-instructions-support.
 ### COPILOT-SKILLS and COPILOT-AGENTS
 
 - Skills (Verified 2026-12-06): `.github/skills/`, `.claude/skills/`, and `.agents/skills/`.
-- Agents: `.github/agents/`, each a Markdown file named `.agent.md` or `.md` for the CLI
-  (Verified 2026-12-06). Carried over from 2026-11-16: `description` is required and `tools`
-  optional (omitted means every tool), and VS Code also reads `.claude/agents/`.
+- Agents (Partial, 2026-12-27, at
+  https://docs.github.com/en/copilot/reference/custom-agents-configuration,
+  https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference,
+  https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-custom-agents-for-cli,
+  and in what `copilot help agents` prints):
+  - `.github/agents/`, each a Markdown file named `<name>.agent.md` or `<name>.md`, and
+    `.claude/agents/`. For the CLI, two files of the same name are one agent, and the one in
+    `.github/agents/` wins.
+  - `description` is required, and `name` optional. The instructions can have at most 30,000
+    characters. The CLI ignores a field it doesn't know, with a warning.
+  - `tools` is a list or a comma-separated string. Without it, the agent has every tool, and a name
+    that Copilot doesn't know is ignored. `read`, `search`, `edit`, `execute`, and `web` each stand
+    for a group of tools, and Claude Code's names for the same tools work too. An MCP tool is
+    `<server>/<tool>`, and `<server>/*` stands for all of a server's tools.
+  - "The CLI can still add default tools to a restricted list." `strict-tools-list: true` prevents
+    that for an agent that another one starts, but not for one that a user selects for the main
+    session.
+  - **Observed on 2026-12-27,** with Copilot CLI 1.0.129 in `copilot -p`, checked as for CC-AGENT
+    (M4.7): an agent with `read`, `search`, and one MCP tool got the tools `view`, `rg`, and `glob`
+    and that MCP tool, and none of the project's other servers'. `edit` added `apply_patch`, and
+    `execute` added `bash` and three tools that go with it. `web` couldn't be checked, because the
+    CLI has no web tools offline, which the check needed. From `.claude/agents/` alone, an agent got
+    no MCP tool, because Claude Code's names for them aren't Copilot's.
+  - VS Code (dated 2026-12-15, at
+    https://code.visualstudio.com/docs/copilot/customization/custom-agents and
+    https://code.visualstudio.com/docs/agents/reference/custom-agent-file-reference) reads
+    `.github/agents/`, and `.claude/agents/` in Claude's format. There it gives `tools` as
+    "Comma-separated allowed tool names", with no other form, and "maps supported Claude tool and
+    model names to their VS Code equivalents". Which file wins when both have an agent isn't
+    documented.
 
 ### COPILOT-MCP
 

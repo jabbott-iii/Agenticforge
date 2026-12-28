@@ -16,11 +16,17 @@
 //! The `{{name}}` agent, whose instructions are in `agent.md` beside this file
 //! (`docs/subsystems/modules.md`).
 //!
-//! [`MODULE`] describes it to the binary. An agent that needs tools of its own lists them in
-//! [`TOOLS`], each with the function that runs it, as "Tools" in `docs/subsystems/mcp.md`
-//! describes, and `agenticforge mcp {{name}}` serves them. With none, it has no server.
+//! [`MODULE`] describes it to the binary, with the clients it is installed for and what it may do
+//! besides reading and searching the project's files. As it stands, it may do nothing else, and
+//! its clients are the ones that can hold it to that. Give it an ability only when its
+//! instructions need one, and check its clients again when you do: "Rendering an agent" in
+//! `docs/subsystems/clients.md` says what each client can limit.
+//!
+//! An agent that needs tools of its own lists them in [`TOOLS`], each with the function that runs
+//! it, as "Tools" in `docs/subsystems/mcp.md` describes, and `agenticforge mcp {{name}}` serves
+//! them. With none, it has no server.
 
-use crate::catalog::{Module, ModuleKind};
+use crate::catalog::{Agent, Client, Module, ModuleKind};
 use crate::mcp::Tool;
 
 /// The module's description, which `src/modules.rs` lists.
@@ -28,7 +34,15 @@ pub(crate) const MODULE: Module = Module {
     name: "{{name}}",
     version: "0.1.0",
     summary: "Say in one sentence what the {{name}} agent does",
-    kind: ModuleKind::Agent,
+    kind: ModuleKind::Agent(Agent {
+        clients: &[
+            Client::ClaudeCode,
+            Client::Cursor,
+            Client::Antigravity,
+            Client::Copilot,
+        ],
+        abilities: &[],
+    }),
     tools: TOOLS,
 };
 

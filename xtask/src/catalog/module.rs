@@ -326,9 +326,10 @@ fn read_module(root: &Path, home: &Home, name: &str) -> Result<Module, Error> {
         .map(String::as_str)
         .and_then(Version::newest)
         .ok_or_else(|| problem(format!("{folder}/CHANGELOG.md"), ModuleProblem::NoVersion))?;
-    if let Some(agent) = texts.get("agent.md") {
-        check_agent(&format!("{folder}/agent.md"), agent, name)?;
-    }
+    let description = texts
+        .get("agent.md")
+        .map(|agent| agent_description(&format!("{folder}/agent.md"), agent, name))
+        .transpose()?;
     let files = home
         .markdown
         .iter()
@@ -340,6 +341,7 @@ fn read_module(root: &Path, home: &Home, name: &str) -> Result<Module, Error> {
             summary: Summary::Module,
             paths: Vec::new(),
             files,
+            description,
         },
         version,
     })
@@ -361,9 +363,9 @@ fn read_markdown(root: &Path, file: &str) -> Result<String, Error> {
     String::from_utf8(bytes).map_err(|_| Error::NotUtf8(file.to_owned()))
 }
 
-/// Checks the front matter of `text`, the `agent.md` at `file` of the agent `name`: its `name` is
-/// `name`, and it has a `description`.
-fn check_agent(file: &str, text: &str, name: &str) -> Result<(), Error> {
+/// Returns the `description` in the front matter of `text`, the `agent.md` at `file` of the agent
+/// `name`. It refuses a front matter without one, or whose `name` isn't `name`.
+fn agent_description(file: &str, text: &str, name: &str) -> Result<String, Error> {
     let front_matter = parse_front_matter(file, text)?;
     let field = |key| match front_matter.as_ref().and_then(|parsed| parsed.get(key)) {
         Some(Value::Text(text)) => Some(text.trim()),
@@ -376,10 +378,10 @@ fn check_agent(file: &str, text: &str, name: &str) -> Result<(), Error> {
     if field("name") != Some(name) {
         return Err(problem(ModuleProblem::AgentName));
     }
-    if field("description").is_none_or(str::is_empty) {
-        return Err(problem(ModuleProblem::AgentDescription));
-    }
-    Ok(())
+    field("description")
+        .filter(|description| !description.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| problem(ModuleProblem::AgentDescription))
 }
 
 /// Returns the name of the Rust module that `src/modules.rs` compiles the module numbered

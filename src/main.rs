@@ -16,12 +16,13 @@
 //! The `agenticforge` command.
 //!
 //! Everything it does is in the library's `cli` module: `main` hands it the arguments, standard
-//! input, whether a person is at the terminal, the project in the current folder, standard
-//! output, and standard error, and exits with the code it returns.
+//! input, whether a person is at the terminal, the project in the current folder, the catalog,
+//! standard output, and standard error, and exits with the code it returns.
 
 use std::io::IsTerminal;
 use std::process::ExitCode;
 
+use agenticforge::catalog::CATALOG;
 use agenticforge::cli::{self, Context, Interaction, Output};
 use agenticforge::install::Project;
 
@@ -36,6 +37,7 @@ fn main() -> ExitCode {
         input: stdin.lock(),
         interaction,
         project: Project::new("."),
+        catalog: CATALOG,
     };
     let mut output = Output::new(stdout.lock(), std::io::stderr().lock());
     cli::run(std::env::args_os().skip(1), context, &mut output).into()

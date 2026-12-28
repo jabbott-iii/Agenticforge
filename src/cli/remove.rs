@@ -17,7 +17,7 @@
 //! installed entries lists for them, the entries it lists for them in clients' configuration
 //! files, their lines in the record, and their rows in the `AGENTS.md` block.
 //!
-//! It knows an entry's files from the record alone, so it removes an entry that this binary's
+//! It knows an entry's files from the record alone, so it removes an entry that the binary's
 //! catalog doesn't have, such as one whose number was retired since, as it removes any other. A
 //! recorded file or entry that is missing is left out of the plan. A file or an entry the user
 //! changed since Agenticforge wrote it is a conflict, and for a rule that includes the values
@@ -33,7 +33,7 @@ use std::io::{BufRead, Write};
 use super::args::Remove;
 use super::planned::{Conflict, Edits, Planned, Recorded, is_unchanged};
 use super::{Context, Error, Output};
-use crate::catalog;
+use crate::catalog::Catalog;
 use crate::install::{
     self, Change, ConfigEdit, ConfigKey, Expected, Holds, Project, RelPath, Written, fnv1a,
 };
@@ -52,7 +52,7 @@ pub(super) fn remove<I: BufRead, O: Write, E: Write>(
     context: Context<I>,
     output: &mut Output<O, E>,
 ) -> Result<(), Error> {
-    let planned = plan(&context.project, &remove.numbers)?;
+    let planned = plan(&context.catalog, &context.project, &remove.numbers)?;
     if planned.plan.changes.is_empty() {
         let note = planned
             .note
@@ -64,10 +64,10 @@ pub(super) fn remove<I: BufRead, O: Write, E: Write>(
     planned.apply(remove.yes, remove.force, context, output)
 }
 
-/// Plans removing the entries with `numbers` from `project`. A plan with no changes means that no
-/// entry named is installed.
-fn plan(project: &Project, numbers: &BTreeSet<u32>) -> Result<Planned, Error> {
-    let recorded = Recorded::read_any(project)?;
+/// Plans removing the entries with `numbers` from `project`, whose other entries must be ones that
+/// `catalog` has. A plan with no changes means that no entry named is installed.
+fn plan(catalog: &Catalog, project: &Project, numbers: &BTreeSet<u32>) -> Result<Planned, Error> {
+    let recorded = Recorded::read_any(catalog, project)?;
     let mut next = recorded.next(&recorded.clients);
     let mut removed = Vec::new();
     let mut left_out = Vec::new();
@@ -75,7 +75,7 @@ fn plan(project: &Project, numbers: &BTreeSet<u32>) -> Result<Planned, Error> {
         match next.entries.remove(&number) {
             Some(installed) => removed.push(installed),
             // A number the record doesn't list must still name an entry, as for `add`.
-            None => left_out.push(catalog::find(number).map_err(Error::Catalog)?.name),
+            None => left_out.push(catalog.find(number).map_err(Error::Catalog)?.name),
         }
     }
     let mut planned = Planned::new(
@@ -169,7 +169,7 @@ fn remove_file(
 mod tests {
     use super::super::{Exit, Interaction, run};
     use super::*;
-    use crate::catalog::Entry;
+    use crate::catalog::{self, CATALOG, Entry};
     use crate::clients;
     use crate::install::{RECORD, Record};
     use crate::temp_project::TempProject;
@@ -220,6 +220,7 @@ mod tests {
             input: input.as_bytes(),
             interaction,
             project: Project::new(project.root()),
+            catalog: CATALOG,
         };
         let mut output = Output::new(Vec::new(), Vec::new());
         let exit = run(

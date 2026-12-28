@@ -22,20 +22,25 @@
 //! writes ([ADR-0018]). [`detect`] finds them, and [`plan`] turns catalog entries into the
 //! [`Plan`] that [`install`] checks and applies. `docs/subsystems/clients.md` is the design.
 //!
-//! Rules and skills are built here (task M2.6), and MCP servers, whose entries go in each
-//! client's configuration file (tasks M4.6 and M4.9). Agents join in task M4.7.
+//! A rule's and a skill's files are copied as they are. An agent's are written from its
+//! [`Profile`], one for each client that its module lists, because each client has its own front
+//! matter and its own names for the tools an agent may use. An MCP server, and an agent with tools
+//! of its own, has an entry in each client's configuration file ([`server_entries`]).
 //!
 //! [ADR-0004]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0004-standard-conventions-for-any-llm.md
 //! [ADR-0018]: https://github.com/jabbott-iii/Agenticforge/blob/main/docs/adr/0018-clients-detected-by-markers.md
 
+mod agent;
 mod block;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::catalog::{Entry, Kind};
+use crate::catalog::{Agent, Catalog, Entry, Kind, Profile};
 use crate::install::{self, Change, ConfigKey, Field, Fields, PathError, Plan, Project, RelPath};
 
+pub use crate::catalog::Client;
 pub use block::block;
 
 /// Where rules go, for every client: Claude Code reads them there, and every other agent finds
@@ -47,6 +52,18 @@ const SKILLS: &str = ".agents/skills";
 
 /// Where skills go for Claude Code, which doesn't read [`SKILLS`].
 const CLAUDE_SKILLS: &str = ".claude/skills";
+
+/// Where agents go for Claude Code, whose folder Cursor and GitHub Copilot read too.
+const AGENTS: &str = ".claude/agents";
+
+/// Where agents go for GitHub Copilot, which takes a file here before one in [`AGENTS`].
+const COPILOT_AGENTS: &str = ".github/agents";
+
+/// Where agents go for Antigravity.
+const ANTIGRAVITY_AGENTS: &str = ".agents/agents";
+
+/// Where agents go for Codex.
+const CODEX_AGENTS: &str = ".codex/agents";
 
 /// The file that holds the managed block.
 const AGENTS_MD: &str = "AGENTS.md";
@@ -75,45 +92,7 @@ pub const COMMAND: &str = "agenticforge";
 /// then defaults to (the maintainer's choice on 2026-12-10).
 const CURSOR_ROOT: &str = "${workspaceFolder}";
 
-/// A coding agent whose own locations Agenticforge knows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
-pub enum Client {
-    /// Anthropic's Claude Code.
-    ClaudeCode,
-    /// Codex, the coding agent whose configuration is in `.codex/`.
-    Codex,
-    /// Cursor.
-    Cursor,
-    /// Google's Antigravity, whose command-line program is `agy`.
-    Antigravity,
-    /// GitHub Copilot.
-    Copilot,
-}
-
 impl Client {
-    /// Every client, in the order `docs/subsystems/clients.md` lists them.
-    pub const ALL: [Self; 5] = [
-        Self::ClaudeCode,
-        Self::Codex,
-        Self::Cursor,
-        Self::Antigravity,
-        Self::Copilot,
-    ];
-
-    /// The client's name, as `--client` takes it: `claude-code`, `codex`, `cursor`,
-    /// `antigravity`, or `copilot`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::ClaudeCode => "claude-code",
-            Self::Codex => "codex",
-            Self::Cursor => "cursor",
-            Self::Antigravity => "antigravity",
-            Self::Copilot => "copilot",
-        }
-    }
-
     /// The paths, from the project root, whose presence shows that a project uses the client:
     /// files and folders that the user or the client creates, and that Agenticforge never
     /// writes for a project that doesn't use the client. Each was checked against the client's
@@ -148,12 +127,6 @@ impl Client {
     }
 }
 
-impl fmt::Display for Client {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
 /// Why the clients couldn't be found, or an entry couldn't be planned.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -171,6 +144,9 @@ pub enum Error {
     /// An MCP server's name can't be a key in a client's configuration file. The catalog's own
     /// entries never cause it: their names are lowercase ASCII letters, digits, and `-`.
     Key(&'static str),
+    /// The catalog has no [`Profile`] for the agent with this name. The binary's own catalog never
+    /// causes it, which a test checks.
+    Agent(&'static str),
 }
 
 impl fmt::Display for Error {
@@ -182,6 +158,11 @@ impl fmt::Display for Error {
                 f,
                 "couldn't make a key in a client's configuration file for {name}"
             ),
+            Self::Agent(name) => write!(
+                f,
+                "the catalog lacks the module, the description, or the instructions of the agent \
+                 {name}"
+            ),
         }
     }
 }
@@ -191,7 +172,7 @@ impl std::error::Error for Error {
         match self {
             Self::Path { source, .. } => Some(source),
             Self::Project(source) => Some(source),
-            Self::Key(_) => None,
+            Self::Key(_) | Self::Agent(_) => None,
         }
     }
 }
@@ -215,8 +196,8 @@ pub fn detect(project: &Project) -> Result<BTreeSet<Client>, Error> {
     Ok(used)
 }
 
-/// Returns the plan that installs `entries` for a project that uses `clients`: each entry's
-/// files where the layout puts them, then the `AGENTS.md` block, which lists every entry.
+/// Returns the plan that installs `entries` of `catalog` for a project that uses `clients`: each
+/// entry's files where the layout puts them, then the `AGENTS.md` block, which lists every entry.
 ///
 /// Each entry is planned once, in the order of the numbers, with a [`Change::CreateFile`] for
 /// each of the files that [`files`] gives it, and the block comes last, as [`block_update`] gives
@@ -225,14 +206,18 @@ pub fn detect(project: &Project) -> Result<BTreeSet<Client>, Error> {
 ///
 /// # Errors
 ///
-/// Returns [`Error::Path`] when an entry's name or a file's path can't be a path in a project.
-pub fn plan(entries: &[&Entry], clients: &BTreeSet<Client>) -> Result<Plan, Error> {
+/// Those of [`files`].
+pub fn plan(
+    catalog: &Catalog,
+    entries: &[&Entry],
+    clients: &BTreeSet<Client>,
+) -> Result<Plan, Error> {
     let mut changes = Vec::new();
     for entry in by_number(entries).values() {
-        for (path, text) in files(entry, clients)? {
+        for (path, text) in files(catalog, entry, clients)? {
             changes.push(Change::CreateFile {
                 path,
-                content: text.to_owned(),
+                content: text.into_owned(),
             });
         }
     }
@@ -240,37 +225,82 @@ pub fn plan(entries: &[&Entry], clients: &BTreeSet<Client>) -> Result<Plan, Erro
     Ok(Plan { changes })
 }
 
-/// Returns each file of `entry` in a project that uses `clients`: where it goes, and its text.
+/// Returns each file of `entry`, an entry of `catalog`, in a project that uses `clients`: where it
+/// goes, and its text.
 ///
 /// A rule's file goes to `.claude/rules/`, and a skill's folder to `.agents/skills/<name>/`,
 /// and also to `.claude/skills/<name>/` when `clients` holds [`Client::ClaudeCode`]. The files
 /// of each folder are in the order of their paths, and the standard folder comes first.
 ///
+/// An agent has one file for each client that its module lists: `.claude/agents/<name>.md` in
+/// every project, and, when `clients` holds the client, `.codex/agents/<name>.toml`,
+/// `.agents/agents/<name>.md` for Antigravity, and `.github/agents/<name>.agent.md` for Copilot.
+/// Cursor has none of its own, because it reads the first. An MCP server has no files, only the
+/// entries that [`server_entries`] gives it.
+///
 /// # Errors
 ///
-/// Returns [`Error::Path`] when the entry's name or a file's path can't be a path in a project.
+/// Returns [`Error::Path`] when the entry's name or a file's path can't be a path in a project,
+/// and [`Error::Agent`] when `catalog` has no [`Profile`] for an agent.
 pub fn files(
+    catalog: &Catalog,
     entry: &Entry,
     clients: &BTreeSet<Client>,
-) -> Result<Vec<(RelPath, &'static str)>, Error> {
-    let path_error = |source| Error::Path {
-        name: entry.name,
-        source,
-    };
-    let mut files = Vec::new();
-    for folder in folders(entry.kind, clients) {
-        let base = fixed(folder)?;
-        let base = match entry.kind {
-            Kind::Rule => base,
-            Kind::Skill | Kind::Agent | Kind::McpServer => {
-                base.join_name(entry.name, "").map_err(path_error)?
+) -> Result<Vec<(RelPath, Cow<'static, str>)>, Error> {
+    match entry.kind {
+        Kind::Rule => copied(entry, &[fixed(RULES)?]),
+        Kind::Skill if clients.contains(&Client::ClaudeCode) => copied(
+            entry,
+            &[
+                named(SKILLS, entry.name, "")?,
+                named(CLAUDE_SKILLS, entry.name, "")?,
+            ],
+        ),
+        Kind::Skill => copied(entry, &[named(SKILLS, entry.name, "")?]),
+        Kind::Agent => {
+            let profile = profile(catalog, entry)?;
+            let mut files = Vec::new();
+            for client in reached(clients, Some(&profile.agent)) {
+                if let Some((path, text)) = agent::file(&profile, client)? {
+                    files.push((path, Cow::Owned(text)));
+                }
             }
-        };
+            Ok(files)
+        }
+        Kind::McpServer => Ok(Vec::new()),
+    }
+}
+
+/// The files of `entry` as the catalog holds them, in each of `folders`.
+fn copied(entry: &Entry, folders: &[RelPath]) -> Result<Vec<(RelPath, Cow<'static, str>)>, Error> {
+    let mut files = Vec::new();
+    for folder in folders {
         for file in entry.files {
-            files.push((base.join(file.path).map_err(path_error)?, file.text));
+            let path = folder.join(file.path).map_err(|source| Error::Path {
+                name: entry.name,
+                source,
+            })?;
+            files.push((path, Cow::Borrowed(file.text)));
         }
     }
     Ok(files)
+}
+
+/// What the files of the agent `entry` are written from.
+fn profile(catalog: &Catalog, entry: &Entry) -> Result<Profile, Error> {
+    catalog.profile(entry).ok_or(Error::Agent(entry.name))
+}
+
+/// The clients whose own files hold a module in a project that uses `clients`: each of them, and
+/// Claude Code in every project, because its files are the standard ones. An agent has files only
+/// for the clients that `agent`, from its module, lists.
+fn reached(clients: &BTreeSet<Client>, agent: Option<&Agent>) -> BTreeSet<Client> {
+    let mut reached = clients.clone();
+    reached.insert(Client::ClaudeCode);
+    if let Some(agent) = agent {
+        reached.retain(|client| agent.clients.contains(client));
+    }
+    reached
 }
 
 /// Returns the [`Change::UpdateBlock`] that puts the [`block`] for `entries` in `AGENTS.md`.
@@ -297,24 +327,36 @@ pub struct ServerEntry {
     pub fields: Fields,
 }
 
-/// Returns the entries that register `entry`, if it is an MCP server, with the clients a project
-/// uses: in `.mcp.json` for every project, then in `.codex/config.toml` for Codex, in
-/// `.cursor/mcp.json` for Cursor, and in `.agents/mcp_config.json` for Antigravity. Every entry is
-/// keyed by the server's name and runs `agenticforge mcp <name>`; Cursor's also passes
-/// `--root ${workspaceFolder}`, and has the `type` that Cursor needs. A rule, a skill, and an agent
-/// have none.
+/// Returns the entries that register the MCP server of `entry`, an entry of `catalog`, with the
+/// clients a project uses: in `.mcp.json` for every project, then in `.codex/config.toml` for
+/// Codex, in `.cursor/mcp.json` for Cursor, and in `.agents/mcp_config.json` for Antigravity. Every
+/// entry is keyed by the server's name and runs `agenticforge mcp <name>`; Cursor's also passes
+/// `--root ${workspaceFolder}`, and has the `type` that Cursor needs.
+///
+/// An agent with tools of its own has a server too, which is registered only with the clients
+/// that its module lists. A rule, a skill, and an agent without tools have none.
 ///
 /// # Errors
 ///
-/// Returns [`Error::Path`] if one of the files' paths were refused, which a test rules out, and
-/// [`Error::Key`] when the entry's name can't be a key.
+/// Returns [`Error::Path`] if one of the files' paths were refused, which a test rules out,
+/// [`Error::Key`] when the entry's name can't be a key, and [`Error::Agent`] when `catalog` has no
+/// [`Profile`] for an agent.
 pub fn server_entries(
+    catalog: &Catalog,
     entry: &Entry,
     clients: &BTreeSet<Client>,
 ) -> Result<Vec<ServerEntry>, Error> {
-    if entry.kind != Kind::McpServer {
-        return Ok(Vec::new());
-    }
+    let clients = match entry.kind {
+        Kind::Rule | Kind::Skill => return Ok(Vec::new()),
+        Kind::McpServer => reached(clients, None),
+        Kind::Agent => {
+            let profile = profile(catalog, entry)?;
+            if profile.tools.is_empty() {
+                return Ok(Vec::new());
+            }
+            reached(clients, Some(&profile.agent))
+        }
+    };
     let name = entry.name;
     let args = |root: &[&str]| -> Field {
         Field::List(
@@ -326,11 +368,15 @@ pub fn server_entries(
         )
     };
     let command = || Field::Text(COMMAND.to_owned());
-    let mut entries = vec![(
-        MCP_JSON,
-        "mcpServers",
-        vec![("command", command()), ("args", args(&[]))],
-    )];
+    let mut entries = Vec::new();
+    // Copilot reads Claude Code's file.
+    if clients.contains(&Client::ClaudeCode) || clients.contains(&Client::Copilot) {
+        entries.push((
+            MCP_JSON,
+            "mcpServers",
+            vec![("command", command()), ("args", args(&[]))],
+        ));
+    }
     if clients.contains(&Client::Codex) {
         entries.push((
             CODEX_CONFIG,
@@ -373,17 +419,12 @@ fn fixed(path: &'static str) -> Result<RelPath, Error> {
     RelPath::fixed(path).map_err(|source| Error::Path { name: path, source })
 }
 
-/// The folders that an entry of `kind` goes into for a project that uses `clients`: the
-/// standard one, then each bridge. An MCP server has no files, only the entries that
-/// [`server_entries`] gives it, and an agent goes into none yet: task M4.7 plans it, and until
-/// then `agenticforge add` refuses its number.
-fn folders(kind: Kind, clients: &BTreeSet<Client>) -> Vec<&'static str> {
-    match kind {
-        Kind::Rule => vec![RULES],
-        Kind::Skill if clients.contains(&Client::ClaudeCode) => vec![SKILLS, CLAUDE_SKILLS],
-        Kind::Skill => vec![SKILLS],
-        Kind::Agent | Kind::McpServer => Vec::new(),
-    }
+/// The path in `folder`, one of this module's own folders, of the entry `name`: its folder there,
+/// or its file when `suffix` is one such as `.md`.
+fn named(folder: &'static str, name: &'static str, suffix: &'static str) -> Result<RelPath, Error> {
+    fixed(folder)?
+        .join_name(name, suffix)
+        .map_err(|source| Error::Path { name, source })
 }
 
 /// `entries` by their numbers, each once.

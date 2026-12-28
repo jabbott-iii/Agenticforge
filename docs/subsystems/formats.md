@@ -104,9 +104,11 @@ Built in M4.1 as described here, in `src/formats/toml.rs`, as a wrapper around `
 ## YAML front matter
 
 Built in M2.1 as described here, in `xtask/src/front_matter.rs`, in `xtask` only: the binary
-never parses YAML. Doctrina's rules and skills start with front matter between a first line of
-`---` and the next line of `---`; a file whose first line isn't `---` has none. `parse` returns
-each key with its value, in the order of the text. The reader accepts the subset Doctrina uses:
+never parses YAML. It writes front matter in an agent's files (M4.7), as "Rendering an agent" in
+[`clients.md`](clients.md) describes. Doctrina's rules and skills start with front matter between a
+first line of `---` and the next line of `---`; a file whose first line isn't `---` has none.
+`parse` returns each key with its value, in the order of the text. The reader accepts the subset
+Doctrina uses:
 
 - `key: value` scalars on the key's line: plain, double-quoted (with the escapes `\\`, `\"`,
   `\/`, `\n`, and `\t`), or single-quoted (with `''` for a quote);

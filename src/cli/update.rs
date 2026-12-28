@@ -16,15 +16,15 @@
 //! `agenticforge update`, which brings installed entries to the Doctrina commit and the module
 //! versions this binary holds, keeping the values each rule's **Project details** hold.
 //!
-//! An entry from another commit gets its new files: a rule is merged with
+//! An entry from another commit or version gets its new files: a rule is merged with
 //! [`merge_rule`](crate::install::merge_rule), which keeps the values the project filled in, and a
-//! skill's file is replaced. A file the user changed since Agenticforge wrote it is a conflict, as
-//! is a rule whose general text the user changed; so is a file that Agenticforge didn't write,
-//! where the layout puts one. A file counts as unchanged when its hash, as it is or with each
-//! `\r\n` read as `\n`, is the one the record keeps. An MCP server from another version gets its
-//! entries in the clients' configuration files replaced the same way, by
-//! [`Planned::settings`]. An entry already at this commit or version gets only the files and
-//! entries it lacks, such as those of a client found since, as `add` gives it. Then
+//! skill's or an agent's file is replaced. A file the user changed since Agenticforge wrote it is a
+//! conflict, as is a rule whose general text the user changed; so is a file that Agenticforge
+//! didn't write, where the layout puts one. A file counts as unchanged when its hash, as it is or
+//! with each `\r\n` read as `\n`, is the one the record keeps. When an MCP server, or an agent with
+//! tools, is from another version, [`Planned::settings`] replaces its entries in the clients'
+//! configuration files the same way. An entry already at this commit or version gets only the
+//! files and entries it lacks, such as those of a client found since, as `add` gives it. Then
 //! [`Planned::apply`] prints, asks, and writes.
 
 use std::io::{BufRead, Write};
@@ -32,7 +32,7 @@ use std::io::{BufRead, Write};
 use super::args::Update;
 use super::planned::{Conflict, Edits, Planned, Recorded, is_unchanged, source, written};
 use super::{Context, Error, Output};
-use crate::catalog::{self, Entry, Kind};
+use crate::catalog::{Catalog, Entry, Kind};
 use crate::clients;
 use crate::install::{
     self, Change, Expected, Installed, Project, RelPath, Written, fnv1a, general_hash, merge_rule,
@@ -54,10 +54,10 @@ pub(super) fn update<I: BufRead, O: Write, E: Write>(
     let named = update
         .numbers
         .iter()
-        .map(|&number| catalog::find(number))
+        .map(|&number| context.catalog.find(number))
         .collect::<Result<Vec<_>, _>>()
         .map_err(Error::Catalog)?;
-    let planned = plan(&context.project, &named)?;
+    let planned = plan(&context.catalog, &context.project, &named)?;
     if planned.plan.changes.is_empty() {
         let note = planned
             .note
@@ -69,10 +69,10 @@ pub(super) fn update<I: BufRead, O: Write, E: Write>(
     planned.apply(update.yes, update.force, context, output)
 }
 
-/// Plans updating `named`, or every installed entry when `named` is empty, in `project`. A plan
-/// with no changes means there is nothing to update.
-fn plan(project: &Project, named: &[&'static Entry]) -> Result<Planned, Error> {
-    let recorded = Recorded::read(project)?;
+/// Plans updating `named`, or every installed entry when `named` is empty, in `project` to what
+/// `catalog` holds. A plan with no changes means there is nothing to update.
+fn plan(catalog: &Catalog, project: &Project, named: &[&'static Entry]) -> Result<Planned, Error> {
+    let recorded = Recorded::read(catalog, project)?;
     let mut left_out = Vec::new();
     let selected: Vec<&'static Entry> = if named.is_empty() {
         recorded.entries.values().copied().collect()
@@ -101,31 +101,35 @@ fn plan(project: &Project, named: &[&'static Entry]) -> Result<Planned, Error> {
         let Some(previous) = recorded.record.entries.get(&entry.number) else {
             continue;
         };
-        let source = source(entry)?;
+        let source = source(catalog, entry)?;
         let behind = previous.source != source;
         let mut files = previous.files.clone();
-        for (path, text) in clients::files(entry, &planned.clients).map_err(Error::Clients)? {
+        let new = clients::files(catalog, entry, &planned.clients).map_err(Error::Clients)?;
+        for (path, text) in new {
             match files.get(path.as_str()).copied() {
                 None => {
                     if project.contains(&path).map_err(Error::Project)? {
                         planned.conflicts.insert(path.clone(), Conflict::NotWritten);
                     }
-                    files.insert(path.as_str().to_owned(), written(entry, &path, text)?);
+                    files.insert(path.as_str().to_owned(), written(entry, &path, &text)?);
                     planned.plan.changes.push(Change::CreateFile {
                         path,
-                        content: text.to_owned(),
+                        content: text.into_owned(),
                     });
                 }
                 // An entry at this commit keeps the files it has, as `add` leaves them.
                 Some(_) if !behind => {}
                 Some(was) => {
                     let content =
-                        update_file(&mut planned, project, entry, path.clone(), text, was)?;
+                        update_file(&mut planned, project, entry, path.clone(), &text, was)?;
                     files.insert(path.as_str().to_owned(), written(entry, &path, &content)?);
                 }
             }
         }
-        let settings = planned.settings(&mut edits, project, entry, &previous.settings, behind)?;
+        let servers =
+            clients::server_entries(catalog, entry, &planned.clients).map_err(Error::Clients)?;
+        let settings =
+            planned.settings(&mut edits, project, servers, &previous.settings, behind)?;
         next.entries.insert(
             entry.number,
             Installed {
@@ -154,7 +158,7 @@ fn update_file(
     project: &Project,
     entry: &Entry,
     path: RelPath,
-    text: &'static str,
+    text: &str,
     was: Written,
 ) -> Result<String, Error> {
     let current = match project.read(&path) {
@@ -166,10 +170,10 @@ fn update_file(
             });
             return Ok(text.to_owned());
         }
-        // A skill's file that is too large, or isn't UTF-8 text, isn't what Agenticforge wrote. A
-        // rule like that can't be merged, so it refuses the plan.
+        // A skill's or an agent's file that is too large, or isn't UTF-8 text, isn't what
+        // Agenticforge wrote. A rule like that can't be merged, so it refuses the plan.
         Err(install::Error::TooLarge(_) | install::Error::NotUtf8(_))
-            if entry.kind == Kind::Skill =>
+            if entry.kind != Kind::Rule =>
         {
             None
         }
@@ -226,6 +230,7 @@ mod tests {
 
     use super::super::{Exit, Interaction, run};
     use super::*;
+    use crate::catalog::{self, CATALOG};
     use crate::install::{RECORD, Record};
     use crate::temp_project::TempProject;
 
@@ -266,6 +271,7 @@ mod tests {
             input: input.as_bytes(),
             interaction,
             project: Project::new(project.root()),
+            catalog: CATALOG,
         };
         run_with_context(args, context)
     }

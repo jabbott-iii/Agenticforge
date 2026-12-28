@@ -13,14 +13,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The catalog's index: every entry with its number, summary, and files, and every retired
-//! number with the entry it belonged to.
+//! The catalog's index: every entry with its number, summary, and files, every retired number
+//! with the entry it belonged to, and every agent's description.
 //!
 //! `cargo xtask catalog` writes this file from `catalog/numbers.txt` and the files in
 //! `catalog/`. Never edit it by hand: `cargo xtask catalog --check` fails when it differs from
 //! what the command would write.
 
-use super::{Entry, File, Kind, Retired};
+use super::{Description, Entry, File, Kind, Retired};
 
 /// The Doctrina commit that the catalog's rules and skills come from, as
 /// `catalog/doctrina/SOURCE` records it.
@@ -775,3 +775,7 @@ pub static ENTRIES: &[Entry] = &[
 /// Every retired number, in order, with the entry it belonged to. A retired number is
 /// never given to another entry.
 pub static RETIRED: &[Retired] = &[];
+
+/// Every agent's description, from the front matter of its `agent.md`, in the order of the
+/// agents' numbers.
+pub static DESCRIPTIONS: &[Description] = &[];

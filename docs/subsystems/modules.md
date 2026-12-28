@@ -7,9 +7,8 @@ adding a capability is adding a folder. Task M4.3 built the format, its scaffold
 check. Task M4.4 added the first module, the MCP server `doctrina`, and task M4.5 the second, the
 MCP server `roadmap`; task M4.8 adds the third. Task M4.6 installs MCP servers in a project, as
 entries in each client's configuration file ([`clients.md`](clients.md), "MCP server entries"),
-and task M4.7 installs agents. Until then, `agenticforge list` and `show` show agents, and
-`agenticforge add` refuses their numbers with exit code 2 (the maintainer's choice on
-2026-12-09).
+and task M4.7 installs agents, as a file for each client that the agent's module lists
+([`clients.md`](clients.md), "Rendering an agent").
 
 ## Why modules in one binary
 
@@ -25,7 +24,8 @@ code.
 ```text
 catalog/agents/<name>/
   agent.md        # the agent's instructions, with front matter (agents only)
-  README.md       # for people: what it does, what it may touch, its tools; `show` prints it
+  README.md       # for people: what it does, what it may touch, its tools, and the clients an
+                  # agent is for; `show` prints it
   CHANGELOG.md    # one section per version, newest first
   mod.rs          # describes the module, and holds its code or declares its submodules
   <file>.rs       # more of the module's code, in this folder or in folders of its own, if any
@@ -61,9 +61,20 @@ pub(crate) const MODULE: Module = Module {
     name: "doctrina",            // the folder's name
     version: "0.1.0",            // the newest version in CHANGELOG.md
     summary: "Lists and reads the rules and skills of Doctrina", // one line, for `list`
-    kind: ModuleKind::McpServer, // or ModuleKind::Agent
+    kind: ModuleKind::McpServer, // or, for an agent, ModuleKind::Agent(Agent { … })
     tools: TOOLS,                // the MCP tools it serves, each with the function that runs it
 };
+```
+
+An agent's `kind` also says which clients it is for and what it may do (M4.7):
+
+```rust
+    kind: ModuleKind::Agent(Agent {
+        // The clients it is installed for: only those that can hold it to its abilities.
+        clients: &[Client::ClaudeCode, Client::Cursor, Client::Antigravity, Client::Copilot],
+        // What it may do besides reading and searching files: here, nothing.
+        abilities: &[],
+    }),
 ```
 
 The types it uses:
@@ -77,7 +88,17 @@ pub struct Module {
     pub tools: &'static [mcp::Tool], // mcp.md, "Tools"
 }
 
-pub enum ModuleKind { Agent, McpServer }
+pub enum ModuleKind { Agent(Agent), McpServer }
+
+// What only an agent's module says, in src/catalog/agent.rs (M4.7).
+pub struct Agent {
+    pub clients: &'static [Client],
+    pub abilities: &'static [Ability],
+}
+
+pub enum Client { ClaudeCode, Codex, Cursor, Antigravity, Copilot }
+
+pub enum Ability { Edit, Run, Web } // edit files, run commands, use the web
 
 impl Module {
     // The module's MCP server: its name, version, and tools. An MCP server always has one, even
@@ -99,10 +120,17 @@ The code settled what the design left open:
 - **A module's server is its `tools`.** The design sketched a `server` field beside the tools;
   `Module::server` builds the server from the module's name, version, and tools instead, so they
   can't disagree.
-- **Installing an agent waits for M4.7.** The design also listed, for an agent, the tools a client
-  lets it use and the clients whose settings can hold it to them
-  ([ADR-0007](../adr/0007-agent-and-mcp-server-modules.md), decision 2). Nothing reads them
-  until M4.7 installs agents, so M4.7 adds them, checked against each client's format then.
+- **An agent's limits are abilities, not tool names** (M4.7). The design listed, for an agent, the
+  tools a client lets it use and the clients whose settings can hold it to them
+  ([ADR-0007](../adr/0007-agent-and-mcp-server-modules.md), decision 2). Each client has its own
+  names for its tools, so the module says what the agent may do, and
+  [`clients.md`](clients.md), "Rendering an agent", turns each ability into each client's names.
+  Every agent may read and search files, so that isn't an ability.
+- **The two lists are part of the module's kind** (M4.7), and not fields of `Module`, so an MCP
+  server can't have them, and an agent can't be without them.
+- **`Client` is in the catalog,** not in `clients`, because a module can't use `clients`
+  ([`01-architecture.md`](../01-architecture.md), "Layers"). Where each client reads is known only
+  in `clients`.
 
 A module's code uses the library through `crate::`, as `crate::mcp::Tool`, and never prints
 ([`mcp.md`](mcp.md)).
@@ -151,7 +179,14 @@ You are a security reviewer. …
 ```
 
 Only `name` and `description` are written in `agent.md`; the tools come from `mod.rs`, so one list
-drives every client's rendering.
+drives every client's rendering. `cargo xtask catalog` writes each description in the index
+([`catalog.md`](catalog.md), "The generated index"), and the instructions are what follows the front
+matter, so nothing reads YAML at run time (M4.7).
+
+The instructions are the same for every client, so they can't count on a tool that one of them
+lacks. In Antigravity, an agent that can't run commands can't search or list files
+([`clients.md`](clients.md), "Rendering an agent"), so say what it should do there, for example ask
+for the paths it needs. An agent for Copilot has at most 30,000 characters of instructions.
 
 ## `CHANGELOG.md`
 
@@ -185,6 +220,12 @@ doesn't track yet and `.gitignore` doesn't exclude. Those two files are never in
 maintainer's choice on 2026-12-09). A module that `origin/main` doesn't have yet needs no bump,
 and neither does one that is gone here.
 
+**A change to how agents are written needs a new version of each agent it changes** (M4.7).
+`agenticforge update` writes an agent's files again only when the version in the record isn't this
+one's, so without a new version, projects keep the old files. The code that writes them is in
+`src/clients/agent.rs`, outside the module's folder, so `--check` can't notice; the review of such a
+change has to.
+
 The check compares with `origin/main` itself, as the register check does
 ([`catalog.md`](catalog.md)). CI checks a pull request merged with `main`, so there it sees only
 the pull request's change. A branch that is behind `main` can fail locally for a module that
@@ -196,8 +237,8 @@ To bump a version, change `version` in `mod.rs`, and add a section for it at the
 ## Code and MCP tools
 
 A module's code serves MCP tools through the runtime in [`mcp.md`](mcp.md). `agenticforge mcp
-<name>` runs the module's server. When an agent with tools is installed, its server is
-registered with each client as well, and the agent's tool list names those tools.
+<name>` runs the module's server. When an agent with tools is installed, its server is registered
+as well with each client that its module lists, and the agent's tool list names those tools (M4.7).
 
 ## Scaffolding
 
@@ -209,6 +250,9 @@ is; its summary, `README.md`, and, for an agent, `agent.md` say what to write in
 library's tests compile each template's `mod.rs`, so a template that stops building fails there
 first ([`xtask.md`](xtask.md)).
 
+A new agent has no abilities, and is for Claude Code, Cursor, Antigravity, and Copilot, the four
+clients that can keep it from changing files (M4.7).
+
 ## The first modules
 
 | Module | Kind | Code | Task |
@@ -219,7 +263,8 @@ first ([`xtask.md`](xtask.md)).
 
 `security-reviewer`'s instructions start from Grimoire's
 `catalog/agents/security-reviewer/agent.md` as it stands at commit `700d685`, before task M1.1
-deleted it. Its tool limits are checked again for each client in M4.7.
+deleted it. It keeps the clients that `cargo xtask new agent` gives a new one, and no abilities,
+unless its instructions need more.
 
 ## Invariants
 
@@ -231,6 +276,8 @@ deleted it. Its tool limits are checked again for each client in M4.7.
 4. A change to a module's files other than `README.md` and `CHANGELOG.md` since `origin/main`
    comes with a version above the one there.
 5. An agent is installed only for the clients its `mod.rs` lists.
+6. Every agent in the catalog has what its files are written from: its module, its description, and
+   the instructions in its `agent.md`.
 
 ## Tests
 
@@ -239,8 +286,9 @@ deleted it. Its tool limits are checked again for each client in M4.7.
 | 1, 2 | in `xtask/src/catalog/`, the tests on fixture modules: `reads_a_module_and_numbers_it_after_the_skills`, `refuses_a_module_folder_without_its_files_or_with_others`, `refuses_a_module_s_markdown_that_the_index_cannot_embed`, `refuses_an_agent_md_without_the_agent_s_name_and_a_description`, `refuses_an_agent_and_an_mcp_server_of_one_name`, and `refuses_a_symbolic_link_where_a_module_or_its_files_belong`; and the tests of names and Rust paths in `module.rs` (M4.3) |
 | 2, 3 | in `src/catalog/module.rs`, `every_module_is_the_entry_of_its_folder_and_its_version_heads_its_changelog`, over every module in the generated index (M4.3) |
 | 4 | `cargo xtask catalog --check` in the `catalog` job of CI; in `xtask/src/catalog/`, `check_needs_a_new_version_for_a_change_to_what_a_module_installs` on a fixture repository (M4.3) |
-| 5 | end-to-end tests that install an agent into fixture projects for each client (M4.7) |
-| the scaffold | in `xtask/src/new.rs`, the tests on fixture repositories, such as `new_writes_an_mcp_server_from_its_template_and_numbers_it`; in `src/catalog/module.rs`, `the_scaffolds_describe_a_first_version_of_their_kind`, which compiles each template (M4.3) |
+| 5 | the tests of agents in [`clients.md`](clients.md), "Tests". The binary has no agent until M4.8, so they use two of a fixture catalog: the unit tests take it from `src/catalog/fixture.rs`, and `tests/cli.rs` has its own, which it passes to `cli::run` in the test's process (M4.7) |
+| 6 | `every_agent_is_only_for_clients_that_can_hold_it_to_what_it_may_do` in `src/clients/tests.rs`, which reads each agent's profile; and in `src/catalog/mod.rs`, `gives_an_agent_s_profile_from_its_module_its_description_and_its_agent_md` and `gives_no_profile_for_an_agent_that_the_catalog_lacks_a_part_of` (M4.7) |
+| the scaffold | in `xtask/src/new.rs`, the tests on fixture repositories, such as `new_writes_an_mcp_server_from_its_template_and_numbers_it`; in `src/catalog/module.rs`, `the_scaffolds_describe_a_first_version_of_their_kind`, which compiles each template (M4.3) and checks the new agent's clients and abilities (M4.7) |
 | `src/modules.rs` | in `xtask/src/catalog/module.rs`, the tests of its layout (M4.3) |
 | each tool | unit tests for every argument and every error, and an MCP conversation test: for `doctrina`, in its `mod.rs` and in `tests/mcp.rs` (M4.4); for `roadmap`, in its `mod.rs`, `tasks.rs`, and `decisions.rs` and in `tests/mcp.rs` (M4.5); for `security-reviewer`, M4.8 |
 

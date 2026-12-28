@@ -20,10 +20,11 @@
 //! `add` never changes a file or an entry in a client's configuration file that the record lists,
 //! so a rule whose **Project details** the user filled in stays as it is; bringing installed
 //! entries to a newer Doctrina commit or module version is `agenticforge update`'s job. It creates
-//! the files and entries the record doesn't list: the new entries' files, each new MCP server's
-//! entry in each client's configuration file, and the bridges and entries that a client found
-//! since then needs for the entries already installed. The `AGENTS.md` block lists every installed
-//! entry, and the record is written last, after the files it lists.
+//! the files and entries the record doesn't list: the new entries' files, the entry in each
+//! client's configuration file for each new MCP server, and for each new agent with tools, and the
+//! bridges and entries that a client found since then needs for the entries already installed. The
+//! `AGENTS.md` block lists every installed entry, and the record is written last, after the files
+//! it lists.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
@@ -31,7 +32,7 @@ use std::io::{BufRead, Write};
 use super::args::Add;
 use super::planned::{Conflict, Edits, Planned, Recorded, Settings, source, written};
 use super::{Context, Error, Output};
-use crate::catalog::{self, Entry, Kind};
+use crate::catalog::{Catalog, Entry};
 use crate::clients::{self, Client};
 use crate::install::{Change, Installed, Project};
 
@@ -40,9 +41,8 @@ const NOTHING: &str = "Nothing to add: every entry named is already installed.\n
 
 /// Adds the entries `add` names to the project in `context`, writing what it prints to `output`.
 ///
-/// It looks up every number first, so an invalid one writes nothing, and neither does the number
-/// of an agent, which it can't install yet (task M4.7). It prints the plan before it writes
-/// anything, checks the plan against the project, then asks, unless `--yes` was given.
+/// It looks up every number first, so an invalid one writes nothing. It prints the plan before it
+/// writes anything, checks the plan against the project, then asks, unless `--yes` was given.
 pub(super) fn add<I: BufRead, O: Write, E: Write>(
     add: &Add,
     context: Context<I>,
@@ -51,34 +51,26 @@ pub(super) fn add<I: BufRead, O: Write, E: Write>(
     let requested = add
         .numbers
         .iter()
-        .map(|&number| catalog::find(number))
+        .map(|&number| context.catalog.find(number))
         .collect::<Result<Vec<_>, _>>()
         .map_err(Error::Catalog)?;
-    refuse_agents(&requested)?;
-    let Some(planned) = plan(&context.project, &requested, &add.clients)? else {
+    let planned = plan(&context.catalog, &context.project, &requested, &add.clients)?;
+    let Some(planned) = planned else {
         return output.result(NOTHING).map_err(Error::Output);
     };
     planned.apply(add.yes, add.force, context, output)
 }
 
-/// Refuses the first of `requested` that is an agent, which `add` can't install until task M4.7
-/// plans agents.
-fn refuse_agents(requested: &[&'static Entry]) -> Result<(), Error> {
-    match requested.iter().find(|entry| entry.kind == Kind::Agent) {
-        Some(agent) => Err(Error::NotInstallable(agent)),
-        None => Ok(()),
-    }
-}
-
-/// Plans adding `requested` to `project`, with the clients `named` added to those it uses.
-/// Returns `None` when nothing would change: every entry is installed, no file or entry in a
-/// client's configuration file is missing, and the record would stay as it is.
+/// Plans adding `requested`, entries of `catalog`, to `project`, with the clients `named` added to
+/// those it uses. Returns `None` when nothing would change: every entry is installed, no file or
+/// entry in a client's configuration file is missing, and the record would stay as it is.
 fn plan(
+    catalog: &Catalog,
     project: &Project,
     requested: &[&'static Entry],
     named: &BTreeSet<Client>,
 ) -> Result<Option<Planned>, Error> {
-    let recorded = Recorded::read(project)?;
+    let recorded = Recorded::read(catalog, project)?;
     let mut entries = recorded.entries.clone();
     let mut clients = recorded.clients.clone();
     clients.extend(named);
@@ -102,7 +94,7 @@ fn plan(
     let mut edits = Edits::default();
     for entry in entries.values() {
         let previous = recorded.record.entries.get(&entry.number);
-        let source = source(entry)?;
+        let source = source(catalog, entry)?;
         // An entry from another Doctrina commit, or another version of its module, keeps its files
         // and entries as they are, so that its copies stay alike; `update` brings it, and any
         // bridge it lacks, to this binary's.
@@ -110,22 +102,25 @@ fn plan(
             continue;
         }
         let mut files = previous.map_or_else(BTreeMap::new, |previous| previous.files.clone());
-        for (path, text) in clients::files(entry, &planned.clients).map_err(Error::Clients)? {
+        let new = clients::files(catalog, entry, &planned.clients).map_err(Error::Clients)?;
+        for (path, text) in new {
             if files.contains_key(path.as_str()) {
                 continue;
             }
-            files.insert(path.as_str().to_owned(), written(entry, &path, text)?);
+            files.insert(path.as_str().to_owned(), written(entry, &path, &text)?);
             if project.contains(&path).map_err(Error::Project)? {
                 planned.conflicts.insert(path.clone(), Conflict::NotWritten);
             }
             planned.plan.changes.push(Change::CreateFile {
                 path,
-                content: text.to_owned(),
+                content: text.into_owned(),
             });
         }
         let recorded_settings =
             previous.map_or_else(Settings::new, |previous| previous.settings.clone());
-        let settings = planned.settings(&mut edits, project, entry, &recorded_settings, false)?;
+        let servers =
+            clients::server_entries(catalog, entry, &planned.clients).map_err(Error::Clients)?;
+        let settings = planned.settings(&mut edits, project, servers, &recorded_settings, false)?;
         next.entries.insert(
             entry.number,
             Installed {
@@ -153,7 +148,7 @@ mod tests {
 
     use super::super::{Exit, Interaction, run};
     use super::*;
-    use crate::catalog::Kind;
+    use crate::catalog::{self, CATALOG, Kind};
     use crate::install::{fnv1a, general_hash};
     use crate::temp_project::TempProject;
 
@@ -174,6 +169,7 @@ mod tests {
             input: input.as_bytes(),
             interaction,
             project: Project::new(project.root()),
+            catalog: CATALOG,
         };
         run_with_context(args, context)
     }
@@ -253,49 +249,6 @@ mod tests {
 
     const DECLINED: &str = "error: the plan wasn't applied, so nothing was written\n\
                             Run the command again to make another plan.\n";
-
-    #[test]
-    fn refuses_the_first_agent_among_the_entries() {
-        static AGENTS: [Entry; 2] = [
-            Entry {
-                number: 40,
-                kind: Kind::Agent,
-                name: "reviewer",
-                summary: "Reviews",
-                paths: &[],
-                files: &[],
-            },
-            Entry {
-                number: 42,
-                kind: Kind::Agent,
-                name: "tester",
-                summary: "Tests",
-                paths: &[],
-                files: &[],
-            },
-        ];
-        static SERVER: Entry = Entry {
-            number: 41,
-            kind: Kind::McpServer,
-            name: "docs",
-            summary: "Serves docs",
-            paths: &[],
-            files: &[],
-        };
-        let (rule, skill) = (entry(RUST), entry(NEXT_TASK));
-        assert!(refuse_agents(&[]).is_ok());
-        assert!(refuse_agents(&[rule, skill, &SERVER]).is_ok());
-        for (requested, refused) in [
-            (vec![rule, &AGENTS[0], skill], &AGENTS[0]),
-            (vec![&SERVER, &AGENTS[1], &AGENTS[0]], &AGENTS[1]),
-        ] {
-            let error = refuse_agents(&requested).unwrap_err();
-            assert!(
-                matches!(error, Error::NotInstallable(agent) if std::ptr::eq(agent, refused)),
-                "{error:?}"
-            );
-        }
-    }
 
     #[test]
     fn adds_a_rule_and_a_skill_to_an_empty_project() {
@@ -730,6 +683,7 @@ mod tests {
             input: std::io::empty(),
             interaction: Interaction::Script,
             project: Project::new(temporary.path(path)),
+            catalog: CATALOG,
         };
         temporary.set_mode("p", 0o311);
         let unlisted = run_with_context(&["add", "19", "--yes"], context("p"));
@@ -768,6 +722,7 @@ mod tests {
             input: std::io::empty(),
             interaction: Interaction::Script,
             project: Project::new(temporary.path("p")),
+            catalog: CATALOG,
         };
         let (exit, stdout, stderr) = run_with_context(&["add", "19", "--yes"], context);
         temporary.set_mode("p", 0o755);
