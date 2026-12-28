@@ -39,3 +39,5 @@
 38 skill sweep-code
 39 mcp-server doctrina
 40 mcp-server roadmap
+41 rule godot
+42 skill build-godot-game

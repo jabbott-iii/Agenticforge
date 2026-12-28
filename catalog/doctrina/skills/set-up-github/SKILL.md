@@ -6,7 +6,7 @@ disable-model-invocation: true
 license: MIT
 metadata:
   author: "Joseph Abbott III"
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Set up a repository on GitHub
@@ -43,17 +43,20 @@ Bold names are values from the "Project details" of the adopted rules:
 - **Toolchain**, **Check commands**, **Dependency policy**, and **Test layout** from the language
   rules (`rust.md`, `kotlin.md`, `java.md`, `android.md`, `kotlin-multiplatform.md`, `swift.md`,
   `flutter.md`, `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`, `go.md`,
-  `csharp.md`, `ruby.md`, and `perl.md`), with **Lua version** in place of **Toolchain** in
+  `csharp.md`, `ruby.md`, `perl.md`, and `godot.md`), with **Lua version** in place of
+  **Toolchain** in
   `lua.md`, the **Python versions** and **Project tool** in its place in `python.md`, the
   **PHP versions** in its place in `php.md`, the **Ruby versions** in its place in `ruby.md`, the
-  **Perl versions** and **Dependency tool** in its place in `perl.md`, and the **Runtimes** and
-  **Package manager** beside it in `typescript.md`; **Untrusted input** from `rust.md`,
+  **Perl versions** and **Dependency tool** in its place in `perl.md`, the **Engine version** and
+  **Godot command** in its place in `godot.md`, and the **Runtimes** and **Package manager**
+  beside it in `typescript.md`; **Untrusted input** from `rust.md`,
   `kotlin.md`, `java.md`, `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`,
   `go.md`, `csharp.md`, `ruby.md`, and `perl.md`;
-  **Sanitizer builds** from `c.md` and `cpp.md`; **Release** from the mobile rules; **Platforms**
-  from `flutter.md`; **Code generation** from `flutter.md` and `go.md`; **Targets** from
-  `kotlin-multiplatform.md`; **C boundary** from `lua.md`; **Native code** from `java.md`,
-  `python.md`, `typescript.md`, `php.md`, `go.md`, `csharp.md`, `ruby.md`, and `perl.md`; and
+  **Sanitizer builds** from `c.md` and `cpp.md`; **Release** from the mobile rules and
+  `godot.md`; **Platforms** from `flutter.md` and `godot.md`; **Code generation** from
+  `flutter.md` and `go.md`; **Targets** from `kotlin-multiplatform.md`; **C boundary** from
+  `lua.md`; **Native code** from `java.md`, `python.md`, `typescript.md`, `php.md`, `go.md`,
+  `csharp.md`, `ruby.md`, and `perl.md`; and
   **Build and dependencies**, **Browser support**, and **Test tools** from `web-front-end.md`;
 - **Check commands**, **Assessment**, and **Errata** from `teaching-materials.md`;
 - the **Update map** and **Agent guide** from `roadmap-and-docs.md`, where it is adopted.
@@ -123,6 +126,7 @@ These hold for the whole run, and override anything a later step seems to allow:
    | `composer.json`, or `.php` files | `php.md` | none: CodeQL doesn't analyze PHP. A PHP extension written in C, in the **Native code**, is `c-cpp` | `composer`, which reads `composer.json` and `composer.lock` |
    | `go.mod` | `go.md` | `go`. C code that cgo builds, in the **Native code**, is `c-cpp` | `gomod`, which runs `go mod tidy` after each update, and `go mod vendor` where the repository vendors modules |
    | `*.csproj`, `*.sln`, or `*.slnx` | `csharp.md` | `csharp`, which default setup analyzes with build mode `none`. Native libraries that P/Invoke loads from the repository's own C or C++ code, in the **Native code**, are `c-cpp` | `nuget`, which reads `Directory.Packages.props` and updates `packages.lock.json`, and `dotnet-sdk` for the SDK in `global.json`, for version updates only |
+   | `project.godot` | `godot.md`, with `csharp.md` for C# scripts and `cpp.md` for GDExtension code | none for GDScript. C# scripts count as `csharp`, through the project's `.csproj`, and GDExtension code in C++ as `c-cpp` | none: Dependabot has no ecosystem for Godot's addons. The `*.csproj` row covers a C# project's NuGet packages |
    | `.github/workflows/*.yml` | none | `actions` | `github-actions`, with `directory: "/"` |
    | `Dockerfile` | none | none | `docker` |
    | `.gitmodules` | none | none | `gitsubmodule` |
@@ -225,6 +229,7 @@ Take the patterns from these sources, in this order:
 | `csharp.md` | `bin/` and `obj/`, or the `artifacts/` folder that `UseArtifactsOutput` writes instead; Visual Studio's `.vs/` and `*.user` files; test results in `TestResults/` and coverage reports; and packed `*.nupkg` and `*.snupkg` files. Keep development secrets in `dotnet user-secrets`, which stores them outside the repository | `global.json`; `Directory.Build.props`, `Directory.Build.targets`, and `Directory.Packages.props`; `packages.lock.json`; `.editorconfig`; `nuget.config`, as long as it holds no credentials; and the Public API analyzers' `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` |
 | `ruby.md` | `/.bundle/`, which holds the machine's Bundler settings; `vendor/bundle/`, where installed gems go when Bundler's `path` is set there; `coverage/`; `.yardoc/` and the generated `doc/`; a gem's built `pkg/` folder and `*.gem` files; in a Rails app, `log/*`, `tmp/*`, `storage/*`, compiled `public/assets`, and the keys that decrypt credentials, `config/master.key` and `config/credentials/*.key` | the `Gemfile`, `Gemfile.lock`, and gemspecs; `.ruby-version`; `.rubocop.yml` and `.rubocop_todo.yml`; and, in a Rails app, the encrypted `config/credentials.yml.enc` |
 | `perl.md` | `local/`, where Carton installs modules; what `perl Makefile.PL` and `make` write: `/Makefile`, `blib/`, `pm_to_blib`, `MYMETA.json`, and `MYMETA.yml`; Module::Build's `/Build` and `_build/`; Dist::Zilla's `.build/`; the folder and archive that `make dist` builds, such as `/My-Dist-0.01/` and `My-Dist-*.tar.gz`; Devel::Cover's `cover_db/`; Devel::NYTProf's `nytprof.out` and the `nytprof/` report folder; Code::TidyAll's `.tidyall.d/`; and an XS module's object files (`*.o`) and bootstrap files (`*.bs`) | the `cpanfile` and Carton's `cpanfile.snapshot`; `Makefile.PL`, `Build.PL`, or `dist.ini`; `MANIFEST` and `MANIFEST.SKIP`; `Changes`; `.perlcriticrc`, `.perltidyrc`, and `.proverc`; and `.perl-version` |
+| `godot.md` | `.godot/`, which also holds the export passwords and encryption keys in `export_credentials.cfg`; `*.translation`, the files Godot builds beside each CSV translation; the folders that the **Release** exports to; `/android/`, where Godot installs the Android build template, as Godot's own `.gitignore` does, unless the game changes that template; and, for C# scripts, what the `csharp.md` row ignores | `project.godot`; `export_presets.cfg`, which holds no passwords; every `.import` and `.uid` file, which hold the IDs that link files to each other; and `.gitattributes` with `* text=auto eol=lf` |
 | `web-front-end.md` | `node_modules/`, and the built site, such as `_site/`, `.jekyll-cache/`, or `dist/`, as **Build and dependencies** says | the lock files: `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, and `Gemfile.lock` |
 | `teaching-materials.md` | LaTeX's build files, `.ipynb_checkpoints/`, `__pycache__/`, `.venv/`, the built book (`_build/`), and nbgrader's `gradebook.db`, which holds student records | the sources, and PDFs only where the rule says to commit them |
 | Every repository | `.env` and `.env.*` with the exception `!.env.example`, and Claude Code's personal files, `.claude/settings.local.json` and `CLAUDE.local.md` | `.claude/settings.json`, `.claude/rules/`, `.claude/skills/`, `CLAUDE.md`, `AGENTS.md`, and `.github/` |
@@ -489,8 +494,8 @@ rather than copy it, so the guide doesn't drift from it:
 1. **Welcome:** what kinds of contributions the project takes, and, if the user said so, to open an
    issue before a large change.
 2. **Set up:** the toolchain from the **Toolchain** (with the **Runtimes** and **Package manager**,
-   in `typescript.md`), the **Lua version**, or the **Python versions** and **Project tool**, and
-   the commands that install the dependencies.
+   in `typescript.md`), the **Lua version**, the **Python versions** and **Project tool**, or the
+   **Engine version** and **Godot command**, and the commands that install the dependencies.
 3. **Make a change:** where code and tests go (**Test layout**), and the **Check commands** in a
    code block, exactly as the rule gives them, with what a passing run looks like.
 4. **Commit:** Conventional Commits with the **Scopes** and **Task IDs**, one change per commit,

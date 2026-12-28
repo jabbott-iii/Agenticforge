@@ -6,7 +6,7 @@ disable-model-invocation: true
 license: MIT
 metadata:
   author: "Joseph Abbott III"
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Build language packs
@@ -30,13 +30,13 @@ Bold names are values from the "Project details" of the adopted rules:
 - **Git access**, **Done checks**, **Never commit**, and **Scopes** from `commits.md`;
 - **Languages** from `android.md`, `swift.md`, `web-front-end.md`, `kotlin.md`, `java.md`,
   `rust.md`, `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`, `go.md`,
-  `csharp.md`, `ruby.md`, and `perl.md`, **Localization** from `flutter.md`, and **Resources** from
-  `kotlin-multiplatform.md`, which say which languages the app ships, where its strings live, and
-  who reviews translations;
+  `csharp.md`, `ruby.md`, and `perl.md`, **Localization** from `flutter.md` and `godot.md`, and
+  **Resources** from `kotlin-multiplatform.md`, which say which languages the app ships, where
+  its strings live, and who reviews translations;
 - **Check commands**, **Dependency policy**, **Design system**, and **Test layout** from the
   language rules (`android.md`, `kotlin-multiplatform.md`, `swift.md`, `flutter.md`, `kotlin.md`,
   `java.md`, `rust.md`, `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`,
-  `go.md`, `csharp.md`, `ruby.md`, and `perl.md`), and **Build and dependencies**,
+  `go.md`, `csharp.md`, `ruby.md`, `perl.md`, and `godot.md`), and **Build and dependencies**,
   **Design tokens**, and **Test tools** from `web-front-end.md`;
 - the **Docs folder** from `roadmap-and-docs.md`, where it is adopted.
 
@@ -172,6 +172,7 @@ you will translate, in what order, and make a task list whose last item is "Veri
    | Compose Multiplatform | `composeResources/values*/strings.xml` | `<plurals>` | the build, on every target |
    | iOS and macOS | String Catalogs (`.xcstrings`), or `.strings` and `.stringsdict` files in older apps | plural variations | the Xcode build |
    | Flutter | Application Resource Bundle (ARB) files, in the folder `l10n.yaml` names | ICU `plural` messages | `flutter gen-l10n` |
+   | Godot | comma-separated values (CSV) files, with a `keys` column and then a column for each locale, from which Godot's import builds `*.translation` files; or gettext `.po` files. Project Settings' **Localization** tab lists both | `tr_n()`, with a `?plural` column in a CSV file (Godot 4.6 and later), whose extra forms go in the rows below, and an optional `?pluralrule` row that replaces a language's built-in rule; or gettext's `Plural-Forms` in a PO file. A `Label` or `Button` that translates its own text can't pick a plural form | the import (`godot --headless --path . --import`), and `msgfmt --check` for PO files |
    | Web and Node.js | JSON files for a library such as i18next or FormatJS, or a translated copy of each page | key suffixes such as `_one` and `_other` in i18next, ICU `plural` messages, or `Intl.PluralRules` | the library's own tools |
    | Java Virtual Machine (JVM): Kotlin and Java | `.properties` resource bundles, such as `messages_es.properties` | ICU4J `plural` messages; the JDK's own classes can't express CLDR's rules | the app's tests |
    | gettext (C, C++, Python, PHP, Perl, and others) | `.po` files, compiled to `.mo` | `msgstr[0]`, `msgstr[1]`, and so on, picked by the `Plural-Forms` header | `msgfmt --check` |
@@ -326,8 +327,9 @@ string:
    `framework.enabled_locales`, where an empty list, the default, enables every locale, the
    message files that a Go app loads with go-i18n's `LoadMessageFile`, the cultures that an
    ASP.NET Core app lists with `AddSupportedCultures` and `AddSupportedUICultures` in its
-   `RequestLocalizationOptions`, or a Rails app's `config.i18n.available_locales`. Add each pack
-   and its registration in the same change.
+   `RequestLocalizationOptions`, a Rails app's `config.i18n.available_locales`, or the translation
+   files in the **Localization** tab of a Godot project's Project Settings. Add each pack and its
+   registration in the same change.
 2. **Check the fallback:** which pack a user in each nearby locale gets, such as a user in `es-MX`
    with an `es` pack, or in `pt-PT` with only a `pt-BR` pack, and whether a string missing from a
    pack shows in the source language in the middle of a translated screen.
@@ -351,7 +353,9 @@ string:
 7. **Lay out Arabic and Urdu right to left:**
    - Mirror the layout with the platform's start and end, as its rule describes: logical
      properties in CSS, `leading` and `trailing` in SwiftUI, the directional classes in Flutter,
-     and `start` and `end` on Android.
+     and `start` and `end` on Android. Godot mirrors each Control's anchors and each container's
+     order of children by itself, unless a Control's `layout_direction` sets a direction, but
+     not positions in its coordinates, so check every node that code places by position.
    - Mirror icons that point a direction, such as back and forward arrows. Leave logos, text, and
      icons that show real objects as they are.
    - Set the direction at the root from the language: on the web, `lang` and `dir="rtl"` on
@@ -365,7 +369,10 @@ string:
      reverse a string by hand.
 8. **Test the layout before review** with the pseudolocales the platform rules name, which fake a
    translation: on Android, `en-XA` lengthens and accents the text, and `ar-XB` turns it right to
-   left; an Xcode scheme's options offer double-length and right-to-left pseudolanguages.
+   left; an Xcode scheme's options offer double-length and right-to-left pseudolanguages; and
+   Godot's settings under **Internationalization > Pseudolocalization** in Project Settings, with
+   **Advanced Settings** on, lengthen and accent the text, and `fake_bidi` turns it right to
+   left.
 
 ## 7. Check every pack
 
@@ -403,7 +410,8 @@ Run these checks on each language, and fix what fails before you start the next:
    first form. Check that each language's code is there, and give each message as many forms as
    its rule picks from.
 5. **The messages compile** with the app's own generator or compiler, where it has one, such as
-   `flutter gen-l10n`, Qt's `lrelease`, Symfony's `lint:translations`, or Go's `gotext update`.
+   `flutter gen-l10n`, Qt's `lrelease`, Symfony's `lint:translations`, Go's `gotext update`, or
+   Godot's import.
    Read every error and warning it prints.
 6. **Each string is in its script:** Chinese characters, Devanagari, Arabic, or Bengali for those
    languages, checked with a pattern such as `/\p{Script=Arabic}/u` in JavaScript. This catches a
