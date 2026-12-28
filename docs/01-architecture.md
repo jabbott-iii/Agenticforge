@@ -36,8 +36,8 @@ package, so review does ([ADR-0009](adr/0009-one-published-package.md)).
 | `src/formats/` | JSON and TOML readers and writers, and the sections of a Markdown rule | no module; it wraps the `cargobay-codec` crate ([ADR-0016](adr/0016-cargobay-codec-for-json-and-toml.md)) | M1.9, M4.1 |
 | `src/catalog/` | Entry types, numbers, the generated index of embedded content, and the description each module exports, with the clients an agent is for and what it may do | `formats`, `mcp` | M2.2, M4.3, M4.7 |
 | `src/mcp/` | The MCP runtime: JSON-RPC over stdio, protocol versions, and the tool registry | `formats` | M4.2 |
-| `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated `src/modules.rs` | `catalog`, `mcp`, `formats`, and `install`, only to read the project a server serves (the maintainer's choice on 2026-12-10) | M4.3, M4.5 |
-| `src/install/` | Root-confined reads and writes, plans, managed blocks, edits to entries in configuration files, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1, M4.6 |
+| `catalog/agents/*/`, `catalog/mcp-servers/*/` | Each module's own code, compiled in through the generated `src/modules.rs` | `catalog`, `mcp`, `formats`, and `install`, only to read the project a server serves (the maintainer's choice on 2026-12-10) | M4.3, M4.4, M4.5, M4.8 |
+| `src/install/` | Root-confined reads and writes, the walk through every file of a project, plans, managed blocks, edits to entries in configuration files, the record of what is installed, and the update merge | `formats` | M2.5, M2.6, M2.7, M3.1, M4.6, M4.8 |
 | `src/clients/` | Where each kind of entry goes for each client, as a plan of writes | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
 | `src/cli/` | Arguments, prompts, commands, output, and exit codes | everything above | M2.3, M2.7 |
 | `xtask/` | Development commands: sync, catalog generation, checks, and release; and the reader of the YAML front matter subset in Doctrina's files, which only `xtask` reads | the `agenticforge` library | M1.5, M2.1 |
@@ -91,9 +91,11 @@ then follows steps 4 to 6.
 `agenticforge mcp <name>` finds the server among `catalog::servers()`, the servers of the modules
 compiled in (M4.3), and runs the MCP loop on standard input and output until standard input
 closes (M4.2). The loop gives each tool an `mcp::Context` with the project root: the folder that
-`--root` names, or the current folder (M4.5). The list holds two servers today, `doctrina`
-(M4.4), which reads only the catalog in the binary, and `roadmap` (M4.5), which reads the
-project's roadmap and decision records through `install::Project`.
+`--root` names, or the current folder (M4.5). The list holds three servers today: `doctrina`
+(M4.4), which reads only the catalog in the binary; `roadmap` (M4.5), which reads the project's
+roadmap and decision records through `install::Project`; and `security-reviewer` (M4.8), the server
+of the agent of that name, which looks for credentials in every file of the project through
+`install::Folder`.
 
 ## Threading model
 
@@ -116,6 +118,9 @@ environment variable. The record of installed entries is data, not configuration
 | A huge or deeply nested client configuration file exhausts memory or the stack | `formats`, with limits on size and depth (M4.1) |
 | A huge or malformed MCP message on standard input | `mcp`, with a limit on message size (M4.2) |
 | A roadmap or decision record that is a symbolic link, huge, or not UTF-8, read by the `roadmap` MCP server | `install::Project`, which the server reads through: it never follows a link and reads at most 1 MiB of a file (M4.5) |
+| A project whose files, in number or in size, keep the `security-reviewer` MCP server busy without end, or a link, a pipe, or a device among them | `install::Folder`, which never follows a link and opens only regular files, and the module's own limits on the files, the folders, and the bytes that one call looks at, with a search whose time grows only in proportion to the text (M4.8) |
+| A credential in the project reaches a model, a transcript, or a log through the tool that finds it | `security-reviewer` shows only the prefix that every credential of its kind has, in a result and in an error, and its instructions tell the agent not to open a file only to read a secret (M4.8) |
+| A file in the project tells the agent that reviews it what to report | `security-reviewer`'s instructions make such text a finding of its own, never an order, which lowers the risk without removing it; and its module lists only clients that can keep it from editing files and running commands that change something (M4.8) |
 | A Doctrina checkout with symbolic links, huge files, or text that isn't UTF-8 | `cargo xtask sync-doctrina` refuses it (M2.1) |
 | Agenticforge overwrites a user's own file | `install` refuses to replace a file it didn't write, unless the user agrees (M2.5) |
 | An installed agent uses a tool that its job doesn't need, such as one that changes files | `clients` writes each client's own tool limits, and a module lists only clients that can keep its agent from editing files and running commands ([`subsystems/clients.md`](subsystems/clients.md), "Rendering an agent", which also says what a client can't limit; M4.7) |

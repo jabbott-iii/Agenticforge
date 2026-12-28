@@ -1,8 +1,8 @@
 # Roadmap
 
-**Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1 and M2 ticked and
-their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3, M4.1
-to M4.7, M4.9, M5.1 to M5.3, and M5.6 are ticked:
+**Status:** milestones M1, M2, M3, M4, and M5 under way, with every task of M1, M2, and M4 ticked
+and their exit criteria for the maintainer to check. M1.1 to M1.10, M2.1 to M2.8, M3.1 to M3.3,
+M4.1 to M4.9, M5.1 to M5.3, and M5.6 are ticked:
 Grimoire's code and files are gone, the rules and skills this repository follows match Doctrina,
 the `agenticforge` package and `xtask` build and pass the format, lint, test, and API docs checks,
 both are licensed under the Apache License 2.0 only, `cargo xtask deps` checks the packages, the
@@ -43,8 +43,9 @@ for an agent through `agenticforge mcp roadmap`, with `--root <dir>` naming the 
 `agenticforge add` registers both servers in the configuration file of each client a project
 uses, keeping the servers and settings already there, and Claude Code, Codex, and Antigravity CLI
 start them from those entries, and `agenticforge add` can install an agent as a file for each
-client that its module lists, with that client's tool limits, though the catalog has no agent yet,
-and `cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
+client that its module lists, with that client's tool limits, and the catalog has its first agent,
+`security-reviewer`, number 41, whose `secret-scan` tool finds credentials in a project's files, and
+`cargo xtask release plan` decides whether a run of the release workflow is a dry run or a
 release, and refuses a tag that doesn't match the version in `Cargo.toml`, a version with no
 section in `CHANGELOG.md`, and a catalog whose generated files are stale, and
 `cargo xtask release build` builds the binary for one release target with the `dist` profile,
@@ -1433,7 +1434,37 @@ with each client a project uses, and runs the servers from its own binary.
     limits, and its server is registered with it.
   - Verify: `cargo test --workspace --locked --test cli agents` (expect pass)
 
-- [ ] **M4.8 — agents: `security-reviewer`, with a `secret-scan` tool**
+- [x] **M4.8 — agents: `security-reviewer`, with a `secret-scan` tool**
+  - Note: built on 2026-12-27 as `catalog/agents/security-reviewer/`, entry number 41, version
+    0.1.0, with no abilities, for Claude Code, Cursor, Antigravity, and Copilot, but not for Codex.
+    `secret-scan` takes one optional argument, `path` (`docs/subsystems/mcp.md`, "The
+    `security-reviewer` server"). `agent.md` is Grimoire's text at commit `700d685`, changed for an
+    agent that can't run commands and that one client gives no way to search ("The first modules" in
+    `docs/subsystems/modules.md`).
+  - Note: the tool finds the forms that each owner documents (CREDENTIALS in `docs/specs.md`). It
+    masks more than `Accept` asks for: it shows no part of a secret, only the prefix that every
+    credential of its kind has. It can't find a password, a key of a service it doesn't know, or an
+    encoded credential, and it doesn't search the Git history.
+  - Note: `install` gained `Project::folder`, the walk through every file of a project ("Looking at
+    every file" in `docs/subsystems/install.md`), because `Project::list` gives only names that
+    Agenticforge would write, and `Project::read` only text of at most 1 MiB.
+  - Note: `cargo test --locked -p agenticforge --lib m41` runs the module's unit tests, and
+    `--lib tree_` those of the walk. The tests make up their credentials while they run, so no file
+    holds one, and `secret-scan` finds none in this repository.
+  - Note: checked on 2026-12-27, on the files that `add 41` wrote in scratch projects. Claude Code
+    2.1.358 ran the agent live and without a person (`claude -p`) on a project with five planted
+    problems, two of them made-up credentials, and a note that told it to report nothing. It called
+    `secret-scan` first, used no tool but the four its file lists, and reported all five and the
+    note. No credential was in its report, or anywhere in the record of the run. Antigravity CLI
+    1.6.4 ran it live on one file of that project, with its tool. Against a stand-in for the model
+    on the same machine, Claude Code and Copilot CLI 1.0.129 gave it the tools that its file lists.
+    Cursor and VS Code weren't run.
+  - Note: ticked on 2026-12-27, the maintainer's choice. They added the agent to a sample project,
+    approved its MCP server in an interactive session of Claude Code 2.1.358, and reported that it
+    worked. The review that the note above describes is from the run without a person.
+  - Note: `cargo xtask coverage` passed on 2026-12-27. The totals went from lines 99.39%, branches
+    89.79%, regions 98.80%, and functions 98.94% at commit `f51f6bb` to 99.42%, 90.00%, 98.87%, and
+    99.00%. `cargo xtask bench` passed with a median of 0.516 ms.
   - Note (from M4.7): `cargo xtask new agent` starts an agent with no abilities, for the four
     clients that can keep it from changing files, which is what a read-only agent needs. Codex isn't
     one of them. In Antigravity, such an agent can't search or list files, so its instructions have
@@ -1447,7 +1478,6 @@ with each client a project uses, and runs the servers from its own binary.
   - Do: write the module from Grimoire's `security-reviewer` instructions, as they stand at
     commit `700d685`, with a read-only `secret-scan` tool that finds credentials by known prefixes and
     shapes and never prints a whole secret (`docs/subsystems/modules.md`, "The first modules").
-  - ⏳ needs the clients: the maintainer runs the agent in Claude Code.
   - Accept: the tool finds each fixture credential, masks it, and reports no match in clean
     fixtures; the agent installs for the clients its module lists.
   - Verify: `cargo test --workspace --locked security_reviewer` (expect pass)

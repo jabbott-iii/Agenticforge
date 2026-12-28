@@ -39,8 +39,8 @@
 //! | --- | --- | --- | --- |
 //! | [`formats`] | Reads and writes JSON and TOML through the `cargobay-codec` crate ([ADR-0016]), within its own size and depth limits, and splits a Markdown rule at the values of its **Project details** | no other module | M1.9, M4.1, M3.1 |
 //! | [`catalog`] | Holds the entry types and the index that `cargo xtask catalog` generates: each of Doctrina's rules and skills, and each agent and MCP server module, under its number, with its summary, a rule's `paths` patterns, an agent's description, and its files compiled in, and each retired number; [`catalog::find`] turns a number into its entry. It also holds [`catalog::Module`], the description each module exports, with the clients an agent is for and what it may do ([`catalog::Agent`]); [`catalog::MODULES`], every module compiled in; and [`catalog::Catalog`], a whole catalog as one value, of which [`catalog::CATALOG`] is the binary's | `formats`, `mcp` | M2.2, M4.3, M4.7 |
-//! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry, which gives each tool an [`mcp::Context`] with the project root; the servers are the modules' ([`catalog::servers`]), and the ones built in today are `doctrina` and `roadmap` | `formats` | M4.2, M4.4, M4.5 |
-//! | [`install`] | Checks paths and plans against the project, writes and removes files inside the project root only, edits the managed block in a shared file such as `AGENTS.md`, reads and writes the record of installed entries, and merges the **Project details** a project filled in into a rule's new text, with the hash of a rule's text without its values that the record keeps; reads and lists the project's files for the modules; and edits entries in a client's JSON or TOML configuration file without changing the rest | `formats` | M2.5, M2.6, M2.7, M3.1, M3.2, M3.3, M4.5, M4.6 |
+//! | [`mcp`] | Runs an MCP server over standard input and output: JSON-RPC messages, two protocol versions, and the tool registry, which gives each tool an [`mcp::Context`] with the project root; the servers are the modules' ([`catalog::servers`]), and the ones built in today are `doctrina`, `roadmap`, and `security-reviewer` | `formats` | M4.2, M4.4, M4.5, M4.8 |
+//! | [`install`] | Checks paths and plans against the project, writes and removes files inside the project root only, edits the managed block in a shared file such as `AGENTS.md`, reads and writes the record of installed entries, and merges the **Project details** a project filled in into a rule's new text, with the hash of a rule's text without its values that the record keeps; reads and lists the project's files for the modules, by name or all of them in turn; and edits entries in a client's JSON or TOML configuration file without changing the rest | `formats` | M2.5, M2.6, M2.7, M3.1, M3.2, M3.3, M4.5, M4.6, M4.8 |
 //! | [`clients`] | Finds the clients a project uses by their marker files ([ADR-0018]), and plans where rules and skills go, each agent's file for each client its module lists, with that client's tool limits, each MCP server's entry in each client's configuration file, and the text of the `AGENTS.md` block | `catalog`, `install`, `formats` | M2.6, M4.6, M4.7 |
 //! | [`cli`] | Parses the arguments, writes the output, gives each outcome its exit code, reads the numbers typed at the prompt, and runs `agenticforge list`, `show`, `add`, `update`, `remove`, and `mcp` | every module above | M2.3, M2.4, M2.7, M3.2, M3.3, M4.2, M4.5, M4.6, M4.7 |
 //!
@@ -49,8 +49,9 @@
 //! [`catalog::MODULES`] lists. They may use `catalog`, `mcp`, and `formats`, and [`install`]
 //! only to read the project a server serves. The first is the MCP server `doctrina` (M4.4), whose
 //! tools list, read, and search Doctrina's rules and skills. The second is the MCP server
-//! `roadmap` (M4.5), whose tools read the project's roadmap tasks and decision records; M4.8 adds
-//! the third.
+//! `roadmap` (M4.5), whose tools read the project's roadmap tasks and decision records. The third
+//! is the agent `security-reviewer` (M4.8), which reviews code without changing it, and whose tool
+//! finds credentials in the project's files.
 //!
 //! # Example
 //!

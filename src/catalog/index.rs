@@ -770,6 +770,27 @@ pub static ENTRIES: &[Entry] = &[
             },
         ],
     },
+    Entry {
+        number: 41,
+        kind: Kind::Agent,
+        name: "security-reviewer",
+        summary: crate::modules::m41::MODULE.summary,
+        paths: &[],
+        files: &[
+            File {
+                path: "CHANGELOG.md",
+                text: include_str!("../../catalog/agents/security-reviewer/CHANGELOG.md"),
+            },
+            File {
+                path: "README.md",
+                text: include_str!("../../catalog/agents/security-reviewer/README.md"),
+            },
+            File {
+                path: "agent.md",
+                text: include_str!("../../catalog/agents/security-reviewer/agent.md"),
+            },
+        ],
+    },
 ];
 
 /// Every retired number, in order, with the entry it belonged to. A retired number is
@@ -778,4 +799,7 @@ pub static RETIRED: &[Retired] = &[];
 
 /// Every agent's description, from the front matter of its `agent.md`, in the order of the
 /// agents' numbers.
-pub static DESCRIPTIONS: &[Description] = &[];
+pub static DESCRIPTIONS: &[Description] = &[Description {
+    number: 41,
+    text: "Reviews code and changes for vulnerabilities and leaked credentials, without editing anything. Use it before merging, or when asked for a security review.",
+}];

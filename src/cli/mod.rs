@@ -1119,7 +1119,7 @@ MCP servers:
             let (exit, stdout, stderr) = run_on(&["list", "--kind", kind.name()]);
             assert_eq!((exit, stderr.as_str()), (Exit::Success, ""));
             assert_eq!(stdout, list(catalog::ENTRIES, Some(kind)));
-            // A kind with no entries yet, such as agents before task M4.8, prints nothing.
+            // A kind with no entries prints nothing.
             let any = catalog::ENTRIES.iter().any(|entry| entry.kind == kind);
             assert_eq!(stdout.starts_with(heading(kind)), any, "{stdout}");
             assert_eq!(stdout.is_empty(), !any, "{kind}");

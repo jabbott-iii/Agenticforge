@@ -45,9 +45,9 @@ Every test tool is written here or comes with the toolchain
   writes it into its copy.
 - **Fixture agents:** `AGENTS` in `src/catalog/fixture.rs`, compiled only for the library's tests, a
   catalog of two agents: one that only reads and searches, with tools of its own, and one with every
-  ability. The binary has no agent until M4.8. `tests/cli.rs` has a catalog of its own with two such
-  agents, which it passes to `cli::run` in the test's process, because the built binary has only its
-  own catalog (M4.7).
+  ability. The binary's one agent has no abilities (M4.8), so it can't show what each one adds.
+  `tests/cli.rs` has a catalog of its own with two such agents, which it passes to `cli::run` in the
+  test's process, because the built binary has only its own catalog (M4.7).
 - **Temporary projects:** `TempProject` in `src/temp_project.rs`, compiled only for the
   library's tests, creates a fresh folder under the system's temporary folder for each test and
   removes it afterward, without following the symbolic links in it (M2.5). The hostile-input tests

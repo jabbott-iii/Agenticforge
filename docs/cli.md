@@ -51,9 +51,9 @@ Each flag must be the only argument.
 
 `agenticforge list` prints every entry in the catalog to standard output: Doctrina's rules, then
 its skills, then the agents and the MCP servers that Agenticforge carries as modules, each with its
-number. This version carries two modules, the MCP servers `doctrina`, number 39, and `roadmap`,
-number 40; task M4.8 adds the first agent. A number never changes and is never given to another
-entry, so a number means the same entry in every release
+number. This version carries three modules: the MCP servers `doctrina`, number 39, and `roadmap`,
+number 40, and the agent `security-reviewer`, number 41. A number never changes and is never given
+to another entry, so a number means the same entry in every release
 ([ADR-0005](adr/0005-stable-entry-numbers.md)).
 
 - Each kind starts with a heading, `Rules:`, `Skills:`, `Agents:`, or `MCP servers:`, and a blank
@@ -130,8 +130,7 @@ An item that is neither a number nor a range, a range that ends before it starts
 numbers, and a number that no entry has or that is retired exit with code 2 before the project is
 read. The numbers typed at the prompt follow the same rules.
 
-`add` installs every kind of entry: rules, skills, agents, and MCP servers. The catalog has no
-agent yet; task M4.8 adds the first one.
+`add` installs every kind of entry: rules, skills, agents, and MCP servers.
 
 ### The plan
 
@@ -216,6 +215,18 @@ Written again from what they hold, with two-space indentation, which may change 
   names: every member and value stays, but the spacing becomes two-space indentation, and a
   number may be written another way. A JSON file with comments is refused, since writing it again
   would lose them.
+
+For an agent with a tool of its own, `agenticforge add 41` in a project with a `CLAUDE.md` prints:
+
+```text
+Clients: claude-code
+Plan:
+  create        .claude/agents/security-reviewer.md
+  create        .mcp.json
+                  add mcpServers.security-reviewer, which runs agenticforge mcp security-reviewer
+  update block  AGENTS.md
+  create        .agenticforge/installed
+```
 
 Without `--yes`, at a terminal, `add` then asks `Apply this plan? [y/N]`, or, when the plan
 replaces files Agenticforge didn't write and `--force` wasn't given,
@@ -473,9 +484,10 @@ name, and one flag:
   (1,048,576 bytes), with a JSON-RPC error, and goes on reading.
 - It exits with code 0 when standard input closes.
 
-This version has two servers built in, `doctrina` and `roadmap`. The tools of `doctrina` read
-only the copy of Doctrina in the binary, at the commit that `--version` names, so an agent can
-look up a rule or a skill that the project hasn't installed:
+This version has three servers built in: `doctrina`, `roadmap`, and `security-reviewer`, which
+serves the tool of the agent of that name. The tools of `doctrina` read only the copy of Doctrina
+in the binary, at the commit that `--version` names, so an agent can look up a rule or a skill that
+the project hasn't installed:
 
 | Tool | Arguments | What it gives |
 | --- | --- | --- |
@@ -496,6 +508,21 @@ of a file, and write nothing:
 | `get_task` | `id`, such as `"M1.2"` | the task's state, which is ticked, unblocked, or blocked and by which tasks, its line number, and its whole text |
 | `list_tasks` | optional `milestone`, such as `"M2"`, and optional `state`: `"ticked"`, `"unblocked"`, or `"blocked"` | each task, or each one of that milestone or in that state, on a line of its own, as `<ID> — <title> — <state>` |
 | `get_decision` | `id`, such as `"ADR-0008"` | the record's whole text: the file in `docs/adr/` whose name starts with its number, or its section of `docs/decisions.md` |
+
+The tool of `security-reviewer` finds credentials in the project's files: private keys, and the keys
+and tokens of Anthropic, AWS, crates.io, GitHub, GitLab, npm, OpenAI, PyPI, Slack, and Stripe. It
+knows each one by the form that its owner documents, so it can't find a password, or any other
+secret without such a form. It never shows a secret, only the prefix that all credentials of its
+kind share, and it writes nothing:
+
+| Tool | Arguments | What it gives |
+| --- | --- | --- |
+| `secret-scan` | optional `path`, a file or a folder in the project, such as `"src"`; without it, the whole project | how many files it searched; each credential on a line of its own, as `<path>:<line>: <kind>, <prefix>[REDACTED]`; and what it didn't search, with the reason |
+
+It searches files whether Git tracks them or not. It leaves out symbolic links, binary files, files
+of more than 16 MiB (16,777,216 bytes), folders with more than 100,000 entries, and the folders
+named `.git`, `.venv`, `node_modules`, and `target`, unless `path` leads into one. It stops once it
+has looked at 100,000 files and folders or searched 512 MiB, and names the folders that are left.
 
 A tool that can't do what it was asked, for example because `get_entry` got a number that no rule
 or skill has, or the project has no `docs/roadmap.md`, answers with an error result that says

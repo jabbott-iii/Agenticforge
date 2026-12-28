@@ -21,7 +21,8 @@
 //! temporary copy of a fixture project, and check every file it leaves there.
 //!
 //! The tests of agents, named `agents_`, install two agents that the binary doesn't carry, so they
-//! run the library's `cli::run` in this process, with a catalog of their own.
+//! run the library's `cli::run` in this process, with a catalog of their own. Those named
+//! `security_reviewer_` install the agent that the binary does carry, and call its tool.
 
 mod common;
 
@@ -1477,6 +1478,257 @@ fn agents_are_removed_with_their_server_and_the_other_servers_and_settings_stay(
     assert!(!project.read(".agenticforge/installed").contains("agent "));
 }
 
+#[test]
+fn security_reviewer_is_installed_with_its_server_for_the_clients_its_module_lists() {
+    let project = project_with_every_client_and_copilot();
+    assert_output(
+        &agenticforge_in(&project, &["add", "41", "--yes"]),
+        Exit::Success,
+        "Clients: claude-code, codex, cursor, antigravity, copilot\n\
+         Plan:\n  \
+         create        .claude/agents/security-reviewer.md\n  \
+         create        .agents/agents/security-reviewer.md\n  \
+         create        .github/agents/security-reviewer.agent.md\n  \
+         create        .agents/mcp_config.json\n                  \
+         add mcpServers.security-reviewer, which runs agenticforge mcp security-reviewer\n  \
+         create        .cursor/mcp.json\n                  \
+         add mcpServers.security-reviewer, which runs agenticforge mcp security-reviewer --root \
+         ${workspaceFolder}\n  \
+         edit          .mcp.json\n                  \
+         add mcpServers.security-reviewer, which runs agenticforge mcp security-reviewer\n  \
+         update block  AGENTS.md\n  \
+         create        .agenticforge/installed\n\
+         Written again from what they hold, with two-space indentation, which may change how a \
+         number is spelled: .mcp.json\n\
+         Done.\n",
+        "",
+    );
+    // Each file has the module's description and instructions, and lets the agent only read,
+    // search, and call its own tool.
+    let agent = include_str!("../catalog/agents/security-reviewer/agent.md");
+    let (head, instructions) = agent.split_once("\n---\n\n").unwrap();
+    let files = [
+        (
+            ".agents/agents/security-reviewer.md",
+            "tools: [\"read_file\"]\n\
+             inheritMcp: false\n\
+             mcpServers: [{\"name\": \"security-reviewer\", \"command\": \"agenticforge\", \
+             \"args\": [\"mcp\", \"security-reviewer\"]}]\n",
+        ),
+        (
+            ".claude/agents/security-reviewer.md",
+            "tools: Read, Grep, Glob, mcp__security-reviewer__secret-scan\n\
+             readonly: true\n",
+        ),
+        (
+            ".github/agents/security-reviewer.agent.md",
+            "tools: [\"read\", \"search\", \"security-reviewer/secret-scan\"]\n\
+             strict-tools-list: true\n",
+        ),
+    ];
+    assert_eq!(agent_files(&project), files.map(|(path, _)| path));
+    for (path, limits) in files {
+        assert_eq!(
+            project.read(path),
+            format!("{head}\n{limits}---\n\n{instructions}"),
+            "{path}"
+        );
+    }
+    // Codex can't hold the agent to reading, so it gets neither the agent nor its server.
+    assert_eq!(project.read(".codex/config.toml"), FIXTURE_CODEX_CONFIG);
+    assert_record_hashes(&project);
+}
+
+/// What `add 41` prints for the fixture project before it asks or writes, as `docs/cli.md` shows
+/// it.
+const SECURITY_REVIEWER_PLAN: &str = "Clients: claude-code\n\
+     Plan:\n  \
+     create        .claude/agents/security-reviewer.md\n  \
+     create        .mcp.json\n                  \
+     add mcpServers.security-reviewer, which runs agenticforge mcp security-reviewer\n  \
+     update block  AGENTS.md\n  \
+     create        .agenticforge/installed\n";
+
+#[test]
+fn security_reviewer_example_in_the_reference_is_what_the_binary_prints() {
+    let project = TempProject::from_fixture("claude-code");
+    let before = project.contents();
+    assert_output(
+        &agenticforge_in(&project, &["add", "41"]),
+        Exit::Declined,
+        SECURITY_REVIEWER_PLAN,
+        "error: nothing was written, because no one can be asked: standard input or standard \
+         output isn't a terminal\n\
+         Pass `--yes` to apply the plan without asking.\n",
+    );
+    assert_eq!(project.contents(), before);
+    let reference = include_str!("../docs/cli.md");
+    assert!(
+        reference.contains(&format!("```text\n{SECURITY_REVIEWER_PLAN}```\n")),
+        "docs/cli.md lacks the plan of `add` for an agent"
+    );
+}
+
+/// Calls `secret-scan` with `arguments`, a JSON object, by the command that the entry in the
+/// `.mcp.json` of `project` runs, and returns the text it answers with.
+fn secret_scan(project: &TempProject, arguments: &str) -> String {
+    let command = json_command(&project.read(".mcp.json"), "security-reviewer");
+    let (program, args) = command.split_first().unwrap();
+    assert_eq!(program, "agenticforge");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_agenticforge"))
+        .args(args)
+        .current_dir(project.root())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Dropping standard input after the write closes it, which ends the server.
+    writeln!(
+        child.stdin.take().unwrap(),
+        r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"_meta":{{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{{}}}},"name":"secret-scan","arguments":{arguments}}}}}"#
+    )
+    .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    let response = formats::json::parse(&output.stdout).unwrap();
+    let result = response.get("result").unwrap();
+    assert_eq!(
+        result.get("isError"),
+        Some(&formats::json::Value::Bool(false))
+    );
+    let Some(formats::json::Value::Array(content)) = result.get("content") else {
+        panic!("no content: {result:?}");
+    };
+    let text = content[0].get("text").and_then(|text| text.as_str());
+    text.unwrap().to_owned()
+}
+
+/// A made-up credential of each kind that `secret-scan` knows, with how the tool shows it. Each
+/// one is put together here, so that no text in the repository looks like a credential.
+fn made_up_credentials() -> [(String, &'static str); 16] {
+    let secret = |length| {
+        "a1B2c3D4e5F6g7H8"
+            .chars()
+            .cycle()
+            .take(length)
+            .collect::<String>()
+    };
+    let upper = |length| secret(length).to_uppercase();
+    [
+        (
+            format!("sk-ant-api03-{}", secret(95)),
+            "Anthropic API key, sk-ant-api03-[REDACTED]",
+        ),
+        (
+            format!("AKIA{}", upper(16)),
+            "AWS access key ID, AKIA[REDACTED]",
+        ),
+        (
+            format!("aws_secret_access_key = {}", secret(40)),
+            "AWS secret access key, [REDACTED]",
+        ),
+        (
+            format!("cio{}", secret(32)),
+            "crates.io API token, cio[REDACTED]",
+        ),
+        (
+            format!("ghp_{}", secret(36)),
+            "GitHub token, ghp_[REDACTED]",
+        ),
+        (
+            format!("github_pat_{}_{}", secret(22), secret(59)),
+            "GitHub token, github_pat_[REDACTED]",
+        ),
+        (
+            format!("glpat-{}", secret(20)),
+            "GitLab token, glpat-[REDACTED]",
+        ),
+        (
+            format!("npm_{}", secret(36)),
+            "npm access token, npm_[REDACTED]",
+        ),
+        (
+            format!("sk-proj-{}", secret(120)),
+            "OpenAI API key, sk-proj-[REDACTED]",
+        ),
+        (
+            format!("sk-{}", secret(48)),
+            "OpenAI API key, sk-[REDACTED]",
+        ),
+        (
+            format!(
+                "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----",
+                secret(64)
+            ),
+            "private key, -----BEGIN PRIVATE KEY-----[REDACTED]",
+        ),
+        (
+            format!("pypi-AgEIcHlwaS5vcmc{}", secret(150)),
+            "PyPI API token, pypi-AgEIcHlwaS5vcmc[REDACTED]",
+        ),
+        (
+            format!(
+                "xoxb-{}-{}-{}",
+                123_456_789_012_u64,
+                1_234_567_890_123_u64,
+                secret(24)
+            ),
+            "Slack token, xoxb-[REDACTED]",
+        ),
+        (
+            format!(
+                "https://hooks.slack.com/services/T{}/B{}/{}",
+                upper(8),
+                upper(10),
+                secret(24)
+            ),
+            "Slack webhook URL, hooks.slack.com/services/[REDACTED]",
+        ),
+        (
+            format!("sk_live_{}", secret(99)),
+            "Stripe live secret key, sk_live_[REDACTED]",
+        ),
+        (
+            format!("whsec_{}", secret(32)),
+            "webhook signing secret, whsec_[REDACTED]",
+        ),
+    ]
+}
+
+#[test]
+fn security_reviewer_finds_each_credential_by_the_command_its_entry_runs_and_masks_it() {
+    let project = TempProject::from_fixture("claude-code");
+    let every_entry = format!("1-{}", catalog::ENTRIES.last().unwrap().number);
+    let added = agenticforge_in(&project, &["add", &every_entry, "--yes"]);
+    assert_eq!(added.status.code(), Some(0), "{added:?}");
+    // The project, with every rule, skill, and agent in it, holds no credential.
+    assert_eq!(
+        secret_scan(&project, "{}"),
+        format!(
+            "Searched {} files. Found no credential of a known form.\n",
+            project.files().len()
+        )
+    );
+    let shown: Vec<String> = made_up_credentials()
+        .into_iter()
+        .enumerate()
+        .map(|(index, (credential, shown))| {
+            let path = format!("found/{index:02}.txt");
+            project.write(&path, &format!("Line 1\nLine 2: \"{credential}\"\n"));
+            format!("{path}:2: {shown}\n")
+        })
+        .collect();
+    assert_eq!(
+        secret_scan(&project, r#"{"path":"found"}"#),
+        format!(
+            "Searched 16 files. Found 16 possible credentials in 16 files:\n\n{}",
+            shown.concat()
+        )
+    );
+}
+
 /// The Doctrina commit that `tests/fixtures/rules/rust.md` comes from, which
 /// `tests/fixtures/rules/SOURCE` records.
 const OLD_COMMIT: &str = "859b86d535a2a5c540e7884c4a5455ab8b2e3401";
@@ -1800,7 +2052,7 @@ fn remove_examples_in_the_reference_are_what_the_binary_prints() {
 
 /// Each server built into the binary, one for each module that has one, answers
 /// `server/discover` on standard output, with nothing else there, and exits with 0 when standard
-/// input closes. `tests/mcp.rs` holds whole conversations with `doctrina` and `roadmap`.
+/// input closes. `tests/mcp.rs` holds whole conversations with each of them.
 #[test]
 fn every_built_in_server_answers_on_standard_output_and_exits_when_input_closes() {
     let discover = concat!(

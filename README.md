@@ -54,12 +54,14 @@ decision records, such as the next task it can start, without reading the whole 
 Task M4.6 lets `agenticforge add` put both servers in the configuration file of each client the
 project uses, and task M4.9 made Google's Antigravity one of those clients, instead of Gemini CLI.
 Claude Code, Codex, and Antigravity CLI start the servers from those files. Task M4.7 lets
-`agenticforge add` install agents, each only for the clients that can keep it to what it may do,
-though the catalog has no agent until task M4.8. Task M5.1 added the first step of the release
-pipeline, which decides whether a run of the release workflow only checks the build or publishes a
-release, and refuses a release whose tag, version, or changelog don't agree. Task M5.2 added the
-second, which builds the binary for one platform, checks that it runs, and packs it into the archive
-a release will publish, with the licenses and a `NOTICE` file that names the code compiled into it.
+`agenticforge add` install agents, each only for the clients that can keep it to what it may do.
+Task M4.8 added the first one, `security-reviewer`: it reviews code for security problems without
+changing anything, and its `secret-scan` tool finds credentials in the project's files and never
+shows them. Task M5.1 added the first step of the release pipeline, which decides whether a run of
+the release workflow only checks the build or publishes a release, and refuses a release whose tag,
+version, or changelog don't agree. Task M5.2 added the second, which builds the binary for one
+platform, checks that it runs, and packs it into the archive a release will publish, with the
+licenses and a `NOTICE` file that names the code compiled into it.
 Task M5.3 runs those two steps on GitHub for every pull request and every push to `main`: they
 build, check, and pack the binary for all six platforms, and report each binary's size.
 Task M5.4, which still needs a first release on GitHub to check it, publishes a release when the
@@ -77,16 +79,14 @@ lists every task and what is done.
 
 ## What Agenticforge does
 
-Each item names the roadmap task that builds it. The first three items and the last two are built,
-and so are `agenticforge update` in the fourth and the `doctrina` and `roadmap` servers in the
-fifth. The rest is planned: the weekly pull request from Doctrina, and the first agent,
-`security-reviewer`, with its tool (M4.8).
+Each item names the roadmap task that builds it. All of them are built except for one part of the
+fourth, the weekly pull request from Doctrina, which is planned.
 
 - **It numbers every entry for good.** `agenticforge list` prints each Doctrina rule and skill
   with a number that never changes and is never reused, and `agenticforge show <number>` prints
   its text (M2.4). Agents and MCP servers are listed with their modules too: the module format
-  is built (M4.3), the first modules, `doctrina` and `roadmap`, are listed as numbers 39 and 40
-  (M4.4, M4.5), and the next comes with task M4.8.
+  is built (M4.3), and the MCP servers `doctrina` and `roadmap` and the agent `security-reviewer`
+  are listed as numbers 39, 40, and 41 (M4.4, M4.5, M4.8).
 - **It copies what you type.** Run `agenticforge`, type numbers such as `1 4 7-9` at its prompt,
   or run `agenticforge add 1 4 7-9`. It shows every file it will write, asks, and then writes
   them (M2.7). `agenticforge remove 4` deletes the files it wrote for an entry, and asks first
@@ -109,6 +109,10 @@ fifth. The rest is planned: the weekly pull request from Doctrina, and the first
   `doctrina`, which lets an agent list, read, and search Doctrina's rules and skills, and
   `roadmap`, which lets it read the project's roadmap tasks and decision records (M4.2, M4.4,
   M4.5).
+- **It brings an agent of its own.** `agenticforge add 41` installs `security-reviewer`, which
+  reviews code and changes for vulnerabilities and changes nothing. Its `secret-scan` tool finds
+  private keys and the API keys and tokens of 10 services in the project's files, and gives each
+  one's file, line, and kind, never the secret (M4.8).
 - **It writes only inside your project.** It refuses any path that leads outside the folder you
   run it in, and any symbolic link on the way, and it never replaces a file it didn't write
   unless you agree

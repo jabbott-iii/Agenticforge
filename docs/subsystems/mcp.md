@@ -5,7 +5,8 @@ JSON-RPC 2.0 messages on standard input and output, one per line, answered one a
 ([ADR-0008](../adr/0008-mcp-over-stdio-in-the-binary.md), MCP over stdio in the binary). JSON-RPC
 is a small protocol in which each request names a method and gets one response with the same
 `id`. A client starts a server with `agenticforge mcp <name>`. Task M4.2 built the runtime, in
-`src/mcp/`. Task M4.4 built the first server, `doctrina`, and task M4.5 built `roadmap`.
+`src/mcp/`. Task M4.4 built the first server, `doctrina`, task M4.5 built `roadmap`, and task M4.8
+built the one that serves the `security-reviewer` agent's tool.
 
 ## Why a small synchronous runtime over stdio
 
@@ -133,7 +134,8 @@ pub struct Context {
   looks up by name: the server of each module in `catalog::MODULES` that has tools, and of each
   MCP server module, even one without tools ([`modules.md`](modules.md)). Task M4.3 replaced
   M4.2's empty `mcp::SERVERS` with it, so the list comes from the modules and can't be edited by
-  hand. Today it gives two servers, `doctrina` (M4.4) and `roadmap` (M4.5).
+  hand. Today it gives three servers: `doctrina` (M4.4), `roadmap` (M4.5), and
+  `security-reviewer` (M4.8).
 - A tool gets the `Context` that `serve` was given, and its arguments as `Args`, the members of
   the `arguments` object, and returns its text, which goes out as one `{"type": "text"}` block with `isError: false`.
 - A `ToolError` goes out as a result with `isError: true` and its message as the text, so the
@@ -245,6 +247,87 @@ The code settled what the design left open:
   know, a value of the wrong type, and an `id` or `milestone` that is empty or longer than 100
   characters (`MAX_ID_CHARS`), so an error that quotes one stays short.
 
+## The `security-reviewer` server
+
+Built in M4.8, in `catalog/agents/security-reviewer/`, entry number 41. It serves the one tool of
+the `security-reviewer` agent, so `agenticforge add 41` registers it only with the clients that the
+agent's module lists ([`clients.md`](clients.md)):
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `secret-scan` | optional `path`, a file or a folder relative to the project root; without it, the whole project | how many files it searched; each credential it found, one to a line, as `<path>:<line>: <kind>, <public prefix>[REDACTED]`; and what it didn't search, with the reason |
+
+```text
+Searched 3 files. Found 3 possible credentials in 2 files:
+
+.env:1: AWS access key ID, AKIA[REDACTED]
+.env:2: AWS secret access key, [REDACTED]
+deploy/key.pem:1: private key, -----BEGIN OPENSSH PRIVATE KEY-----[REDACTED]
+
+Not searched:
+
+- 1 folder that another tool fills: .git
+```
+
+It finds a credential by its form, which its owner documents (CREDENTIALS in
+[`docs/specs.md`](../specs.md)):
+
+- **Most have a prefix** that all of their kind share, such as `ghp_`, with enough of the right
+  characters after it. The prefix has to start a word, so the `sk-` in `task-` doesn't count. The
+  end of an escape counts as the start of a word, such as `\n` in a JSON string, or `%3D` in a URL.
+- **A private key** is one of eight first lines, such as `-----BEGIN PRIVATE KEY-----`, with a line
+  of base64 within the next 512 bytes: 40 characters or more, with a digit and letters of both
+  cases. Text that only names the first line, as this line does, has no such line after it.
+- **AWS's secret access key** has no prefix. The tool finds the 40 characters after its name, as in
+  `aws_secret_access_key = …`, and none without that name.
+- **An example is left out,** except of a private key: one that ends in `EXAMPLE` or `EXAMPLEKEY`,
+  as AWS's own do, or whose first characters, as many as its form needs, repeat one of them eight
+  times in a row or are words, as in `glpat-your-token-goes-here`.
+
+It can't find a password, a connection string, a key of another service, or a credential that is
+encoded or split into parts, and it doesn't search the Git history. The tool's description says so
+to the agent, and "no credential of a known form" in a result says it again.
+
+What it searches, and what it leaves out and names in the result:
+
+| Left out | Why |
+| --- | --- |
+| the folders named `.git`, `.venv`, `node_modules`, and `target`, unless `path` leads to or into one | they hold other people's files, build output, or Git's compressed data, often more than the rest of the project together |
+| a symbolic link, and anything that is neither a file nor a folder | the tool never follows a link ([`install.md`](install.md)), and reading a named pipe could wait forever |
+| a binary file: a zero byte in its first 8,000, as Git tells one. UTF-16 text with a byte order mark, which Windows PowerShell writes, is text | most are images, archives, or programs built from text that it does search, and a match in one has no line to name |
+| a file of more than 16 MiB, and a folder with more than 100,000 entries | so that one of them can't use up what a call may search |
+| what it has no permission to read | the result gives the system's reason |
+
+The code settled what the design left open:
+
+- **No part of a secret is shown,** where the task asked only that a whole one never is. The type
+  that holds a credential keeps its place, its kind, and its public prefix, and nothing after that,
+  so no later change to the output can show more by mistake. The agent's context, its transcript,
+  and its report would otherwise each be a new copy of the secret.
+- **The names of files are as untrusted as their text.** A credential in a name is masked too. A
+  line break, any other control character, and a character that changes the direction of text are
+  written as escapes, such as `\u{a}`, so a name can't pass for a line of the result. A path is cut
+  after 300 characters.
+- **The result stays short.** It gives the first 10 credentials of a file, the first 20 files with
+  any, and the first 10 names for each reason, and counts the rest.
+- **One call ends in seconds.** It stops once it has looked at 100,000 entries or searched 512 MiB,
+  and names the folders that are left, for calls of their own. It goes level by level, with the
+  files of a folder first, so what it did search is what is nearest the root, such as `.env`.
+  On an Intel Core i7-11800H under Linux, on 2026-12-27, a release build searched 401 MiB of text in
+  0.5 to 0.7 s, and 99,000 small files in 1,000 folders, as many entries as one call looks at, in
+  0.5 to 0.6 s. The files were already in memory, and other programs were running.
+- **Text made to be slow to search only costs time in proportion to its length.** The search reads
+  a run of characters once, or only as far as it needs to. The slowest of 281 such texts, a file of
+  nothing but `-`, took 0.4 to 0.6 s there for 16 MiB, so a call that searches 512 MiB of it takes
+  about 20 s at most.
+- **It reads only through `install`,** the one reader confined to the project root. `Project::list`
+  gives only names that Agenticforge would write, so M4.8 added `Project::folder`, which gives every
+  name ([`install.md`](install.md)). Each part of `path` is looked for in the listing of the folder
+  before it, so `..` and an absolute path are refused, and a path through a link is too.
+- **It searches files whether Git tracks them or not,** because a credential in an ignored file is
+  one step from a commit. The agent's instructions say to weigh that before reporting one.
+- **It refuses an argument it doesn't know,** as the other servers do.
+
 ## Invariants
 
 1. Standard output carries only complete JSON-RPC messages, one per line.
@@ -252,17 +335,20 @@ The code settled what the design left open:
 3. A message over the size limit, or malformed, gets an error, and the server keeps running.
 4. The server exits when standard input closes.
 5. No tool writes a file or opens a network connection.
+6. `secret-scan` shows no part of a credential but the prefix that all of its kind share, in a
+   result or in an error.
 
 ## Tests
 
 | Invariant | Test |
 | --- | --- |
 | 1 to 4 | conversation tests in `tests/mcp.rs` (M4.2), which script each protocol version, and both on one connection, through `mcp::serve` with a fixture server, and compare each response byte for byte; `converse` checks that every line is one JSON-RPC message |
-| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; `doctrina_answers_a_2025_11_25_conversation_through_the_binary` and `doctrina_answers_a_2026_07_28_conversation_through_the_binary` in `tests/mcp.rs` (M4.4), which run `agenticforge mcp doctrina` and compare each response byte for byte, one request ending in `\r\n`; and the `roadmap_` tests there (M4.5), which run `agenticforge mcp roadmap` in each version, on the fixture projects `tests/fixtures/projects/roadmap/`, through `--root`, and `roadmap-decisions/`, as the current folder, and on this repository |
+| 1 to 4 | `every_built_in_server_answers_on_standard_output_and_exits_when_input_closes` in `tests/cli.rs` (M4.2), which starts the built binary for each server that `catalog::servers()` gives; `doctrina_answers_a_2025_11_25_conversation_through_the_binary` and `doctrina_answers_a_2026_07_28_conversation_through_the_binary` in `tests/mcp.rs` (M4.4), which run `agenticforge mcp doctrina` and compare each response byte for byte, one request ending in `\r\n`; and the `roadmap_` tests there (M4.5), which run `agenticforge mcp roadmap` in each version, on the fixture projects `tests/fixtures/projects/roadmap/`, through `--root`, and `roadmap-decisions/`, as the current folder, and on this repository; and the `security_reviewer_` tests there (M4.8), which run `agenticforge mcp security-reviewer` in each version on the same two fixture projects |
 | 3 | hostile-input tests in `tests/mcp.rs` (M4.2): a 2 MiB line, a line of exactly 1 MiB and one a byte longer, truncated JSON, text that isn't JSON or UTF-8, a batch, a repeated key, ids that are null or fractional, a wrong `jsonrpc`, `params`, `_meta`, `name`, or `arguments`, and unknown methods and tools, each followed by a request that is answered; and unit tests of the line reader in `src/mcp/line.rs` for every size of the reader's chunks |
 | 4 | `the_server_returns_when_input_ends_mid_message` in `tests/mcp.rs`, and `mcp_serves_the_named_server_until_standard_input_ends` in `src/cli/mod.rs` (M4.2) |
-| 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read: `doctrina`'s unit tests give it a fixture catalog and check every result against it (M4.4); `roadmap`'s give it temporary projects and check every result against their files, including a symbolic link it refuses, a file over 1 MiB, and a folder it can't list (M4.5) |
-| each tool | unit tests for every argument and every error, in `catalog/mcp-servers/doctrina/mod.rs` on a fixture catalog and on the real one (M4.4), and in `catalog/mcp-servers/roadmap/` on fixture roadmaps and decision records (M4.5); `roadmap_gives_the_first_unblocked_task_of_this_repository` in `tests/mcp.rs` checks `next_task` on this repository against a separate scan of `docs/roadmap.md` |
+| 5 | review, and tests that each tool's results come only from the catalog or the files it is documented to read: `doctrina`'s unit tests give it a fixture catalog and check every result against it (M4.4); `roadmap`'s give it temporary projects and check every result against their files, including a symbolic link it refuses, a file over 1 MiB, and a folder it can't list (M4.5); and `secret-scan`'s give it temporary projects, including links to files and folders outside them, which it never follows, a socket, and a file and a folder it can't read (M4.8) |
+| 6 | `secret_scan_never_gives_any_part_of_a_secret` in `catalog/agents/security-reviewer/mod.rs`, which searches generated projects with credentials in their files and in the names of their files, and, for the errors, `secret_scan_refuses_a_path_with_nothing_there` and `secret_scan_checks_its_arguments` there; and `finds_generated_credentials_among_generated_text_and_masks_them_all` in `credentials.rs` beside it (M4.8) |
+| each tool | unit tests for every argument and every error, in `catalog/mcp-servers/doctrina/mod.rs` on a fixture catalog and on the real one (M4.4), in `catalog/mcp-servers/roadmap/` on fixture roadmaps and decision records (M4.5), and in `catalog/agents/security-reviewer/` on temporary projects whose credentials each test makes up (M4.8). There, `searches_a_long_run_of_starts_in_time_that_grows_only_with_its_length` in `credentials.rs` fails when the search of a text made to be slow takes more than 10 s: it takes milliseconds, and would take minutes if its time grew with the square of the text's length. `security_reviewer_finds_each_credential_by_the_command_its_entry_runs_and_masks_it` in `tests/cli.rs` has the built binary find one credential of each kind, by the command in the project's `.mcp.json`, and none in a project with every entry installed; `roadmap_gives_the_first_unblocked_task_of_this_repository` in `tests/mcp.rs` checks `next_task` on this repository against a separate scan of `docs/roadmap.md` |
 
 M4.2 drove the runtime through the library because the binary had no server to run until M4.4.
 A server only for tests would ship in the binary, or need code that behaves differently under

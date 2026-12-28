@@ -39,3 +39,4 @@
 38 skill sweep-code
 39 mcp-server doctrina
 40 mcp-server roadmap
+41 agent security-reviewer

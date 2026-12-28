@@ -1,7 +1,8 @@
 # 05 — Release
 
 **Status:** nothing is released, and of Agenticforge's features only `list`, `show`, `add`,
-`update`, `remove`, and the `doctrina` and `roadmap` MCP servers are built.
+`update`, `remove`, the `doctrina` and `roadmap` MCP servers, and the `security-reviewer` agent
+with its own server are built.
 Milestone M1 is under way: task M1.1 removed Grimoire's code, task M1.2 brought the adopted rules
 and skills in line with Doctrina, task M1.3 created the `agenticforge` package and `xtask`, task
 M1.4 licensed them under the Apache License 2.0 only, task M1.5 added `cargo xtask deps`, the check
@@ -40,17 +41,18 @@ and decision records, task M4.6 made `agenticforge add` register MCP servers in 
 configuration file, from which Claude Code and Codex start them, task M4.9 put Antigravity in
 Gemini CLI's place among those clients, whose CLI starts them too, and task M4.7 made
 `agenticforge add` install agents, each as a file for every client its module lists, with that
-client's tool limits, though the catalog has no agent until task M4.8. In milestone M5, task M5.1
-added `cargo xtask release plan`, which decides
-whether a run of the release workflow is a dry run or a release, and refuses a tag that doesn't
-match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index, and
-task M5.2 added `cargo xtask release build`, which builds the binary for one target with the
+client's tool limits. Task M4.8 added the first agent, `security-reviewer`, number 41, whose
+`secret-scan` tool finds credentials in a project's files. Every task of M4 is ticked, and its exit
+criteria wait for the maintainer. In milestone M5, task M5.1 added `cargo xtask release plan`, which
+decides whether a run of the release workflow is a dry run or a release, and refuses a tag that
+doesn't match the version, a version with no section in `CHANGELOG.md`, and a stale catalog index,
+and task M5.2 added `cargo xtask release build`, which builds the binary for one target with the
 `dist` profile, smoke-tests it, and writes its archive, with the licenses and a `NOTICE` that it
 writes from what Cargo builds, task M5.3 added the release workflow's dry run, which builds,
 smoke-tests, and archives all six targets on GitHub for every pull request and push to `main` and
-lists each binary's size, and task M5.6 added `cargo xtask release prepare`, which chooses
-the next version from the Conventional Commits since the last release and writes it with its
-section of `CHANGELOG.md`.
+lists each binary's size, and task M5.6 added `cargo xtask release prepare`, which chooses the next
+version from the Conventional Commits since the last release and writes it with its section of
+`CHANGELOG.md`.
 
 This document says how Agenticforge will be versioned, built, packaged, and released
 ([ADR-0011](adr/0011-targets-and-channels.md), targets and channels;

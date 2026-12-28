@@ -18,10 +18,12 @@
 //!
 //! Most send them to a fixture server through `mcp::serve`, with the input and output a client
 //! would see, so the runtime's every answer is checked on tools made for the test. The last ones
-//! start the built binary as a client does, as `agenticforge mcp doctrina` and
-//! `agenticforge mcp roadmap`, and talk to each server in each protocol version. `roadmap` reads
-//! the fixture projects `tests/fixtures/projects/roadmap/` and `roadmap-decisions/`, one for each
-//! layout of decision records, and this repository.
+//! start the built binary as a client does, as `agenticforge mcp doctrina`,
+//! `agenticforge mcp roadmap`, and `agenticforge mcp security-reviewer`, and talk to each server in
+//! each protocol version. `roadmap` reads the fixture projects `tests/fixtures/projects/roadmap/`
+//! and `roadmap-decisions/`, one for each layout of decision records, and this repository.
+//! `security-reviewer` searches the same two fixture projects, which hold no credential;
+//! `tests/cli.rs` has it search a project that does.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -1219,5 +1221,141 @@ fn roadmap_gives_a_decision_record_of_this_repository() {
                 false
             )
         )]
+    );
+}
+
+/// What `tools/list` gives for `security-reviewer`.
+const SECURITY_REVIEWER_TOOLS: &str = concat!(
+    r#"[{"name":"secret-scan","description":"Finds credentials in the project's files by their "#,
+    r#"known prefixes and forms: private keys, and the keys and tokens of Anthropic, AWS, "#,
+    r#"crates.io, GitHub, GitLab, npm, OpenAI, PyPI, Slack, and Stripe. Gives the file, the "#,
+    r#"line, and the kind of each one, with [REDACTED] in place of the secret, then what it "#,
+    r#"didn't search. It can't find a password or any other secret without a known form, and it "#,
+    r#"doesn't search the Git history.","#,
+    r#""inputSchema":{"type":"object","properties":{"path":{"type":"string","#,
+    r#""description":"Search only this file or folder, relative to the project's root, such as "#,
+    r#"\"src\" or \".env\". Without it, the search covers the whole project except the folders "#,
+    r#"named .git, .venv, node_modules, and target"}}},"#,
+    r#""annotations":{"readOnlyHint":true}}]"#,
+);
+
+/// The `_meta` of a 2026-07-28 result from `security-reviewer`.
+const SECURITY_REVIEWER_META: &str = concat!(
+    r#""_meta":{"io.modelcontextprotocol/serverInfo":"#,
+    r#"{"name":"security-reviewer","version":"0.1.0"}}"#,
+);
+
+#[test]
+fn security_reviewer_answers_a_2025_11_25_conversation_on_the_project_that_root_names() {
+    let call = |id, arguments: &str| {
+        request(
+            id,
+            "tools/call",
+            &format!(r#""name":"secret-scan","arguments":{arguments}"#),
+        )
+    };
+    let input = messages(&[
+        INITIALIZE,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        &request(1, "tools/list", ""),
+        &call(2, "{}"),
+        &call(3, r#"{"path":"docs/adr"}"#),
+        &call(4, r#"{"path":"./docs/adr/0002-number-the-records.md"}"#),
+        &call(5, r#"{"path":"../roadmap-decisions"}"#),
+        &call(6, r#"{"folder":"docs"}"#),
+    ]);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agenticforge"));
+    command
+        .args(["mcp", "security-reviewer", "--root"])
+        .arg(fixture_project("roadmap"));
+    assert_eq!(
+        converse_with(&mut command, &input),
+        [
+            r#"{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"security-reviewer","version":"0.1.0"}}}"#.to_owned(),
+            result(1, &format!(r#"{{"tools":{SECURITY_REVIEWER_TOOLS}}}"#)),
+            result(
+                2,
+                &called(
+                    "Searched 3 files. Found no credential of a known form.\n",
+                    false
+                )
+            ),
+            result(
+                3,
+                &called(
+                    "Searched 2 files. Found no credential of a known form.\n",
+                    false
+                )
+            ),
+            result(
+                4,
+                &called(
+                    "Searched 1 file. Found no credential of a known form.\n",
+                    false
+                )
+            ),
+            result(
+                5,
+                &called(
+                    "\"path\" has to lead from the project's root to a file or a folder in it, \
+                     such as \"src/config.rs\", which \"../roadmap-decisions\" doesn't",
+                    true
+                )
+            ),
+            result(
+                6,
+                &called(
+                    "secret-scan has no argument \"folder\"; it takes only \"path\"",
+                    true
+                )
+            ),
+        ]
+    );
+}
+
+#[test]
+fn security_reviewer_answers_a_2026_07_28_conversation_on_the_project_in_the_current_folder() {
+    let input = messages(&[
+        &request(1, "server/discover", META),
+        &request(2, "tools/list", META),
+        &call_stateless(3, "secret-scan", "{}"),
+        &call_stateless(4, "secret-scan", r#"{"path":"docs/adr"}"#),
+    ]);
+    let mut command = Command::new(env!("CARGO_BIN_EXE_agenticforge"));
+    command
+        .args(["mcp", "security-reviewer"])
+        .current_dir(fixture_project("roadmap-decisions"));
+    let answered = |id, text: &str, is_error| {
+        result(
+            id,
+            &called_stateless_by(SECURITY_REVIEWER_META, text, is_error),
+        )
+    };
+    assert_eq!(
+        converse_with(&mut command, &input),
+        [
+            result(
+                1,
+                &format!(
+                    r#"{{"resultType":"complete","supportedVersions":["2026-07-28","2025-11-25"],"capabilities":{{"tools":{{}}}},"ttlMs":3600000,"cacheScope":"public",{SECURITY_REVIEWER_META}}}"#
+                )
+            ),
+            result(
+                2,
+                &format!(
+                    r#"{{"resultType":"complete","tools":{SECURITY_REVIEWER_TOOLS},"ttlMs":3600000,"cacheScope":"public",{SECURITY_REVIEWER_META}}}"#
+                )
+            ),
+            answered(
+                3,
+                "Searched 2 files. Found no credential of a known form.\n",
+                false
+            ),
+            answered(
+                4,
+                "found no \"docs/adr\" under the project root \".\"",
+                true
+            ),
+        ]
     );
 }

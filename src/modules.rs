@@ -29,5 +29,8 @@ pub(crate) mod m39;
 #[path = "../catalog/mcp-servers/roadmap/mod.rs"]
 pub(crate) mod m40;
 
+#[path = "../catalog/agents/security-reviewer/mod.rs"]
+pub(crate) mod m41;
+
 /// Every module, in the order of their numbers.
-pub static MODULES: &[Module] = &[m39::MODULE, m40::MODULE];
+pub static MODULES: &[Module] = &[m39::MODULE, m40::MODULE, m41::MODULE];

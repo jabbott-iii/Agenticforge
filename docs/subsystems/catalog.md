@@ -147,8 +147,9 @@ impl Catalog {
 ```
 
 **The catalog is passed as a value** (M4.7). `cli` and `clients` take the `Catalog` to list and
-install from, and the binary passes `CATALOG`. The binary has no agent until M4.8, and code that
-behaves differently under test isn't allowed, so the tests of agents pass a catalog that has some.
+install from, and the binary passes `CATALOG`. Its one agent, `security-reviewer`, has no abilities
+(M4.8), and code that behaves differently under test isn't allowed, so the tests of agents pass a
+catalog of their own, with an agent that has none and one that has all.
 
 `catalog/numbers.txt` is the register. It has one line per number, in order, and only
 `cargo xtask catalog` writes it. The first run gave Doctrina's 25 rules the numbers 1 to 25 and

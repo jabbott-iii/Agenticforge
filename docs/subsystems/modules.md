@@ -4,11 +4,11 @@ A module is an agent or an MCP server that Agenticforge ships: one folder of Mar
 first-party Rust under `catalog/agents/` or `catalog/mcp-servers/`, compiled into the binary
 ([ADR-0007](../adr/0007-agent-and-mcp-server-modules.md)). Modules are how Agenticforge grows:
 adding a capability is adding a folder. Task M4.3 built the format, its scaffold, and the version
-check. Task M4.4 added the first module, the MCP server `doctrina`, and task M4.5 the second, the
-MCP server `roadmap`; task M4.8 adds the third. Task M4.6 installs MCP servers in a project, as
-entries in each client's configuration file ([`clients.md`](clients.md), "MCP server entries"),
-and task M4.7 installs agents, as a file for each client that the agent's module lists
-([`clients.md`](clients.md), "Rendering an agent").
+check. Task M4.4 added the first module, the MCP server `doctrina`, task M4.5 the second, the MCP
+server `roadmap`, and task M4.8 the third, the agent `security-reviewer`. Task M4.6 installs MCP
+servers in a project, as entries in each client's configuration file ([`clients.md`](clients.md),
+"MCP server entries"), and task M4.7 installs agents, as a file for each client that the agent's
+module lists ([`clients.md`](clients.md), "Rendering an agent").
 
 ## Why modules in one binary
 
@@ -172,7 +172,7 @@ bridges render ([`clients.md`](clients.md)):
 ```markdown
 ---
 name: "security-reviewer"
-description: "Reviews code and changes for security vulnerabilities. Use it before merging."
+description: "Reviews code and changes for vulnerabilities and leaked credentials, without editing anything. Use it before merging, or when asked for a security review."
 ---
 
 You are a security reviewer. …
@@ -259,12 +259,25 @@ clients that can keep it from changing files (M4.7).
 | --- | --- | --- | --- |
 | `doctrina` | MCP server | tools to list, read, and search the embedded rules and skills ([`mcp.md`](mcp.md)) | M4.4, built |
 | `roadmap` | MCP server | tools to read a project's roadmap tasks and decision records, through `install::Project` ([`mcp.md`](mcp.md)) | M4.5, built |
-| `security-reviewer` | agent | a `secret-scan` MCP tool that finds credentials in files, by their known prefixes and shapes | M4.8 |
+| `security-reviewer` | agent | a `secret-scan` MCP tool that finds credentials in files, by their known prefixes and forms ([`mcp.md`](mcp.md)) | M4.8, built |
 
 `security-reviewer`'s instructions start from Grimoire's
 `catalog/agents/security-reviewer/agent.md` as it stands at commit `700d685`, before task M1.1
 deleted it. It keeps the clients that `cargo xtask new agent` gives a new one, and no abilities,
-unless its instructions need more.
+because a review needs none. M4.8 fitted the instructions to what the agent can do in those
+clients:
+
+- It can't run commands, so it can't run `git diff`. When a request names a change without showing
+  it, the agent asks for the diff or for the paths of the changed files.
+- In Antigravity it can't search or list files. There it reads the files that the request names and
+  the ones they refer to, and asks for the paths of any others.
+- It may not edit files, run commands, or use the network even where a client would let it. Cursor,
+  for example, leaves the web open to a read-only agent ([`clients.md`](clients.md), "Rendering an
+  agent").
+- It calls `secret-scan` early in a review, weighs each match by its path and its kind instead of
+  opening the file to read the secret, and lists what the tool didn't search among the limits of
+  its report.
+- It takes the names of files, as well as their text, for untrusted data.
 
 ## Invariants
 
@@ -286,11 +299,11 @@ unless its instructions need more.
 | 1, 2 | in `xtask/src/catalog/`, the tests on fixture modules: `reads_a_module_and_numbers_it_after_the_skills`, `refuses_a_module_folder_without_its_files_or_with_others`, `refuses_a_module_s_markdown_that_the_index_cannot_embed`, `refuses_an_agent_md_without_the_agent_s_name_and_a_description`, `refuses_an_agent_and_an_mcp_server_of_one_name`, and `refuses_a_symbolic_link_where_a_module_or_its_files_belong`; and the tests of names and Rust paths in `module.rs` (M4.3) |
 | 2, 3 | in `src/catalog/module.rs`, `every_module_is_the_entry_of_its_folder_and_its_version_heads_its_changelog`, over every module in the generated index (M4.3) |
 | 4 | `cargo xtask catalog --check` in the `catalog` job of CI; in `xtask/src/catalog/`, `check_needs_a_new_version_for_a_change_to_what_a_module_installs` on a fixture repository (M4.3) |
-| 5 | the tests of agents in [`clients.md`](clients.md), "Tests". The binary has no agent until M4.8, so they use two of a fixture catalog: the unit tests take it from `src/catalog/fixture.rs`, and `tests/cli.rs` has its own, which it passes to `cli::run` in the test's process (M4.7) |
+| 5 | the tests of agents in [`clients.md`](clients.md), "Tests". They use two agents of a fixture catalog, because the binary's one agent has no abilities: the unit tests take it from `src/catalog/fixture.rs`, and `tests/cli.rs` has its own, which it passes to `cli::run` in the test's process (M4.7). `security_reviewer_is_installed_with_its_server_for_the_clients_its_module_lists` in `tests/cli.rs` installs the binary's own agent with the built binary (M4.8) |
 | 6 | `every_agent_is_only_for_clients_that_can_hold_it_to_what_it_may_do` in `src/clients/tests.rs`, which reads each agent's profile; and in `src/catalog/mod.rs`, `gives_an_agent_s_profile_from_its_module_its_description_and_its_agent_md` and `gives_no_profile_for_an_agent_that_the_catalog_lacks_a_part_of` (M4.7) |
 | the scaffold | in `xtask/src/new.rs`, the tests on fixture repositories, such as `new_writes_an_mcp_server_from_its_template_and_numbers_it`; in `src/catalog/module.rs`, `the_scaffolds_describe_a_first_version_of_their_kind`, which compiles each template (M4.3) and checks the new agent's clients and abilities (M4.7) |
 | `src/modules.rs` | in `xtask/src/catalog/module.rs`, the tests of its layout (M4.3) |
-| each tool | unit tests for every argument and every error, and an MCP conversation test: for `doctrina`, in its `mod.rs` and in `tests/mcp.rs` (M4.4); for `roadmap`, in its `mod.rs`, `tasks.rs`, and `decisions.rs` and in `tests/mcp.rs` (M4.5); for `security-reviewer`, M4.8 |
+| each tool | unit tests for every argument and every error, and an MCP conversation test: for `doctrina`, in its `mod.rs` and in `tests/mcp.rs` (M4.4); for `roadmap`, in its `mod.rs`, `tasks.rs`, and `decisions.rs` and in `tests/mcp.rs` (M4.5); for `security-reviewer`, in its `mod.rs`, `scan.rs`, and `credentials.rs`, in `tests/mcp.rs`, and in `tests/cli.rs` (M4.8) |
 
 `cargo xtask coverage` counts each module's `mod.rs`, its tests included, toward the totals and
 the floors, like the rest of the workspace ([ADR-0019](../adr/0019-coverage-counts-the-modules.md),

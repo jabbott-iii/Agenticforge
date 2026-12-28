@@ -36,6 +36,7 @@ checked. Each entry names the tasks that rely on it, which check it again first.
 | FNV | The FNV non-cryptographic hash: 64-bit FNV-1a, its constants, and its test values | RFC 9923 (February 2026), formerly `draft-eastlake-fnv-35` | https://www.rfc-editor.org/rfc/rfc9923 | Verified 2026-12-04 | M2.5, M2.7 |
 | CRC32 | The CRC-32 that ZIP and gzip store: its polynomial, its starting value, and its final complement | RFC 1952 (May 1996) | https://www.rfc-editor.org/rfc/rfc1952 | Verified 2026-12-11 | M5.2 |
 | ZIP | PKWARE's .ZIP File Format Specification, `APPNOTE.TXT` | 6.3.11, revised 2026-11-06 and marked PRELIMINARY; read 2026-12-11 | https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT | Partial, 2026-12-11 | M5.2 |
+| CREDENTIALS | The forms of the credentials that `secret-scan` finds: private keys, and the keys and tokens of Anthropic, AWS, crates.io, GitHub, GitLab, npm, OpenAI, PyPI, Slack, and Stripe; and how to tell a text file from a binary one | each owner's docs or source, at the commits in the entry, read 2026-12-27 | one for each owner, in the entry below | Partial, 2026-12-27 | M4.8 |
 | GFM | GitHub Flavored Markdown: code spans, fenced code blocks, links, link reference definitions, autolinks, and raw HTML | 0.29-gfm (2019-04-06); `test/spec.txt` at `828322d1ee4facdab56f0d3edccb13e9af90dcd2` (2023-03-25) | https://github.github.com/gfm/ | Verified 2026-12-04 | M1.6 |
 | GH-ANCHORS | GitHub's heading anchors and relative links | docs fetched 2026-12-04; 2,626 anchors GitHub rendered | https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax | Partial, 2026-12-04 | M1.6 |
 | CONVENTIONAL-COMMITS | Conventional Commits: the first line of a commit message, breaking changes, footers, and case | 1.0.0, read 2026-12-11; the page shows no date | https://www.conventionalcommits.org/en/v1.0.0/ | Verified 2026-12-11 | M5.6 |
@@ -1165,6 +1166,102 @@ in the latest release's `.zip`. Status: Verified for the facts below.
   without it, the cmdlet creates a folder named after the archive in the current location.
 - Not checked: that it reads the stored `.zip` that `release build` writes (ZIP). The first dry
   run after a release that has Windows archives checks it.
+
+## Credentials
+
+### CREDENTIALS: the forms that `secret-scan` finds
+
+Read on 2026-12-27 from each owner's own docs or source, as linked below. Status: Partial; the gaps
+are marked. `catalog/agents/security-reviewer/credentials.rs` (M4.8) relies on it, and `scan.rs`
+beside it relies on the last point.
+
+An owner can change a form at any time, so a search by form can miss a credential. Where an owner
+states how many characters follow a prefix, the tool asks for that many. Where none is stated, the
+tool asks for 24 or more, which is its own choice, and a shorter credential of that kind is missed.
+
+- **GitHub:** [the
+  docs](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github)
+  (`github/docs` at `62dbf412a8af`, 2026-12-03) name six prefixes: `ghp_` for a personal access
+  token (classic), `github_pat_` for a fine-grained one, `gho_` for an OAuth access token, `ghu_`
+  and `ghs_` for a GitHub App's user and installation access tokens, and `ghr_` for its refresh
+  token. [GitHub's
+  blog](https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/)
+  (2021-04-05) gives 36 characters after the prefix: 30 random ones, and a checksum of six. For the
+  installation token, a [changelog
+  entry](https://github.blog/changelog/2026-05-15-github-app-installation-tokens-per-request-override-header)
+  (2026-05-15) recommends `ghs_[A-Za-z0-9\.\-_]{36,}`, because a new one is a JSON Web Token of
+  about 520 characters. The tool applies that pattern to all six. How many characters follow
+  `github_pat_` is UNVERIFIED.
+- **npm:** `npm_`, in the format of GitHub's tokens with the same checksum ([changelog
+  entry](https://github.blog/changelog/2021-09-23-npm-has-a-new-access-token-format/), 2021-09-23).
+  It states no length, so the tool asks for GitHub's 36.
+- **GitLab:** [the token overview](https://docs.gitlab.com/security/tokens/) (`gitlab-org/gitlab` at
+  `0e8de91664bb`, 2026-12-21) lists 15 of the 20 prefixes that the tool knows, such as `glpat-` for
+  a personal, project, or group access token. [GitLab's own detection
+  rules](https://gitlab.com/gitlab-org/security-products/secret-detection/secret-detection-rules/-/blob/main/rules/mit/gitlab/gitlab.toml)
+  (at `9faf33737fa1`, 2026-12-21) add `glrct-`, `glsat-`, `gliamat-`, `gliamrt-`, and `gliamac-`,
+  and give each kind at least 20 characters of `[0-9a-zA-Z_-]`. Only the prefix of a personal access
+  token can be configured, and the tool doesn't find one with another prefix.
+- **crates.io:** `cio`, then exactly 32 letters and digits
+  ([`token.rs`](https://github.com/rust-lang/crates.io/blob/7ce5735772c1/crates/crates_io_database/src/utils/token.rs)
+  in `rust-lang/crates.io`, 2026-12-27).
+- **PyPI:** `pypi-`, then a token in base64url whose start names the site: `AgEIcHlwaS5vcmc` for
+  pypi.org and `AgENdGVzdC5weXBpLm9yZw` for test.pypi.org. PyPI's own rule for scanners asks for 150
+  to 157 characters after its `pypi-AgEIcHlwaS5vcmcCJ`
+  ([`pypi_token.yar`](https://github.com/pypi/warehouse/blob/7dc151045aed/warehouse/utils/scanner_rules/pypi_token.yar)
+  in `pypi/warehouse`, 2026-12-23).
+- **AWS:** an access key ID starts with `AKIA`, or `ASIA` for a temporary one ([IAM
+  identifiers](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html)). AWS's
+  [Security
+  Blog](https://aws.amazon.com/blogs/security/a-safer-way-to-distribute-aws-credentials-to-ec2/)
+  finds one as 20 characters of `[A-Z0-9]`, and a secret access key as 40 of `[A-Za-z0-9/+=]`, but
+  adds "we reserve the right to change the format". IAM's API reference allows an ID of 16 to 128
+  characters, and states no length for a secret key. Because 40 characters alone could be anything,
+  the tool also wants the secret key's name before them, as the AWS CLI's `aws_secret_access_key`
+  spells it. AWS's example keys end in `EXAMPLE` or `EXAMPLEKEY`.
+- **Anthropic:** `sk-ant-api03-` for an API key, `sk-ant-admin01-` for an Admin API key made in the
+  Console, and `sk-ant-api01-` for a Compliance Access Key or an Enterprise Admin API key
+  ([Compliance API access](https://platform.claude.com/docs/en/manage-claude/compliance-api-access)
+  and [Admin API keys](https://platform.claude.com/docs/en/manage-claude/admin-api-keys)). They
+  state no length. Which prefix an OAuth token of Claude Code has is UNVERIFIED; the tool also finds
+  any other key that starts with `sk-ant-`.
+- **OpenAI:** `sk-proj-`, `sk-svcacct-`, or `sk-admin-`, then 32 or more characters of
+  `[A-Za-z0-9_-]`; or `sk-` alone, then 32 or more letters and digits
+  ([`credential_redaction.go`](https://github.com/openai/openai-cli/blob/83ebbdd0d7af/internal/request/credential_redaction.go)
+  in `openai/openai-cli`, 2026-12-22). Other services have keys of the last form too, and the tool
+  can't tell them apart.
+- **Stripe:** `sk_live_` and `rk_live_` for a secret key, which "Must be kept confidential", and
+  `sk_org_live_` for an organization's ([API keys](https://docs.stripe.com/keys)). A publishable
+  key, `pk_`, is "Safe to expose publicly", so the tool leaves it out, and it leaves out the keys
+  for test data, `sk_test_`, `rk_test_`, and `sk_org_test_`. A webhook's signing secret is `whsec_`,
+  then `[a-zA-Z0-9+/]`
+  ([`scrub.go`](https://github.com/stripe/stripe-cli/blob/9d968107d507/pkg/reporting/scrub.go) in
+  `stripe/stripe-cli`, 2026-12-23). Neither states a length.
+- **Slack:** `xoxb-`, `xoxp-`, `xapp-`, and `xwfp-` tokens ([token
+  types](https://docs.slack.dev/authentication/tokens)), and `xoxe.xoxb-`, `xoxe.xoxp-`,
+  `xoxe.xapp-`, and `xoxe-` with token rotation ([token
+  rotation](https://docs.slack.dev/authentication/using-token-rotation)). A `-` separates the
+  sections of a token, and the last one is the secret: 32 characters in a user token, or six or 10
+  in one made before August 2016. A webhook's address, `https://hooks.slack.com/services/` and three
+  more parts, "contains a secret" ([incoming
+  webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks)).
+- **Private keys in text form:** a first line `-----BEGIN <label>-----`, lines of base64, and a last
+  line `-----END <label>-----`. [RFC 7468](https://www.rfc-editor.org/rfc/rfc7468) has the labels
+  `PRIVATE KEY` and `ENCRYPTED PRIVATE KEY`, and lines of 64 characters except the last; [RFC
+  5915](https://www.rfc-editor.org/rfc/rfc5915) has `EC PRIVATE KEY`; and [RFC
+  9580](https://www.rfc-editor.org/rfc/rfc9580) has `PGP PRIVATE KEY BLOCK`, with headers before the
+  base64 and lines of at most 76 characters. OpenSSL's
+  [`pem.h`](https://github.com/openssl/openssl/blob/7c7d4fdd966d/include/openssl/pem.h) (2026-12-23)
+  adds `RSA`, `DSA`, and `SM2 PRIVATE KEY`, and OpenSSH's
+  [`sshkey.c`](https://github.com/openssh/openssh-portable/blob/8f9ef8f62ef2/sshkey.c) has
+  `OPENSSH PRIVATE KEY`.
+- **Text files:** Git takes a file for binary when its first 8,000 bytes have a zero byte
+  (`FIRST_FEW_BYTES` in
+  [`xdiff-interface.c`](https://github.com/git/git/blob/master/xdiff-interface.c)). Windows
+  PowerShell 5.1's `Out-File`, `>`, and `>>` write UTF-16 in little-endian order with a byte order
+  mark
+  ([about_Character_Encoding](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding?view=powershell-5.1)),
+  which has zero bytes, so the tool reads the mark first.
 
 ## Registries, runners, and channels
 
