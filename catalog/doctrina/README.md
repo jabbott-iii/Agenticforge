@@ -1,4 +1,4 @@
-<p align="center"><a href="https://jabbott.dev/Doctrina/"><img src="https://github.com/jabbott-iii/Doctrina/raw/1f21b083548f1e26b11ade42908654e72549abd6/site/assets/img/banner.png"
+<p align="center"><a href="https://jabbott.dev/Doctrina/"><img src="https://github.com/jabbott-iii/Doctrina/raw/8b8b2839548cfcaf8d6000314a02cb2bffeed8f1/site/assets/img/banner.png"
   width="1280" alt="Doctrina's website: rules, skills, and courses for LLM coding agents"></a></p>
 
 # Doctrina
@@ -105,6 +105,15 @@ Doctrina's courses. "Website," at the end of this README, explains how it is bui
   `build`, layout and performance, state management, navigation, platform adaptation, accessibility,
   localization, platform channels, data and security, tests, and release. It relies on `writing.md`,
   and on `android.md`, `kotlin.md`, and `swift.md` for native code, so adopt those that apply.
+- [`rules/godot.md`](rules/godot.md): how to build games with Godot 4 as a professional game
+  developer, covering what changed from Godot 4.4 to 4.8, typed GDScript and the warnings that
+  enforce it, errors without exceptions, signals, coroutines, and lambdas, numbers and randomness,
+  scenes that run on their own, resources and autoloads, scenes edited as text, the game loop and
+  physics interpolation, input that players can rebind, menus that work with a gamepad, audio, save
+  files that never load code, accessibility, translation, performance targets measured in exported
+  builds, C# and GDExtension, headless tests, version control with `.uid` and `.import` files, and
+  exports with Godot's license notice. It relies on `writing.md`, and on `csharp.md` and `cpp.md`
+  for C# and native code, so adopt those that apply.
 - [`rules/lua.md`](rules/lua.md): how to write Lua as a senior engineer, covering the differences
   between Lua 5.1, 5.4, 5.5, and LuaJIT, locals and modules, tables and strings, numbers, errors and
   cleanup, metatables, coroutines inside a host's event loop, performance, text for users and its
@@ -204,9 +213,12 @@ Doctrina's courses. "Website," at the end of this README, explains how it is bui
   every decision as `Proposed` until you accept it, and records existing code as a first
   milestone whose tasks are ticked only when their tests pass. It ends with a check that every
   cited task and decision record exists and that dependencies run in order. Given one piece,
-  such as `roadmap`, it builds only that piece and what it needs. It relies on
-  `roadmap-and-docs.md`, `commits.md`, and `writing.md`, and uses `dependencies.md` and
-  `testing.md` where they are adopted.
+  such as `roadmap`, it builds only that piece and what it needs. To prevent mistakes, it works
+  with a swarm of agents, separate runs of the LLM with contexts of their own: surveyors read the
+  code, skeptics look for gaps in the plan before you see it, reviewers check each document
+  against the code and what you approved, and a newcomer tries to follow the finished documents.
+  It relies on `roadmap-and-docs.md`, `commits.md`, and `writing.md`, and uses `dependencies.md`
+  and `testing.md` where they are adopted.
 - [`skills/add-roadmap-tasks/`](skills/add-roadmap-tasks/SKILL.md): `/add-roadmap-tasks [work]`
   extends `/build-roadmap-and-docs` to work that comes up once the roadmap exists: a feature, a
   bug, an issue, or a backlog item whose trigger has happened. It first checks whether a task, the
@@ -218,8 +230,12 @@ Doctrina's courses. "Website," at the end of this README, explains how it is bui
   feature list, the milestone's gate, the agent guide, and the status counts. It proposes every
   change before it writes, and never ticks a task or rewrites a finished one. With `backlog:`, it
   adds a backlog item with its trigger instead, and given nothing, it finds work the documents
-  promise that no task covers. It relies on `roadmap-and-docs.md`, `commits.md`, and
-  `writing.md`, and runs the roadmap check from `build-roadmap-and-docs`, so adopt that skill too.
+  promise that no task covers. To prevent mistakes, it works with a small swarm of agents, separate
+  runs of the LLM with contexts of their own: searchers look for the work under other names,
+  skeptics look for what is wrong with the plan before you see it, newcomers try to follow the new
+  tasks, and reviewers compare the old documents with the new ones. It relies on
+  `roadmap-and-docs.md`, `commits.md`, and `writing.md`, and runs the roadmap check from
+  `build-roadmap-and-docs`, so adopt that skill too.
 - [`skills/next-task/`](skills/next-task/SKILL.md): `/next-task [task-id]` works through the
   roadmap one task at a time. It picks the next unblocked task (or the one named), asks the
   questions and checks the decisions the task depends on, makes the smallest complete change,
@@ -228,31 +244,45 @@ Doctrina's courses. "Website," at the end of this README, explains how it is bui
   so adopt those first.
 - [`skills/fix-doc-drift/`](skills/fix-doc-drift/SKILL.md): `/fix-doc-drift [scope]` finds
   statements in the documentation that no longer match the code, the tools, or the project's
-  records, and corrects them. The scope is a path, an area, a Git range, or, when empty, every
-  document. It decides which side is wrong before it edits, asks wherever a spec or decision may
-  be right and the code wrong, leaves the records of the past alone, and suggests checks that
-  would catch the same drift next time. It relies on `writing.md` and `commits.md`, and uses
-  `roadmap-and-docs.md` where it is adopted.
+  records, and statements that were never accurate, and corrects them. It opens the sources each
+  document rests on, such as a specification or a paper, and checks that the document says what they
+  say. It also checks the documents against the project's plans, and reports what a plan requires
+  and the documents leave out. The scope is a path, an area, a Git range, or, when empty, every
+  document. It decides which side is wrong before it edits, and asks first where the document may be
+  right and the code, the source, or the plan may be wrong. It leaves the records of the past alone,
+  and suggests checks that would catch the same error next time. To prevent mistakes, it works with
+  a swarm of agents, separate runs of the LLM with contexts of their own: finders split up the
+  documents and the plans, skeptics try to prove each finding wrong, and reviewers check each
+  corrected document against its sources. It relies on `writing.md` and `commits.md`, and uses
+  `roadmap-and-docs.md` and `teaching-materials.md` where they are adopted.
 - [`skills/draw-diagrams/`](skills/draw-diagrams/SKILL.md): `/draw-diagrams [file or view]`
   draws formal architecture diagrams of the project as Mermaid in Markdown, in `diagram/` or the
   folder `roadmap-and-docs.md` names: C4 views, UML class, component, and sequence diagrams,
   data-flow, state, data-model, and deployment diagrams. Built parts are solid and planned ones
   dashed with their task, and every file records the commit it was drawn from, so later runs
-  rebuild only the diagrams whose sources changed. It relies on `roadmap-and-docs.md`,
-  `commits.md`, and `writing.md`.
+  rebuild only the diagrams whose sources changed. To prevent mistakes, it works with a swarm of
+  agents, separate runs of the LLM with contexts of their own: mappers list every part and
+  connection in the code, skeptics try to prove each box and arrow false, surveyors look for what a
+  diagram leaves out, and a reader who sees only the diagrams says what they show. It relies on
+  `roadmap-and-docs.md`, `commits.md`, and `writing.md`.
 - [`skills/phase-gates/`](skills/phase-gates/SKILL.md): `/phase-gates [plan | phase ID]`
   clusters the roadmap's tasks into phases by dependency, risk, and deliverable, and gives each
   phase a gate of checkable criteria: integration, budgets, the full check, open work,
   decisions, documents, and risks. Given a phase, it evaluates that gate with evidence gathered
   in this session and records the result, and you confirm a pass. Empty, it shows every gate's
   state. It relies on `roadmap-and-docs.md`, `commits.md`, and `writing.md`.
-- [`skills/sweep-code/`](skills/sweep-code/SKILL.md): `/sweep-code [scope]` scans the code for bugs
-  and dead code: the bugs tools miss, from dropped errors to races, and unreachable code, unused
-  declarations, files, and dependencies, and suppressions that hide nothing. It proves each finding
-  with a failing test, a traced path, or a check of every way the code could be reached, and shows
-  them all before it changes anything. It fixes only what you approve, one change at a time, with a
-  regression test for each bug. It relies on `commits.md`, `writing.md`, and the language rules, and
-  uses `roadmap-and-docs.md` and `pair-programming.md` where they are adopted.
+- [`skills/sweep-code/`](skills/sweep-code/SKILL.md): `/sweep-code [scope]` scans the code for
+  bugs, dead code, and slow code: the bugs tools miss, from dropped errors to races; unreachable
+  code, unused declarations, files, and dependencies, and suppressions that hide nothing; and code
+  that a profiler shows takes more time or memory than its job needs. It proves each finding with a
+  failing test, a traced path, a check of every way the code could be reached, or a measurement, and
+  shows them all before it changes anything. It fixes only what you approve, one change at a time,
+  with a regression test for each bug, and undoes any optimization that measurements show saved
+  nothing. Add `bugs`, `dead code`, or `performance` to look for one kind only. To prevent mistakes,
+  it works with a swarm of agents, separate runs of the LLM with contexts of their own: finders
+  split up the search, skeptics try to prove each finding wrong, and reviewers look for what each
+  fix breaks. It relies on `commits.md`, `writing.md`, and the language rules, and uses
+  `testing.md`, `roadmap-and-docs.md`, and `pair-programming.md` where they are adopted.
 - [`skills/security-sweep/`](skills/security-sweep/SKILL.md): `/security-sweep [scope]` finds and
   patches security vulnerabilities. It starts from a threat model of what an attacker would want and
   where data comes in, then checks the Git history for secrets, the dependencies for known
@@ -260,17 +290,21 @@ Doctrina's courses. "Website," at the end of this README, explains how it is bui
   the Common Weakness Enumeration (CWE), and the continuous integration (CI) workflows for script
   injection and unpinned actions. It proves each finding with a local test, never against a deployed
   system, never uses a secret it finds, and keeps findings private until you decide how to disclose
-  them. It patches only what you approve, each with a regression test. It relies on `commits.md`,
-  `writing.md`, and the language rules, and uses `roadmap-and-docs.md` and `pair-programming.md`
-  where they are adopted.
+  them. It patches only what you approve, each with a regression test. To prevent mistakes, it
+  works with a swarm of agents, separate runs of the LLM with contexts of their own: finders split
+  up the search, skeptics try to prove each finding wrong, and reviewers try to get around each
+  patch. It relies on `commits.md`, `writing.md`, and the language rules, and uses
+  `roadmap-and-docs.md` and `pair-programming.md` where they are adopted.
 - [`skills/simplify-code/`](skills/simplify-code/SKILL.md): `/simplify-code [scope]` finds code that
   is longer or more convoluted than its job requires, such as deep nesting, long functions, copied
   code, and layers that only forward calls. It simplifies the parts you approve without giving up
   any functionality: every input, output, error, side effect, edge case, option, supported platform,
   and performance budget stays as it was. It first checks why code is long, because much length is
   functionality, pins the current behavior with tests, and then makes one simplification at a time.
-  It relies on `commits.md`, `writing.md`, and the language rules, and uses `roadmap-and-docs.md`
-  and `pair-programming.md` where they are adopted.
+  To prevent mistakes, it works with a swarm of agents, separate runs of the LLM with contexts of
+  their own: finders split up the search, skeptics look for a behavior each proposal would lose, and
+  reviewers compare the old code with the new. It relies on `commits.md`, `writing.md`, and the
+  language rules, and uses `roadmap-and-docs.md` and `pair-programming.md` where they are adopted.
 - [`skills/build-course/`](skills/build-course/SKILL.md): `/build-course <description>` builds
   a whole course from a description such as "numerical methods for second-year engineers, 12
   weeks". It proposes a plan for you to approve, with the learning objectives, modules,
@@ -281,6 +315,19 @@ Doctrina's courses. "Website," at the end of this README, explains how it is bui
   out. It runs every notebook, compiles every document, and checks the website for leaked
   answers. Given an existing course's code, it continues from the plan's checklist. It relies on
   `teaching-materials.md`, `commits.md`, and `writing.md`.
+- [`skills/build-godot-game/`](skills/build-godot-game/SKILL.md):
+  `/build-godot-game [idea, feature, or milestone]` designs, builds, tests, and ships a video game
+  in Godot 4 the way a professional studio does. From an idea, it proposes a short game design
+  document for you to approve, with the core loop, design pillars, scope, budgets, and milestones
+  from prototype to release candidate, and fills in `godot.md`'s Project details from it. It
+  proves the core loop with a playable prototype before it builds any content, then builds one
+  vertical slice at a time, each one specified, grayboxed, tested, tuned for feel, and playtested,
+  with the code and scenes following `godot.md`. It sets up a test runner that needs no addon,
+  measures performance on the weakest target hardware, exports from the command line with each
+  platform's requirements, and keeps the credits and Godot's license notices complete. Creative
+  and business decisions, engine upgrades, and every addon stay yours. It relies on `godot.md`,
+  `commits.md`, and `writing.md`, and uses `testing.md`, `roadmap-and-docs.md`, and
+  `pair-programming.md` where they are adopted.
 - [`skills/build-language-packs/`](skills/build-language-packs/SKILL.md):
   `/build-language-packs [languages] [scope]` translates an app's user-facing text into Mandarin
   Chinese, Hindi, Spanish, Standard Arabic, French, Bengali, Portuguese, Indonesian, and Urdu, as
@@ -354,6 +401,14 @@ session on. For an agent that doesn't, name the rules in the repository's instru
   add template files such as `**/*.liquid` or `**/*.njk`, and remove file types the repository
   doesn't use.
 
+Grok Build, formerly Cursor, loads rules in its own format in its editor, the Agents Window. For
+it, copy the rule's `.mdc` file instead, such as `rules/writing.mdc`, into the repository's
+`.cursor/rules/` folder, and follow steps 3 and 4 on that copy. The copy holds the same text, and
+its front matter holds the rule's `paths` patterns as `globs`, or `alwaysApply: true` for a rule
+without `paths`. The text still names other rules by their `.md` file names. Grok Build's
+Terminal UI reads the `.md` files in `.claude/rules/` instead, and loads each one in every
+session, whatever its `paths`.
+
 If a copy still has unfilled values, the rule tells the LLM to infer them from the repository and
 to tell you which ones are missing.
 
@@ -404,6 +459,23 @@ describes. Type these two commands in Claude Code:
 Claude Code installs a plugin for you alone by default, in every repository you open, rather than
 in one repository's `.claude/skills/`. A plugin can't install rules either, so adopt those first.
 
+Codex installs the same plugin from the same branch:
+
+```bash
+codex plugin marketplace add jabbott-iii/Doctrina@plugin
+```
+
+```bash
+codex plugin add doctrina@doctrina
+```
+
+Gemini CLI installs it from the zip file on the latest GitHub release. Release v1.0.0 came before
+Gemini CLI support, so the command needs a later release:
+
+```bash
+gemini extensions install https://github.com/jabbott-iii/Doctrina
+```
+
 Start the skill by typing `/next-task`, with a task ID if you want a particular task. From the
 plugin, the command starts with the plugin's name: `/doctrina:next-task`. The skill's front
 matter sets `disable-model-invocation: true`, so the LLM never starts it on its own.
@@ -413,16 +485,34 @@ matter sets `disable-model-invocation: true`, so the LLM never starts it on its 
 `plugin/bundle.py` bundles every skill in `skills/` into one Claude Code plugin named `doctrina`,
 in `plugin/_build/doctrina/`. A plugin is a folder that Claude Code installs as one unit. Besides
 the skills, the folder holds the license, the icon from `site/assets/img/icon.png`, a README made
-from the "Skills" list above, and two manifests in `.claude-plugin/`:
+from the "Skills" list above, and four manifests:
 
-- `plugin.json` gives the plugin's name and version, and the details that Claude's plugin
-  directory shows on its listing.
-- `marketplace.json` makes the folder a marketplace, a catalog that Claude Code installs plugins
-  from, so `/plugin marketplace add` works on the branch that holds it.
+- `.claude-plugin/plugin.json` gives the plugin's name and version, and the details that Claude's
+  plugin directory shows on its listing.
+- `.claude-plugin/marketplace.json` makes the folder a marketplace, a catalog that Claude Code
+  installs plugins from, so `/plugin marketplace add` works on the branch that holds it. Codex
+  reads it too.
+- `plugin.json`, in the folder's root, describes the same plugin in the
+  [Agent Plugins 1.0](https://agent-plugins.org/specification) format, which Codex, Cursor,
+  GitHub Copilot, VS Code, and Kiro load. Those clients find the skills in `skills/` on their own,
+  and each installs plugins its own way. The format has fewer fields than Claude Code's manifest
+  (no icon, for example), so the bundler copies only the fields the two share.
+- `gemini-extension.json`, also in the folder's root, makes the folder a Gemini CLI extension. A
+  copy sits in the root of `main` too, because the Gemini CLI extension gallery finds extensions
+  with GitHub code search, which reads only a repository's default branch. The bundler stops if
+  the two differ, and for a release, if the copy on `main` doesn't carry the release's version.
 
-The [Plugin workflow](https://github.com/jabbott-iii/Doctrina/blob/1f21b083548f1e26b11ade42908654e72549abd6/.github/workflows/plugin.yml) bundles the plugin on every pull request and
+The last two manifests describe the skills without calling them slash commands, because those
+clients start a skill other ways. Each skill also gets `agents/openai.yaml`, which asks Codex to
+start it only when the user names it, as `disable-model-invocation: true` asks Claude Code.
+Gemini CLI has no such setting, so it may start a skill on its own when a request matches the
+skill's description.
+
+The [Plugin workflow](https://github.com/jabbott-iii/Doctrina/blob/8b8b2839548cfcaf8d6000314a02cb2bffeed8f1/.github/workflows/plugin.yml) bundles the plugin on every pull request and
 push to `main` that changes a skill. It checks the result with `claude plugin validate --strict`,
-which also runs part of the plugin directory's own checks. To bundle the plugin yourself, run:
+which also runs part of the plugin directory's own checks. It checks the plugin as Claude Code
+reads it; the Agent Plugins specification documents no command that checks its manifest. To
+bundle the plugin yourself, run:
 
 ```bash
 .venv/bin/python plugin/bundle.py
@@ -439,7 +529,9 @@ so `make release` checks the version and the commit before it tags anything.
 1. Choose the version. The last GitHub release lists the version of each skill it holds. Raise
    the major number if a skill was removed or renamed, or its own major number went up. Raise the
    minor number if a skill was added or its minor number went up. Otherwise, raise the patch
-   number.
+   number. Skip v1.1.2, which only the Tessl registry has (see "Tessl registry" below). Set
+   `version` in `gemini-extension.json`, in the repository's root, to the same version without
+   the `v`, such as `1.1.0`, and commit that on `main`.
 2. Check out `main` at the commit you want to release, and check the release without making it:
 
    ```bash
@@ -447,8 +539,9 @@ so `make release` checks the version and the commit before it tags anything.
    ```
 
    The command stops with an error if the version doesn't look like `v1.1.0` or isn't newer than
-   the last release, if the commit isn't on `main` on GitHub, or if GitHub already has the tag.
-   Otherwise it prints the two Git commands it would run:
+   the last release, if `gemini-extension.json` at the commit carries another version, if the
+   commit isn't on `main` on GitHub, or if GitHub already has the tag. Otherwise it prints the two
+   Git commands it would run:
 
    ```text
    would run: git tag -a 'v1.1.0' -m 'Doctrina v1.1.0'
@@ -476,6 +569,11 @@ look like `v1.1.0`. It also refuses a version that isn't newer than the one on t
 which can happen when two waiting releases are approved out of order.
 
 The `plugin` branch holds only the plugin, and each release replaces its files, so never edit it.
+The workflow pushes to the branch itself, so keep `plugin` out of any ruleset that requires pull
+requests, status checks, or code scanning. Such a ruleset lets the first release create the branch,
+and then rejects every later release. Doctrina's BestBranch ruleset, which covers every other
+branch, excludes `plugin`. Its own ruleset, PluginBranch, only blocks deleting the branch and
+force-pushing to it; each release adds a commit on top of the last one, so neither gets in the way.
 
 ### List the plugin in Claude's plugin directory
 
@@ -494,12 +592,149 @@ The directory follows the `plugin` branch, so it checks each new release when th
 it. Depending on the publish setting you choose when you submit, an Anthropic reviewer publishes
 each new version, or versions that pass the checks go live on their own.
 
+### List the plugin in other catalogs
+
+Four more catalogs list skills and plugins. Each needs a step that only the repository's owner
+can take, such as signing in or submitting a form. Release v1.0.0 came before the root
+`plugin.json` and `gemini-extension.json`, which the Gemini CLI gallery and awesome-copilot
+read, so make a later release first.
+
+#### Gemini CLI extension gallery
+
+The [Gemini CLI extension gallery](https://geminicli.com/extensions/) lists public repositories
+that have the `gemini-cli-extension` topic and a `gemini-extension.json` that GitHub code search
+finds. Its crawler runs daily, and a new release reaches users with no other step, because Gemini
+CLI installs the latest release's zip file.
+
+1. Add the topic. On the repository's page, select the gear next to **About**, add
+   `gemini-cli-extension` under **Topics**, and select **Save changes**. GitHub allows at most 20
+   topics, so remove one first if the repository has 20. Or run:
+
+   ```bash
+   gh repo edit jabbott-iii/Doctrina --add-topic gemini-cli-extension
+   ```
+
+2. Check that code search finds the manifest. The command prints a number greater than zero, once
+   GitHub has indexed the push that added the file:
+
+   ```bash
+   gh api 'search/code?q=repo:jabbott-iii/Doctrina+filename:gemini-extension.json' --jq .total_count
+   ```
+
+#### Grok Build Directory
+
+Cursor is now Grok Build, and cursor.directory redirects to the
+[Grok Build Directory](https://grok-build.directory/). It takes a GitHub repository's URL, reads
+its default branch, and scans it for security problems before it lists the plugin. It lists the
+skills in `skills/*/SKILL.md` and the rules in `rules/*.mdc`, Cursor's rule format, which it names
+by the `title` in their front matter. `plugin/mdc.py` writes an `.mdc` copy of each rule, and the
+Copies workflow checks that every copy matches its rule.
+
+1. Sign in at grok-build.directory with GitHub, Google, or X, and select **Submit a plugin**.
+2. Paste `https://github.com/jabbott-iii/Doctrina`, and submit. The skills in `skills/` on `main`
+   are the ones the plugin bundles, and the rules are the `.mdc` copies in `rules/`.
+
+#### Tessl registry
+
+The [Tessl registry](https://tessl.io/registry) publishes versioned plugins with Tessl's own
+command-line tool. A Tessl plugin's rules always load, for every file, so publish only the
+skills: a rule whose **Project details** aren't filled in would reach every agent that installs
+it. Publishing runs Tessl's quality review, which costs credits on the free plan. Doctrina's
+plugin has been public there since version 1.1.2, and a public plugin can't be made private again.
+
+1. Install the `tessl` command, as
+   [Tessl's installation guide](https://docs.tessl.io/introduction-to-tessl/installation)
+   describes, and sign in with `tessl login`.
+2. Create a workspace, which owns what you publish, such as `tessl workspace create doctrina`.
+3. Bundle the released version, and write a Tessl manifest, `.tessl-plugin/plugin.json`, from
+   `.claude-plugin/plugin.json`, as [Tessl's guide to importing a Claude Code plugin][tessl-import]
+   describes. Tessl names the plugin `doctrina/doctrina`, the workspace's name and then the
+   plugin's. `--no-project` skips linking the folder to a Tessl project, and `--public` keeps the
+   plugin public. Without `--public`, the manifest says `"private": true`, and Tessl rejects that
+   for a public plugin:
+
+   ```bash
+   .venv/bin/python plugin/bundle.py --version 1.1.0
+   ```
+
+   ```bash
+   tessl plugin import plugin/_build/doctrina --workspace doctrina --no-project --public
+   ```
+
+   Publish this bundle without running `bundle.py` again. Without `--version`, it rebuilds the
+   bundle at version 0.0.0 and deletes the Tessl manifest.
+
+4. Check the plugin with `--dry-run`, then publish it by running the command again without
+   `--dry-run`. `--eval-scenarios` sends the eval scenarios in `plugin/evals/` with it, and Tessl
+   then runs them and prints a link to the results:
+
+   ```bash
+   tessl plugin publish plugin/_build/doctrina --workspace doctrina \
+     --eval-scenarios plugin/evals --dry-run
+   ```
+
+Repeat steps 3 and 4 for each release.
+
+Tessl has one version that GitHub doesn't: 1.1.2, which made the plugin public and holds the same
+skills as v1.1.1. Release v1.1.3 or later next, because Tessl refuses a version it already has.
+
+The eval scenarios measure what the plugin changes. Each folder in `plugin/evals/` holds a task
+for an agent (`task.md`), the files it starts from (`inputs/`), and the points a scorer checks
+(`criteria.json`). Tessl gives each task to an agent twice, once without the plugin and once with
+it, and scores both results. A scenario that starts from a repository keeps it in `inputs/` as a
+Git bundle: one file that holds a repository's whole history. Git can't track a repository inside
+another one, so the scenario's task tells the agent to clone the bundle first. To change that
+repository, clone the bundle, commit the change, and write the bundle again with
+`git bundle create <file> --all`.
+
+Each eval run costs credits, on top of the quality review's. To run the scenarios against a
+published version without publishing, link the repository to a Tessl project once, which writes
+`tessl.json` in the repository's root, and then start a run:
+
+```bash
+tessl project create doctrina --workspace doctrina
+```
+
+```bash
+tessl eval run plugin/evals --context doctrina/doctrina@1.1.1
+```
+
+A run sends only the files Git doesn't ignore, so it can't read scenarios inside `plugin/_build/`.
+On December 6, 2026, with Tessl's default agent, the three scenarios scored 60% without the plugin
+and 91% with v1.1.1, and the run used 89 credits.
+
+[tessl-import]: https://docs.tessl.io/creating-skills-and-plugins/import-a-claude-code-plugin
+
+#### awesome-copilot
+
+[awesome-copilot](https://github.com/github/awesome-copilot) is GitHub's community list of Copilot
+customizations. It lists a plugin from another repository through an issue form, not a pull
+request, and needs a source that can't change: a tag or a full commit hash. Releases tag `main`,
+not the `plugin` branch, so give the hash of the release's commit on the `plugin` branch.
+
+1. After a release, print the `plugin` branch's commit hash:
+
+   ```bash
+   git ls-remote origin refs/heads/plugin
+   ```
+
+2. [Open a new issue](https://github.com/github/awesome-copilot/issues/new/choose), and choose the
+   form for an external plugin. The repository's
+   [contributing guide](https://github.com/github/awesome-copilot/blob/main/CONTRIBUTING.md) lists
+   its fields: the name `doctrina`; the description, version, author, license, and keywords from
+   the root `plugin.json` on the `plugin` branch; the repository
+   `https://github.com/jabbott-iii/Doctrina`; and a GitHub source with the repository
+   `jabbott-iii/Doctrina` and the commit hash as its `sha`.
+
+The entry names one commit, so a later release reaches awesome-copilot only when its entry is
+updated to that release's hash.
+
 ## Website
 
 [Doctrina's website](https://jabbott.dev/Doctrina/) has a home page, a page that describes each
 skill, a page that describes each rule, and each course's Jupyter Book, in the style of
 [jabbott.dev](https://jabbott.dev/). `site/build.py` builds it into `site/_build/`, and the
-[Website workflow](https://github.com/jabbott-iii/Doctrina/blob/1f21b083548f1e26b11ade42908654e72549abd6/.github/workflows/website.yml) deploys it to GitHub Pages on every push to
+[Website workflow](https://github.com/jabbott-iii/Doctrina/blob/8b8b2839548cfcaf8d6000314a02cb2bffeed8f1/.github/workflows/website.yml) deploys it to GitHub Pages on every push to
 `main`.
 
 The skills and rules pages come from the "Rules" and "Skills" lists in this README and from each

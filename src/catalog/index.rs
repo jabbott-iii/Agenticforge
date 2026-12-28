@@ -24,7 +24,7 @@ use super::{Entry, File, Kind, Retired};
 
 /// The Doctrina commit that the catalog's rules and skills come from, as
 /// `catalog/doctrina/SOURCE` records it.
-pub const DOCTRINA_COMMIT: &str = "1f21b083548f1e26b11ade42908654e72549abd6";
+pub const DOCTRINA_COMMIT: &str = "8b8b2839548cfcaf8d6000314a02cb2bffeed8f1";
 
 /// Doctrina's license, which covers every rule and skill in the catalog.
 pub const DOCTRINA_LICENSE: &str = include_str!("../../catalog/doctrina/LICENSE");
@@ -663,7 +663,7 @@ pub static ENTRIES: &[Entry] = &[
         number: 32,
         kind: Kind::Skill,
         name: "fix-doc-drift",
-        summary: "Find statements in the project's documentation that no longer match the code, the tools, or the project's own records, and correct them, asking first wherever the documentation may be right and the code wrong",
+        summary: "Find statements in the project's documentation that no longer match the code or records, or that misstate the sources and plans they rest on, and correct them, asking first wherever the documentation may be right and the code, the source, or the plan wrong",
         paths: &[],
         files: &[File {
             path: "SKILL.md",
@@ -729,7 +729,7 @@ pub static ENTRIES: &[Entry] = &[
         number: 38,
         kind: Kind::Skill,
         name: "sweep-code",
-        summary: "Scan the code for bugs and dead code, prove each finding, then fix the approved bugs with regression tests and remove the approved dead code",
+        summary: "Scan the code for bugs, dead code, and slow code, prove each finding, then fix the approved ones with regression tests, safe removals, and measured speedups",
         paths: &[],
         files: &[File {
             path: "SKILL.md",
@@ -769,6 +769,39 @@ pub static ENTRIES: &[Entry] = &[
                 text: include_str!("../../catalog/mcp-servers/roadmap/README.md"),
             },
         ],
+    },
+    Entry {
+        number: 41,
+        kind: Kind::Rule,
+        name: "godot",
+        summary: "how to build games with Godot 4 as a professional game developer, covering what changed from Godot 4.4 to 4.8, typed GDScript and the warnings that enforce it, errors without exceptions, signals, coroutines, and lambdas, numbers and randomness, scenes that run on their own, resources and autoloads, scenes edited as text, the game loop and physics interpolation, input that players can rebind, menus that work with a gamepad, audio, save files that never load code, accessibility, translation, performance targets measured in exported builds, C# and GDExtension, headless tests, version control with `.uid` and `.import` files, and exports with Godot's license notice",
+        paths: &[
+            "**/project.godot",
+            "**/*.gd",
+            "**/*.tscn",
+            "**/*.tres",
+            "**/*.gdshader",
+            "**/*.gdshaderinc",
+            "**/*.import",
+            "**/*.gdextension",
+            "**/export_presets.cfg",
+            "**/*.cs",
+        ],
+        files: &[File {
+            path: "godot.md",
+            text: include_str!("../../catalog/doctrina/rules/godot.md"),
+        }],
+    },
+    Entry {
+        number: 42,
+        kind: Kind::Skill,
+        name: "build-godot-game",
+        summary: "Design, build, test, and ship a video game in Godot 4 as a professional studio does, from an approved design and a playable prototype to tested exports",
+        paths: &[],
+        files: &[File {
+            path: "SKILL.md",
+            text: include_str!("../../catalog/doctrina/skills/build-godot-game/SKILL.md"),
+        }],
     },
 ];
 

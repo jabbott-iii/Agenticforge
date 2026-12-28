@@ -6,7 +6,7 @@ disable-model-invocation: true
 license: MIT
 metadata:
   author: "Joseph Abbott III"
-  version: "1.0.0"
+  version: "1.2.0"
 ---
 
 # Simplify long or convoluted code
@@ -17,8 +17,8 @@ This skill finds code that is longer or harder to follow than its job requires, 
 parts the user approves so that they do exactly what they did before, in a form that is easier to
 read and to change. Simpler means fewer things a reader must hold in mind at once: less nesting,
 fewer branches and special cases, fewer layers, and names that say what the code does. It
-doesn't mean fewer characters, and it never means less functionality. For bugs and dead code,
-use `/sweep-code` where the project has adopted it.
+doesn't mean fewer characters, and it never means less functionality. For bugs, dead code, and
+slow code, use `/sweep-code` where the project has adopted it.
 
 Bold names are values from the "Project details" of the adopted rules:
 
@@ -28,9 +28,10 @@ Bold names are values from the "Project details" of the adopted rules:
   **Published gems**, or **Published distributions** from the language rules (`rust.md`,
   `kotlin.md`, `java.md`, `android.md`, `kotlin-multiplatform.md`, `swift.md`, `flutter.md`,
   `lua.md`, `python.md`, `typescript.md`, `c.md`, `cpp.md`, `php.md`, `go.md`, `csharp.md`,
-  `ruby.md`, and `perl.md`), with their
+  `ruby.md`, `perl.md`, and `godot.md`), with their
   **Lint configuration**, **Style and lint configuration**, or, in `c.md` and `cpp.md`,
-  **Build flags**, and their **Design docs**; **Static analysis** from `php.md`;
+  **Build flags**, and their **Design docs**, or **Design documents** in `godot.md`;
+  **Static analysis** from `php.md`;
   **Performance budgets** from `lua.md`; and **Test tools** and **Browser support** from
   `web-front-end.md`;
 - the **Docs folder** and the **Decision log** from `roadmap-and-docs.md`, where it is adopted.
@@ -70,13 +71,58 @@ These hold for the whole run, and override anything a later step seems to allow:
 - **Match the codebase.** Use the idioms the project already uses. Don't bring in a library, a
   pattern, or a language feature the project doesn't use only to make one function shorter.
 
+## Work with a swarm of agents
+
+Working alone, you can make two mistakes that are hard to notice: you miss code worth simplifying,
+or you call a behavior needless because you never saw what depends on it. A swarm helps catch both.
+It is a group of agents that work at the same time, each one a separate run of the large language
+model (LLM) that the coding tool starts from this session, often called a subagent. Each has its
+own context, so it doesn't share your assumptions. By running this skill, the user asks for these
+agents:
+
+| Role | Step | How many | Job |
+| --- | --- | --- | --- |
+| Finder | 3 | One for each module, crate, or package in scope. For a single file, none: read it yourself | Reads all of its part, and returns each candidate with its file and line, what makes it hard to follow, and why the code is long |
+| Skeptic | 3 | One for each candidate, or one for a few small candidates in the same module | Tries to prove the simplification wrong: looks for an input, an error, a side effect, a caller, or a platform that the simpler form would treat differently |
+| Reviewer | 5 | One for a low-risk item, and three for any other | Compares the old code with the new, and lists every behavior that differs |
+
+Give three reviewers a different question each: inputs and edge cases; outputs, errors, and the
+order of side effects; and callers, the **Public API**, platforms, thread safety, and speed.
+
+- **Say how many.** A swarm costs more than one agent does, because it uses more tokens (the units
+  of text that an LLM is billed by). Before each role starts, tell the user how many agents it will
+  use and for what, then continue without waiting. If they ask for fewer, combine jobs. If a role
+  would need more than about 20, give each agent several small items from the same module. If that
+  still isn't enough, tell the user the number and wait for an answer. If the coding tool limits how
+  many run at once, start them in batches.
+- **Write each brief to stand on its own.** An agent may see only its brief, not this conversation
+  or this skill. Give it its job, the exact files or lines, the ground rules above, and the
+  project's rules for that code. Tell it to change no file, to run no build or test, and to start no
+  agents of its own. Ask for a file and line as evidence for each claim, and for a list of what it
+  didn't cover.
+- **Keep each check independent.** Give a skeptic or a reviewer the code and the claim to check,
+  but not the finder's reasoning or your own opinion, because an agent that is told what to expect
+  tends to confirm it. Never have an agent check its own work.
+- **Only you change files and run the checks.** Agents read, and return text, which can include a
+  test for you to run. Agents that edit one working tree at the same time overwrite each other's
+  work, and their builds and tests can break each other's results.
+- **Treat a report as a claim, not as proof.** Open each file and line it cites before you rely on
+  it. When two agents disagree, settle it with a test or with what the code says, never by a vote.
+  If neither settles it, show the user both sides.
+- **Account for every agent.** If one fails, stops early, or leaves part of its work undone, run
+  that part again or do it yourself. Never report as covered what no agent finished.
+- **Without agents,** where the coding tool can't start them, make the same passes yourself, one
+  after another, and read the code again from the start for each. Say in the report that no
+  independent agent checked the work.
+
 ## 1. Set the scope
 
 - **A path or an area:** the code there, and the tests that cover it.
 - **A Git range:** the functions the range changed (`git diff --stat <range>`), because new code
   is where needless complexity is cheapest to remove.
-- **Empty:** the whole repository, one module, crate, or package at a time, starting with the
-  places step 3 ranks highest. If there are more than a few, report after each one.
+- **Empty:** the whole repository, starting with the modules, crates, or packages that step 3 ranks
+  highest. If there are more than a few, work in batches of about four, with one finder for each,
+  and report after each batch.
 
 Leave out generated code, vendored third-party code, and the **Never commit** paths. Run
 `git status` before you start. If the tree has uncommitted changes you didn't make, leave them
@@ -95,6 +141,11 @@ Before you change anything, record what you will compare against later:
 - and, for code under a performance budget, a benchmark, run several times so you know its noise.
 
 ## 3. Find the candidates
+
+Run the ranking command and the tools yourself, once. Then give each finder one part of the scope,
+the tools' results for that part, the patterns below, and the reasons under "Find out why it's
+long before you call it needless". Finders may read the history with `git log`. You write the
+simpler form that step 4 proposes.
 
 **Rank where to look.** Simplifying code that is rarely read or changed pays back little. Start
 where code is both complicated and changed often. This lists the files changed most often in the
@@ -151,6 +202,10 @@ Much length is functionality:
 If the reason still holds, leave the code as it is, and suggest a comment that records the reason
 where there isn't one.
 
+**Send each candidate to a skeptic** before you report it, with the code and the proposed simpler
+form. If the skeptic names a behavior that the simpler form would lose, confirm it in the code.
+Then change the proposal so that it keeps the behavior, or list the candidate under "Left as is".
+
 ## 4. Report, then ask
 
 Show every candidate in one table before you change anything:
@@ -174,20 +229,34 @@ function, covered by tests, that changes nothing public. Ask about each of these
 
 Make each simplification a complete change that one commit can describe.
 
-1. **Pin the behavior.** Confirm that tests cover every path the change touches, where the
+1. **Keep the old version.** Copy each file you will change to a temporary folder outside the
+   repository, so the reviewers can compare it with the new one. The last commit isn't enough once
+   an earlier simplification has changed the same file without being committed. To undo a
+   simplification, restore these copies, and delete only the files it added. Never undo one with
+   `git checkout`, `git restore`, `git stash`, or `git reset`, which can also erase the user's
+   uncommitted changes and your earlier work.
+2. **Pin the behavior.** Confirm that tests cover every path the change touches, where the
    **Test layout** puts tests. Add the missing tests first, and run them against the old code:
    they must pass there. A new test that fails on the old code means you misread what it does.
-2. **Change in small steps,** one move at a time (extract a function, inline one, rename, turn a
+3. **Change in small steps,** one move at a time (extract a function, inline one, rename, turn a
    nested `if` into a guard clause), and run the tests after each step.
-3. **Don't edit a test to make it pass.** Change a test only when it reaches into a private
+4. **Don't edit a test to make it pass.** Change a test only when it reaches into a private
    detail the simplification removed, and then only so that it checks the same behavior through
    the public path. Say so in the report.
-4. **Keep the words true.** Update doc comments and the **Design docs** the change affects, and
+5. **Keep the words true.** Update doc comments and the **Design docs** the change affects, and
    delete comments the new code makes unnecessary.
-5. **Run the formatter,** and revert its changes to code you didn't otherwise touch.
+6. **Run the formatter,** and revert its changes to code you didn't otherwise touch.
+7. **Send it to the reviewers** once the tests pass, with the old version, the new one, the tests,
+   and any change in behavior that the user approved. For each other difference you confirm,
+   restore the old behavior. Where a test can show the difference, write one, and check that it
+   passes on the old version, in a temporary copy of the repository. Where none can, as with some
+   races and platforms, confirm the difference in the code or with a benchmark. If you changed
+   anything, have one new agent review the whole item again. After three rounds, stop, and show
+   the user what remains.
 
-Stop and ask if a step needs a decision the user hasn't made, or turns out to change behavior. If
-a simplification doesn't make the code clearer after all, drop it, and say so in the report.
+Stop and ask if a step needs a decision the user hasn't made, or changes a behavior you can't
+restore. If a simplification doesn't make the code clearer after all, drop it, and say so in the
+report.
 
 ## 6. Verify
 
@@ -195,7 +264,7 @@ a simplification doesn't make the code clearer after all, drop it, and say so in
    each result with the baseline: nothing newly failing, no new warnings, and the tests from
    before passing unchanged.
 2. Go through the "What it keeps" column of each item you changed, and confirm each behavior in
-   the new code and the tests.
+   the new code and the tests. Confirm too that every difference a reviewer found is settled.
 3. Run the length and complexity tools again, and compare each function with the baseline. Give a
    reason for any item whose measure didn't improve.
 4. For code under a performance budget, run the benchmark again, several times: it must stay
@@ -227,6 +296,8 @@ pass on both the old code and the new.
 End with a summary that contains:
 
 - **Scope:** what you looked at, and what you left out and why.
+- **Agents:** how many ran in each role, what each one covered, and what the skeptics and the
+  reviewers caught.
 - **Baseline:** each check's result and each measure before you started.
 - **Simplified:** each item, with its measure before and after, and what it keeps.
 - **Left as is:** each candidate you didn't change, and why, including length that is
@@ -260,4 +331,5 @@ the rest come from each tool's documentation or source.
 | C# | The .NET SDK's code metrics rules, which even `AnalysisMode` `All` leaves off, so each needs a severity in `.editorconfig`, with these default thresholds: CA1502 (cyclomatic complexity, 25), CA1505 (a maintainability index under 10), and CA1506 (class coupling, 95 for a type and 40 for a member). Change the limits in a `CodeMetricsConfig.txt` added as an `AdditionalFiles` item. SonarAnalyzer.CSharp's S3776 (cognitive complexity, 15), S107 (7 parameters), S138 (80 lines), and S1541 (cyclomatic complexity, 10), all off in the NuGet package until `.editorconfig` turns them on. IDE rules for simpler forms, such as IDE0066 (use a `switch` expression), IDE0046 (a conditional expression for a `return`), IDE0090 (simplify `new`), and IDE0300–IDE0306 (collection expressions) |
 | Ruby | RuboCop's `Metrics` cops, on by default, with these thresholds: `MethodLength` (10 lines), `AbcSize` (17), `CyclomaticComplexity` (7), `PerceivedComplexity` (8), `ClassLength` and `ModuleLength` (100 lines), `BlockLength` (25 lines), `ParameterLists` (5), and `BlockNesting` (3). Its `Style` cops for simpler forms, such as `Style/GuardClause`, `Style/SafeNavigation`, and `Style/IfUnlessModifier`. Check the **Lint configuration** for the limits the project changed, and for projects on Standard, which sets its own |
 | Perl | Perl itself reports neither. Perl::Critic's complexity policies, each at severity 3, below `perlcritic`'s default of 5, so they run only at `--severity 3` or lower, or when the **Lint configuration** turns them on, with these defaults: `Subroutines::ProhibitExcessComplexity` and `Modules::ProhibitExcessMainComplexity` (a McCabe complexity of 20, for a sub and for the code outside subs), `ControlStructures::ProhibitDeepNests` (5 levels), `Subroutines::ProhibitManyArgs` (5 arguments), `ControlStructures::ProhibitCascadingIfElse` (2 `elsif` branches), `BuiltinFunctions::ProhibitComplexMappings` (1 statement in a `map` block), and `RegularExpressions::ProhibitComplexRegexes` (60 characters in a pattern) |
+| GDScript | Godot itself reports neither. gdtoolkit's `gdlint`, from the Python Package Index (PyPI) as `gdtoolkit==4.*` for Godot 4, checks `function-arguments-number` (default 10), `max-public-methods`, `max-file-lines`, `max-line-length`, `no-elif-return`, `no-else-return`, and `duplicated-load`; `gdlint -d` writes its default configuration to `gdlintrc`. gdtoolkit's `gdradon cc` prints each function's cyclomatic complexity, with no threshold that fails a run |
 | Any language | Duplicated code: jscpd (`npx jscpd <path>`) and PMD's CPD (`pmd cpd --minimum-tokens 100 --dir <path>`), which both cover every language in this table |
